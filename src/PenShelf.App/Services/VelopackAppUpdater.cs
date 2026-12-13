@@ -11,8 +11,6 @@ public sealed class VelopackAppUpdater(ILogger log) : IAppUpdater
     /// <summary>Replaces GitHub with another address or a local folder with packages, to try an update before publishing it.</summary>
     public const string SourceVariable = "PENSHELF_UPDATE_URL";
 
-    private const string RepositoryUrl = "https://github.com/TomOndrej/PenShelf";
-
     private UpdateManager? _manager;
     private UpdateInfo? _update;
 
@@ -20,7 +18,7 @@ public sealed class VelopackAppUpdater(ILogger log) : IAppUpdater
     {
         _manager ??= Environment.GetEnvironmentVariable(SourceVariable) is { Length: > 0 } source
             ? new UpdateManager(source)
-            : new UpdateManager(new GithubSource(RepositoryUrl, accessToken: null, prerelease: false));
+            : new UpdateManager(new GithubSource(AppLinks.Project, accessToken: null, prerelease: false));
         if (!_manager.IsInstalled)
         {
             log.LogInformation("Not installed by the installer; updates are off");
@@ -31,6 +29,8 @@ public sealed class VelopackAppUpdater(ILogger log) : IAppUpdater
         log.LogInformation("Newer version: {Version}", version ?? "none");
         return version;
     }
+
+    public bool IsInstalled => _manager?.IsInstalled == true;
 
     public Task DownloadAsync(IProgress<int> progress, CancellationToken ct)
     {

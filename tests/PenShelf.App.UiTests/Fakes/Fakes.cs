@@ -117,12 +117,35 @@ public sealed class RecordingUrlLauncher : IUrlLauncher
     }
 }
 
+/// <summary>Records what was copied and which folders were opened instead of using the desktop.</summary>
+public sealed class RecordingShell : IDesktopShell
+{
+    public List<string> Copied { get; } = [];
+    public List<string> Folders { get; } = [];
+
+    public Task CopyAsync(string text)
+    {
+        Copied.Add(text);
+        return Task.CompletedTask;
+    }
+
+    public Task OpenFolderAsync(string path)
+    {
+        Folders.Add(path);
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Offers a new version of the app without any network or installer.</summary>
 public sealed class FakeUpdater : IAppUpdater
 {
     /// <summary>The version on offer; null when the app is up to date.</summary>
-    public string? NewVersion { get; init; }
-    public Exception? CheckError { get; init; }
+    public string? NewVersion { get; set; }
+    public Exception? CheckError { get; set; }
+    public bool IsInstalled { get; set; } = true;
+    /// <summary>A check finishes only once this completes.</summary>
+    public Task CheckReady { get; set; } = Task.CompletedTask;
+    public int Checks { get; private set; }
     public Exception? DownloadError { get; set; }
     /// <summary>The download reports 40 % and finishes only once this completes.</summary>
     public Task DownloadReady { get; set; } = Task.CompletedTask;
@@ -130,8 +153,12 @@ public sealed class FakeUpdater : IAppUpdater
     public int Downloads { get; private set; }
     public int Installs { get; private set; }
 
-    public Task<string?> CheckAsync(CancellationToken ct) =>
-        CheckError is { } error ? Task.FromException<string?>(error) : Task.FromResult(NewVersion);
+    public async Task<string?> CheckAsync(CancellationToken ct)
+    {
+        Checks++;
+        await CheckReady.WaitAsync(ct);
+        return CheckError is { } error ? throw error : NewVersion;
+    }
 
     public async Task DownloadAsync(IProgress<int> progress, CancellationToken ct)
     {

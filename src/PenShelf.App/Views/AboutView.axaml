@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.AboutView"
+             x:DataType="vm:AboutViewModel">
+  <!-- MaxWidth, not Width: at 200 % zoom the window is narrower than the panel. -->
+  <Border Classes="dialog" MaxWidth="560" AutomationProperties.Name="{loc:Tr AboutTitle}">
+    <!-- The bottom buttons come last, so that Tab follows what is on screen. -->
+    <Grid RowDefinitions="*,Auto">
+      <ScrollViewer>
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="Auto,*">
+            <Image Source="/Assets/penshelf-256.png" Width="56" Height="56" Margin="0,0,16,0" VerticalAlignment="Top"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.AccessibilityView="Raw" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="{loc:Tr AboutTitle}" Classes="h2" TextWrapping="Wrap"
+                         AutomationProperties.HeadingLevel="2" />
+              <TextBlock Name="VersionText" Text="{Binding VersionText}" TextWrapping="Wrap" />
+              <TextBlock Text="{loc:Tr AboutUnofficial}" Classes="secondary" TextWrapping="Wrap" />
+              <TextBlock Text="{loc:Tr AboutAuthor}" Classes="secondary" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="{loc:Tr AboutUpdates}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3" />
+            <TextBlock Name="CheckText" Text="{Binding Update.CheckText}" IsVisible="{Binding Update.HasCheckText}"
+                       Classes="live" TextWrapping="Wrap" />
+            <!-- Not a live region: the same text in the main window already is one. -->
+            <TextBlock Name="AboutUpdateStatus" Text="{Binding Update.StatusText}" IsVisible="{Binding Update.HasStatus}"
+                       Classes.error="{Binding Update.IsError}" AutomationProperties.LiveSetting="Off"
+                       TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="AboutUpdateButton" Classes="accent" IsVisible="{Binding Update.IsAvailable}"
+                      Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
+              <Button Name="CheckUpdatesButton" Content="{loc:Tr AboutCheckUpdates}"
+                      Command="{Binding Update.CheckNowCommand}" />
+              <Button Name="ReleasesButton" Content="{loc:Tr AboutWhatsNew}" Command="{Binding OpenReleasesCommand}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="{loc:Tr AboutData}" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="DataButton" Content="{loc:Tr AboutOpenData}" Command="{Binding OpenDataCommand}" />
+              <Button Name="ProjectButton" Content="{loc:Tr AboutProject}" Command="{Binding OpenProjectCommand}" />
+              <Button Name="AuthorButton" Content="{loc:Tr AboutAuthorProfile}" Command="{Binding OpenAuthorCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+        <Button Name="ReportProblemButton" Content="{loc:Tr ReportTitle}" Command="{Binding ReportProblemCommand}" />
+        <Button Grid.Column="1" Name="CloseButton" Content="{loc:Tr CloseButton}" Command="{Binding CloseCommand}"
+                ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

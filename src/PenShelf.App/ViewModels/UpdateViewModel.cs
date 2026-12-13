@@ -15,6 +15,7 @@ namespace PenShelf.App.ViewModels;
 public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 {
     private enum Problem { None, Failed, OtherInstance }
+    private enum CheckState { Running, Finished, NotInstalled, Failed }
 
     private readonly IAppUpdater _updater;
     private readonly TransferQueue _transfers;
@@ -24,6 +25,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _closing = new();
     private int _refreshScheduled;
     private Problem _problem;
+    private CheckState _check = CheckState.Finished;
     private int _percent;
 
     /// <param name="exit">Closes the app the usual way; the new version is installed after that.</param>
@@ -39,19 +41,20 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 
     /// <summary>The version on offer; null hides the button.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAvailable), nameof(ButtonText), nameof(StatusText), nameof(HasStatus))]
+    [NotifyPropertyChangedFor(nameof(IsAvailable), nameof(ButtonText), nameof(StatusText), nameof(HasStatus),
+        nameof(CheckText), nameof(HasCheckText))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     public partial string? Version { get; private set; }
 
     /// <summary>From the confirmation until the app exits or the update fails.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(StatusText), nameof(HasStatus))]
-    [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
+    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(StatusText), nameof(HasStatus), nameof(HasCheckText))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateCommand), nameof(CheckNowCommand))]
     public partial bool IsUpdating { get; private set; }
 
     /// <summary>The pen is being written to, or something waits for that.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(HasStatus))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(HasStatus), nameof(HasCheckText))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     public partial bool IsPenBusy { get; private set; }
 
@@ -74,13 +77,38 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 
     public bool HasStatus => StatusText is not null;
 
-    /// <summary>Asks for a newer version; without the internet it only writes to the log.</summary>
+    /// <summary>How the last check for a newer version ended, for the About panel.</summary>
+    public string CheckText => _check switch
+    {
+        CheckState.Running => Loc.Get("AppCheckRunning"),
+        CheckState.Failed => Loc.Get("AppCheckFailed"),
+        CheckState.NotInstalled => Loc.Get("AppCheckNotInstalled"),
+        _ => IsAvailable ? Loc.Format("AppCheckAvailable", Version) : Loc.Get("AppCheckUpToDate"),
+    };
+
+    /// <summary>False when <see cref="StatusText"/> already says more about the version on offer.</summary>
+    public bool HasCheckText => !HasStatus || _check is CheckState.Running or CheckState.Failed;
+
+    /// <summary>The user asks again. It stays enabled while a check runs, so that the button keeps the focus.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheck), AllowConcurrentExecutions = true)]
+    private Task CheckNowAsync() => CheckAsync();
+
+    private bool CanCheck() => !IsUpdating;
+
+    /// <summary>
+    /// Asks for a newer version. A failure is only logged and told in the About panel; a version found earlier stays
+    /// on offer. Does nothing while another check or a download runs.
+    /// </summary>
     public async Task CheckAsync()
     {
+        if (_check == CheckState.Running || IsUpdating) return;
+        SetProblem(Problem.None);
+        SetCheck(CheckState.Running);
         try
         {
             var ct = _closing.Token;
             Version = await Task.Run(() => _updater.CheckAsync(ct), ct);
+            SetCheck(_updater.IsInstalled ? CheckState.Finished : CheckState.NotInstalled);
         }
         catch (OperationCanceledException) when (_closing.IsCancellationRequested)
         {
@@ -90,10 +118,11 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
         {
             // Whatever is wrong with updating must not get in the way of working with the pen.
             _log.LogWarning(ex, "Looking for a newer version failed");
+            SetCheck(CheckState.Failed);
         }
     }
 
-    private bool CanUpdate() => IsAvailable && !IsUpdating && !IsPenBusy;
+    private bool CanUpdate() => IsAvailable && !IsUpdating && !IsPenBusy && _check != CheckState.Running;
 
     [RelayCommand(CanExecute = nameof(CanUpdate))]
     private async Task UpdateAsync()
@@ -145,6 +174,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(CheckText));
     }
 
     private void SetPercent(int percent)
@@ -160,6 +190,15 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsError));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(HasStatus));
+        OnPropertyChanged(nameof(HasCheckText));
+    }
+
+    private void SetCheck(CheckState check)
+    {
+        _check = check;
+        OnPropertyChanged(nameof(CheckText));
+        OnPropertyChanged(nameof(HasCheckText));
+        UpdateCommand.NotifyCanExecuteChanged();
     }
 
     private void OnJobChanged(object? sender, TransferJob job)

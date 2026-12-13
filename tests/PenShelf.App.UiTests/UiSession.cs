@@ -48,6 +48,7 @@ public sealed class UiSession : IAsyncDisposable
                 PenPollInterval: TimeSpan.FromHours(1))
             {
                 UrlLauncher = Launcher,
+                Shell = Shell,
                 Time = time ?? TimeProvider.System,
                 Updater = Updater,
                 Exit = () => ExitRequests++,
@@ -64,6 +65,7 @@ public sealed class UiSession : IAsyncDisposable
     public FakeServer Server { get; }
     public FakeDriveProvider Drives { get; } = new();
     public RecordingUrlLauncher Launcher { get; } = new();
+    public RecordingShell Shell { get; } = new();
     public FakeUpdater Updater { get; }
     /// <summary>How many times the app asked to be closed for an update.</summary>
     public int ExitRequests { get; private set; }
@@ -248,6 +250,14 @@ public sealed class UiSession : IAsyncDisposable
         Click(Single<PenPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackupsButton"));
         await WaitUntil(() => BackupsPanel is not null, "backups panel open");
         return BackupsPanel!;
+    }
+
+    /// <summary>Opens the About panel with the "?" button in the catalog header.</summary>
+    public async Task<AboutView> OpenAboutAsync()
+    {
+        Click(Single<CatalogPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AboutButton"));
+        await WaitUntil(() => Visible<AboutView>().Any(), "about panel open");
+        return Single<AboutView>();
     }
 
     public IReadOnlyList<ListBoxItem> BackupRows() =>

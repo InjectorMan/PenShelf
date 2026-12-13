@@ -15,20 +15,13 @@ public enum ProblemReportKind
     PreviousCrash,
 }
 
-/// <summary>What the report window needs from the desktop: the clipboard and the file manager.</summary>
-public interface IProblemReportShell
-{
-    Task CopyAsync(string text);
-    Task OpenFolderAsync(string path);
-}
-
 /// <summary>
 /// Shows the problem report and lets the user copy it or open a pre-filled GitHub issue. Nothing is sent without
 /// the user doing it.
 /// </summary>
 public sealed partial class ProblemReportViewModel(
     ProblemReportKind kind, string report, string issueUrl, string? logsDirectory,
-    IUrlLauncher launcher, IProblemReportShell shell, Action close) : ObservableObject
+    IUrlLauncher launcher, IDesktopShell shell, Action close) : ObservableObject
 {
     public ProblemReportKind Kind { get; } = kind;
     public string Report { get; } = report;

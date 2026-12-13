@@ -41,6 +41,9 @@ public sealed record AppHostOptions(
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
 
+    /// <summary>Clipboard and file manager; null uses those of the main window.</summary>
+    public IDesktopShell? Shell { get; init; }
+
     /// <summary>Finds new versions of the app; none by default.</summary>
     public IAppUpdater Updater { get; init; } = new NoAppUpdater();
 
@@ -60,7 +63,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly AppPaths _paths;
     private readonly OverlayHost _overlay;
     private readonly IUrlLauncher _launcher;
-    private readonly IProblemReportShell _shell;
+    private readonly IDesktopShell _shell;
     private readonly EventHandler _languageChanged;
     private int _disposed;
 
@@ -75,7 +78,7 @@ public sealed class AppHost : IAsyncDisposable
         _log = logs.CreateLogger<AppHost>();
         var covers = new CoverCache(_http, options.Paths, logger: logs.CreateLogger<CoverCache>());
         var launcher = _launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
-        _shell = new TopLevelShell(mainWindow);
+        _shell = options.Shell ?? new TopLevelShell(mainWindow);
         Backups = new BackupStore(options.Paths, options.Time, logger: logs.CreateLogger<BackupStore>());
         _transfers = new TransferQueue(
             new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), new PenWriter(), Backups,
@@ -101,8 +104,8 @@ public sealed class AppHost : IAsyncDisposable
         var language = new LanguageViewModel(settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
             language, new CatalogPickerViewModel(Catalog, settings), update,
-            () => ShowProblemReport(ProblemReportKind.UserReport));
-        Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
+            ShowAbout);
+        Catalog.AboutCommand = MainViewModel.AboutCommand;
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();
@@ -117,6 +120,10 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>
     public static AppHost Create(AppHostOptions options, Func<TopLevel?> mainWindow) => new(options, mainWindow);
+
+    private void ShowAbout() =>
+        _overlay.ShowPanel(new AboutViewModel(MainViewModel.Update, _paths.Root, _launcher, _shell,
+            () => ShowProblemReport(ProblemReportKind.UserReport), _overlay.ClosePanel));
 
     /// <summary>Shows the problem report as a panel over the main window; a fresh report unless one is given.</summary>
     public void ShowProblemReport(ProblemReportKind kind, string? report = null) =>

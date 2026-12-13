@@ -5,7 +5,7 @@ namespace PenShelf.App.ViewModels;
 
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
-    LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action reportProblem)
+    LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
@@ -16,9 +16,9 @@ public sealed partial class MainWindowViewModel(
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
 
-    /// <summary>Opens the panel with the problem report and the link to GitHub issues.</summary>
+    /// <summary>Opens the panel with the version, the update check and the way to report a problem.</summary>
     [RelayCommand]
-    private void ReportProblem() => reportProblem();
+    private void About() => showAbout();
 
     /// <summary>The zoom levels Ctrl+plus and Ctrl+minus step through, up to 200 % (WCAG 1.4.4 Resize Text).</summary>
     public static IReadOnlyList<double> ZoomSteps { get; } = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0];

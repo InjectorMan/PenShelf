@@ -6,15 +6,15 @@
              x:Class="PenShelf.App.Views.CatalogPanel"
              x:DataType="vm:CatalogViewModel">
   <DockPanel Margin="16,8,10,8">
-    <!-- Header: title, refresh, problem report; the buttons move below the title when narrow. -->
+    <!-- Header: title, refresh, about; the buttons move below the title when narrow. -->
     <views:HeaderPanel DockPanel.Dock="Top" Margin="0,0,0,8">
       <TextBlock Text="{loc:Tr CatalogHeader}" Classes="h1"
                  TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="1" />
       <Button Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
               ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
-      <Button Name="ReportProblemButton" Content="?" Padding="10,5"
-              ToolTip.Tip="{loc:Tr ReportProblemTip}" AutomationProperties.Name="{loc:Tr ReportProblemTip}"
-              Command="{Binding ReportProblemCommand}" />
+      <Button Name="AboutButton" Content="?" Padding="10,5"
+              ToolTip.Tip="{loc:Tr AboutTip}" AutomationProperties.Name="{loc:Tr AboutTip}"
+              Command="{Binding AboutCommand}" />
     </views:HeaderPanel>
 
     <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"

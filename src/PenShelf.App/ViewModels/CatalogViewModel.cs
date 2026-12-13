@@ -54,8 +54,8 @@ public sealed partial class CatalogViewModel : ObservableObject
     /// <summary>Clickable labels above the list (shown once the selected pen is matched).</summary>
     public FilterChips Chips { get; }
 
-    /// <summary>The "?" button in the panel header; the main window owns the report and sets it once.</summary>
-    public ICommand? ReportProblemCommand { get; set; }
+    /// <summary>The "?" button in the panel header; the main window owns the About panel and sets it once.</summary>
+    public ICommand? AboutCommand { get; set; }
 
     [ObservableProperty]
     public partial bool HasChips { get; private set; }

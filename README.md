@@ -46,9 +46,9 @@ The catalogs, covers, downloaded books and backups are kept in the per-user data
 
 ## Diagnostics
 
-The app writes a log to `%LOCALAPPDATA%\PenShelf\logs` (daily files, kept for a week; `--verbose` adds debug messages). Nothing from the log is sent anywhere. The **?** button next to the catalog header, or the window shown after an unexpected error, lets you copy a problem report (app version, system, the error and the end of the log, with your profile folder hidden) and open a pre-filled [GitHub issue](https://github.com/TomOndrej/PenShelf/issues/new). Crash reports are also saved as `crash-*.txt` in the same folder.
+The app writes a log to `%LOCALAPPDATA%\PenShelf\logs` (daily files, kept for a week; `--verbose` adds debug messages). Nothing from the log is sent anywhere. **Report a problem** in the About panel (the **?** button next to the catalog header), or the window shown after an unexpected error, lets you copy a problem report (app version, system, the error and the end of the log, with your profile folder hidden) and open a pre-filled [GitHub issue](https://github.com/TomOndrej/PenShelf/issues/new). Crash reports are also saved as `crash-*.txt` in the same folder.
 
-At start the installed app asks GitHub whether there is a newer version. It downloads and installs one only after you click **Update** and confirm.
+At start the installed app asks GitHub whether there is a newer version. It downloads and installs one only after you click **Update** and confirm. The About panel shows the installed version and can check again at any time.
 
 ## Accessibility
 

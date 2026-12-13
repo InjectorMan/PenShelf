@@ -24,6 +24,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Ctrl+R | Restore the selected backup to the pen |
 | Panel splitter | Left, Right | Change the width of the panels |
 | Catalog picker | Alt+Down, then Up, Down, Enter | Choose the catalog to show; it is kept after a restart and does not depend on the language |
+| **?** button next to the catalog header | Enter, Space | Open the About panel: version, update check, data folder, problem report |
 | Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 

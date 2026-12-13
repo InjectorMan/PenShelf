@@ -94,7 +94,6 @@
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Could not delete {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Could not restore {0}: {1}</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Undo</value></data>
-  <data name="ReportProblemTip" xml:space="preserve"><value>Report a problem</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Report a problem</value></data>
   <data name="ReportText" xml:space="preserve"><value>If something does not work as it should, please open an issue on GitHub and paste the report below into it (Copy report button). The report contains the app version, the system and the latest log entries, no personal data. Nothing is sent automatically.</value></data>
   <data name="CrashTitle" xml:space="preserve"><value>Something went wrong</value></data>
@@ -137,4 +136,21 @@
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Version {0} is available. You can update once the work with the pen is finished.</value></data>
   <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf is also running in another window. Close it and try the update again.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>The update failed. Check the internet connection and try again.</value></data>
+  <data name="AboutTip" xml:space="preserve"><value>About PenShelf</value></data>
+  <data name="AboutTitle" xml:space="preserve"><value>About PenShelf</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="AboutUnofficial" xml:space="preserve"><value>Unofficial project, not affiliated with Albi.</value></data>
+  <data name="AboutAuthor" xml:space="preserve"><value>Author: Tomas Ondrej · MIT License</value></data>
+  <data name="AboutUpdates" xml:space="preserve"><value>Updates</value></data>
+  <data name="AboutCheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="AboutWhatsNew" xml:space="preserve"><value>What's new</value></data>
+  <data name="AboutProject" xml:space="preserve"><value>Project on GitHub</value></data>
+  <data name="AboutAuthorProfile" xml:space="preserve"><value>Author on GitHub</value></data>
+  <data name="AboutData" xml:space="preserve"><value>The data folder also holds the backups of books from the pen. It stays on the disk after the app is uninstalled.</value></data>
+  <data name="AboutOpenData" xml:space="preserve"><value>Open data folder</value></data>
+  <data name="AppCheckRunning" xml:space="preserve"><value>Looking for a newer version…</value></data>
+  <data name="AppCheckUpToDate" xml:space="preserve"><value>You have the latest version.</value></data>
+  <data name="AppCheckAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
+  <data name="AppCheckFailed" xml:space="preserve"><value>Could not find out whether there is a newer version. Check the internet connection and try again.</value></data>
+  <data name="AppCheckNotInstalled" xml:space="preserve"><value>Updates work only in the app installed by the installer.</value></data>
 </root>

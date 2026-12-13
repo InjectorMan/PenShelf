@@ -1,12 +1,18 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
-using PenShelf.App.ViewModels;
 
 namespace PenShelf.App.Services;
 
+/// <summary>What the panels need from the desktop: the clipboard and the file manager.</summary>
+public interface IDesktopShell
+{
+    Task CopyAsync(string text);
+    Task OpenFolderAsync(string path);
+}
+
 /// <summary>Clipboard and file manager of a window (resolved lazily: the window may not exist yet).</summary>
-public sealed class TopLevelShell(Func<TopLevel?> topLevel) : IProblemReportShell
+public sealed class TopLevelShell(Func<TopLevel?> topLevel) : IDesktopShell
 {
     public async Task CopyAsync(string text)
     {

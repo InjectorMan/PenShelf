@@ -58,7 +58,9 @@ public sealed class AccessibilityTests
         ui.PressKey(Avalonia.Input.Key.Escape, Avalonia.Input.PhysicalKey.Escape);
         await ui.WaitUntil(() => ui.BackupsPanel is null, "backups panel closed");
 
-        ui.Click(ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ReportProblemButton"));
+        var about = await ui.OpenAboutAsync();
+        AssertAllNamed(ui, "about panel");
+        ui.Click(about.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ReportProblemButton"));
         await ui.WaitUntil(() => ui.Visible<ProblemReportView>().Any(), "problem report open");
         AssertAllNamed(ui, "problem report");
     }

@@ -13,17 +13,17 @@ using PenShelf.App.Views;
 
 namespace PenShelf.App.UiTests;
 
-/// <summary>The problem report: a panel opened from the catalog header, and its own window after a crash.</summary>
+/// <summary>The problem report: a panel opened from the About panel, and its own window after a crash.</summary>
 public sealed class ProblemReportTests
 {
     [AvaloniaFact]
-    public async Task HelpButton_OpensTheReportPanel_WithALinkToGitHub()
+    public async Task AboutPanel_OpensTheReportPanel_WithALinkToGitHub()
     {
-        await using var ui = await UiSession.StartAsync(nameof(HelpButton_OpensTheReportPanel_WithALinkToGitHub));
+        await using var ui = await UiSession.StartAsync(nameof(AboutPanel_OpensTheReportPanel_WithALinkToGitHub));
 
-        ui.Click(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<Button>()
-            .Single(b => b.Name == "ReportProblemButton"));
+        ui.Click(Named<Button>(await ui.OpenAboutAsync(), "ReportProblemButton"));
         await ui.WaitUntil(() => ui.Visible<ProblemReportView>().Any(), "report panel shown");
+        Assert.Empty(ui.Visible<AboutView>());
 
         Assert.True(ui.ShowsText("Nahlásit problém"));
         var report = Named<TextBox>(ui.Window, "ReportBox").Text!;
@@ -86,18 +86,5 @@ public sealed class ProblemReportTests
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-    }
-
-    private sealed class RecordingShell : IProblemReportShell
-    {
-        public List<string> Copied { get; } = [];
-
-        public Task CopyAsync(string text)
-        {
-            Copied.Add(text);
-            return Task.CompletedTask;
-        }
-
-        public Task OpenFolderAsync(string path) => Task.CompletedTask;
     }
 }

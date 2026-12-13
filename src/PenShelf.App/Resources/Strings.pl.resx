@@ -94,7 +94,6 @@
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Nie udało się usunąć {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Nie udało się przywrócić {0}: {1}</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Cofnij</value></data>
-  <data name="ReportProblemTip" xml:space="preserve"><value>Zgłoś problem</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Zgłoś problem</value></data>
   <data name="ReportText" xml:space="preserve"><value>Jeśli coś nie działa tak, jak powinno, utwórz zgłoszenie na GitHubie i wklej do niego poniższy raport (przycisk Kopiuj raport). Raport zawiera wersję aplikacji, informacje o systemie i ostatnie wpisy z dziennika, bez danych osobowych. Nic nie jest wysyłane automatycznie.</value></data>
   <data name="CrashTitle" xml:space="preserve"><value>Coś poszło nie tak</value></data>
@@ -137,4 +136,21 @@
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Dostępna jest wersja {0}. Aktualizacja będzie możliwa po zakończeniu pracy z piórem.</value></data>
   <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf działa jeszcze w innym oknie. Zamknij je i spróbuj ponownie.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizacja nie powiodła się. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
+  <data name="AboutTip" xml:space="preserve"><value>O aplikacji</value></data>
+  <data name="AboutTitle" xml:space="preserve"><value>O aplikacji PenShelf</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Wersja {0}</value></data>
+  <data name="AboutUnofficial" xml:space="preserve"><value>Projekt nieoficjalny, niepowiązany z firmą Albi.</value></data>
+  <data name="AboutAuthor" xml:space="preserve"><value>Autor: Tomas Ondrej · licencja MIT</value></data>
+  <data name="AboutUpdates" xml:space="preserve"><value>Aktualizacje</value></data>
+  <data name="AboutCheckUpdates" xml:space="preserve"><value>Sprawdź aktualizacje</value></data>
+  <data name="AboutWhatsNew" xml:space="preserve"><value>Co nowego</value></data>
+  <data name="AboutProject" xml:space="preserve"><value>Projekt na GitHubie</value></data>
+  <data name="AboutAuthorProfile" xml:space="preserve"><value>Autor na GitHubie</value></data>
+  <data name="AboutData" xml:space="preserve"><value>Folder danych zawiera też kopie zapasowe książek z pióra. Po odinstalowaniu aplikacji pozostaje na dysku.</value></data>
+  <data name="AboutOpenData" xml:space="preserve"><value>Otwórz folder danych</value></data>
+  <data name="AppCheckRunning" xml:space="preserve"><value>Sprawdzanie, czy jest nowsza wersja…</value></data>
+  <data name="AppCheckUpToDate" xml:space="preserve"><value>Masz najnowszą wersję.</value></data>
+  <data name="AppCheckAvailable" xml:space="preserve"><value>Dostępna jest wersja {0}.</value></data>
+  <data name="AppCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić, czy jest nowsza wersja. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
+  <data name="AppCheckNotInstalled" xml:space="preserve"><value>Aktualizacje działają tylko w aplikacji zainstalowanej za pomocą instalatora.</value></data>
 </root>

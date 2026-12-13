@@ -124,6 +124,9 @@
               <DataTemplate DataType="vm:BackupsViewModel">
                 <views:BackupsView />
               </DataTemplate>
+              <DataTemplate DataType="vm:AboutViewModel">
+                <views:AboutView />
+              </DataTemplate>
               <DataTemplate DataType="vm:ProblemReportViewModel">
                 <views:ProblemReportView />
               </DataTemplate>
