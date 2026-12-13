@@ -4,6 +4,7 @@ using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
 using PenShelf.Core;
 using PenShelf.Core.Settings;
+using Velopack;
 
 namespace PenShelf.App;
 
@@ -12,6 +13,8 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Must stay first: the installer starts the app with its own arguments and expects it to handle them and exit.
+        VelopackApp.Build().Run();
         AppLog.Start(AppPaths.Default, args);
         var saved = new UserSettingsStore(AppPaths.Default, AppLog.For("Settings")).Load();
         // Read before SetLanguage changes it: on the first start the app follows the OS language if it has it, else English.

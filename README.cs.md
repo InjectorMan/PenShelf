@@ -17,6 +17,14 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně
 - **Filtry**: vyhledávání a klikací štítky v obou panelech.
 - Rozhraní česky, anglicky a polsky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
 
+## Instalace
+
+Windows 10 nebo 11, 64bitové. Z [posledního vydání](https://github.com/TomOndrej/PenShelf/releases/latest) stáhněte `TomOndrej.PenShelf-win-Setup.exe` a spusťte ho. Aplikace se nainstaluje jen pro aktuálního uživatele, bez práv správce, a .NET nepotřebuje.
+
+Instalátor zatím není podepsaný, takže Windows můžou zobrazit okno „Systém Windows ochránil váš počítač“. Pokud jste ho stáhli z odkazu výše, zvolte **Další informace** a potom **Přesto spustit**.
+
+Odinstalace je v Nastavení Windows > Aplikace. Vaše data včetně záloh knížek z tužky zůstanou v `%LOCALAPPDATA%\PenShelf`; když už je nepotřebujete, složku smažte sami.
+
 ## Technologie
 
 - .NET 11, [Avalonia](https://avaloniaui.net/) 12 (zatím Windows, později macOS a Linux), CommunityToolkit.Mvvm

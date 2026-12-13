@@ -61,7 +61,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         _http = options.HttpHandler is { } handler ? new HttpClient(handler) : new HttpClient();
         _http.Timeout = TimeSpan.FromSeconds(30);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("PenShelf/0.1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("PenShelf/" + SystemInfo.ReleaseVersion);
 
         _paths = options.Paths;
         var logs = options.LoggerFactory;

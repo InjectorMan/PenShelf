@@ -17,6 +17,14 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-
 - **Filters**: search and clickable badge filters in both panels.
 - Czech, English and Polish UI and the choice of the catalog, independent of each other, switchable while running and remembered; works offline with the cached catalogs.
 
+## Installation
+
+Windows 10 or 11, 64-bit. Download `TomOndrej.PenShelf-win-Setup.exe` from the [latest release](https://github.com/TomOndrej/PenShelf/releases/latest) and run it. It installs for the current user, without administrator rights; .NET is not needed.
+
+The installer is not signed yet, so Windows may show "Windows protected your PC". If you downloaded it from the link above, choose **More info** and then **Run anyway**.
+
+Uninstall it in Windows Settings > Apps. Your data, including the backups of books from the pen, stays in `%LOCALAPPDATA%\PenShelf`; delete that folder yourself if you no longer need it.
+
 ## Tech
 
 - .NET 11, [Avalonia](https://avaloniaui.net/) 12 (Windows now, macOS and Linux later), CommunityToolkit.Mvvm

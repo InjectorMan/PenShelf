@@ -19,6 +19,7 @@
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
@@ -26,4 +27,28 @@
   <ItemGroup>
     <ProjectReference Include="..\PenShelf.Core\PenShelf.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.txt" Link="%(Filename)%(Extension)"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- A published app redistributes its packages and the .NET runtime, so it carries their license files too. -->
+  <Target Name="PublishPackageLicenses" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolvePackageAssets;ResolveFrameworkReferences">
+    <ItemGroup>
+      <_LicensedPackage Include="@(RuntimeCopyLocalItems->'%(NuGetPackageId)');@(NativeCopyLocalItems->'%(NuGetPackageId)')" />
+      <_LicensedPackage>
+        <PackageFolder>$(NuGetPackageRoot)$([System.String]::Copy('%(Identity)').ToLowerInvariant())/%(NuGetPackageVersion)/</PackageFolder>
+      </_LicensedPackage>
+      <_LicensedPackage Include="@(ResolvedRuntimePack->'%(NuGetPackageId)')" PackageFolder="%(ResolvedRuntimePack.PackageDirectory)/"
+                        Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <RemoveDuplicates Inputs="@(_LicensedPackage)">
+      <Output TaskParameter="Filtered" ItemName="_LicensedPackageOnce" />
+    </RemoveDuplicates>
+    <ItemGroup>
+      <_LicenseFile Include="%(_LicensedPackageOnce.PackageFolder)LICENSE*;%(_LicensedPackageOnce.PackageFolder)*Third*Party*Notices*"
+                    Package="%(_LicensedPackageOnce.Identity)" />
+      <ResolvedFileToPublish Include="@(_LicenseFile)" RelativePath="licenses/%(_LicenseFile.Package)/%(Filename)%(Extension)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

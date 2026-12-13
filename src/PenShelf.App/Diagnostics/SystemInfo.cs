@@ -13,6 +13,9 @@ public static class SystemInfo
         ?? typeof(SystemInfo).Assembly.GetName().Version?.ToString()
         ?? "?";
 
+    /// <summary>The version without the commit after "+", e.g. "1.2.0".</summary>
+    public static string ReleaseVersion { get; } = AppVersion.Split('+')[0] is { Length: > 0 } v and not "?" ? v : "0.0.0";
+
     public static IReadOnlyList<(string Name, string Value)> Items() =>
     [
         ("PenShelf", AppVersion),

@@ -1,0 +1,137 @@
+name: Release
+
+# A tag vX.Y.Z builds the installer and leaves it in a DRAFT release; a person tries it and publishes it.
+# A manual run, or a pull request changing the packaging, only builds and tests the packages. See docs/releasing.md.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/test-installer.ps1
+      - dotnet-tools.json
+      - Directory.Build.props
+      - Directory.Packages.props
+      - src/PenShelf.App/PenShelf.App.csproj
+      - src/PenShelf.App/Program.cs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  # Never change the id after the first release: it identifies the installed app for updates. It must also never be
+  # "PenShelf", because the installer replaces and removes the whole %LOCALAPPDATA%\<id> folder and PenShelf
+  # is where the app keeps the user's backups.
+  PACK_ID: TomOndrej.PenShelf
+  REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+
+jobs:
+  package:
+    name: Build and package (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, to check that the tagged commit is on main.
+          fetch-depth: 0
+      - name: Determine the version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            # vpk accepts only versions from 0.0.1 up.
+            version="0.0.1-dev.$GITHUB_RUN_NUMBER"
+          else
+            version="${GITHUB_REF_NAME#v}"
+            number='(0|[1-9][0-9]*)'
+            if ! [[ "$version" =~ ^$number\.$number\.$number(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-suffix"
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::The tagged commit is not on main"
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+      - name: Test
+        run: dotnet test -c Release
+      - name: Publish the app
+        # Self-contained: users do not need to have .NET installed.
+        run: >
+          dotnet publish src/PenShelf.App -c Release -r win-x64 --self-contained
+          -p:Version=${{ steps.version.outputs.version }} -o publish
+      - name: Restore vpk
+        run: dotnet tool restore
+      - name: Download the previous release
+        # Only needed for the small delta package. Before the first release there is nothing to download.
+        if: github.ref_type == 'tag'
+        continue-on-error: true
+        env:
+          VPK_TOKEN: ${{ github.token }}
+        run: dotnet vpk download github --repoUrl "$REPO_URL" --outputDir releases
+      - name: Package
+        run: >
+          dotnet vpk pack
+          --packId "$PACK_ID"
+          --packVersion "${{ steps.version.outputs.version }}"
+          --packDir publish
+          --mainExe PenShelf.exe
+          --packTitle PenShelf
+          --packAuthors "Tomas Ondrej"
+          --icon src/PenShelf.App/Assets/penshelf.ico
+          --runtime win-x64
+          --outputDir releases
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: ./tools/test-installer.ps1 -Setup "releases/$env:PACK_ID-win-Setup.exe" -PackId $env:PACK_ID
+      - name: Upload the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: releases
+          path: releases/
+          if-no-files-found: error
+
+  draft-release:
+    name: Create the draft release
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+      - uses: actions/download-artifact@v8
+        with:
+          name: releases
+          path: releases
+      - name: Upload to GitHub Releases
+        shell: bash
+        env:
+          VPK_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          dotnet tool restore
+          options=()
+          if [[ "${{ needs.package.outputs.prerelease }}" == true ]]; then options+=(--pre); fi
+          dotnet vpk upload github --repoUrl "$REPO_URL" --outputDir releases \
+            --tag "$GITHUB_REF_NAME" --releaseName "PenShelf $VERSION" "${options[@]}"

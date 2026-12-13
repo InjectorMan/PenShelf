@@ -17,6 +17,14 @@ Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Dw
 - **Filtry**: wyszukiwanie i klikalne etykiety w obu panelach.
 - Interfejs po czesku, angielsku i polsku oraz wybór katalogu: jedno i drugie można niezależnie przełączać w trakcie działania, a aplikacja zapamiętuje wybór. Dzięki zapisanym katalogom działa też offline.
 
+## Instalacja
+
+Windows 10 lub 11, 64-bitowy. Pobierz `TomOndrej.PenShelf-win-Setup.exe` z [najnowszego wydania](https://github.com/TomOndrej/PenShelf/releases/latest) i uruchom go. Aplikacja instaluje się tylko dla bieżącego użytkownika, bez uprawnień administratora, i nie wymaga .NET.
+
+Instalator nie jest jeszcze podpisany, dlatego system może wyświetlić okno „System Windows ochronił ten komputer”. Jeśli plik pochodzi z powyższego linku, wybierz **Więcej informacji**, a następnie **Uruchom mimo to**.
+
+Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane, w tym kopie zapasowe książek z pióra, pozostaną w `%LOCALAPPDATA%\PenShelf`; jeśli nie są już potrzebne, usuń ten folder samodzielnie.
+
 ## Technologie
 
 - .NET 11, [Avalonia](https://avaloniaui.net/) 12 (na razie Windows, później macOS i Linux), CommunityToolkit.Mvvm
