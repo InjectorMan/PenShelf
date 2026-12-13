@@ -11,6 +11,7 @@ using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using PenShelf.Core;
+using PenShelf.Core.Catalog;
 
 namespace PenShelf.App.UiTests;
 
@@ -23,20 +24,27 @@ public sealed class UiSession : IAsyncDisposable
 
     private readonly string _root;
     private readonly string _testName;
+    private bool _restarted;
 
-    private UiSession(string testName, string language, double width, TimeProvider? time)
+    private UiSession(string testName, string language, double width, TimeProvider? time,
+        string? root = null)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
-        _root = Path.Combine(AppContext.BaseDirectory, "ui-tmp", Guid.NewGuid().ToString("N"));
+        _root = root ?? Path.Combine(AppContext.BaseDirectory, "ui-tmp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
         Paths = new AppPaths(Path.Combine(_root, "appdata"));
 
         Catalog = new TestCatalog();
-        Server = new FakeServer(Catalog);
+        PolishCatalog = TestCatalog.Polish();
+        Server = new FakeServer(Catalog, PolishCatalog);
         Host = AppHost.Create(
             new AppHostOptions(Server, Paths, Drives,
-                new Uri(TestCatalog.Url), PenPollInterval: TimeSpan.FromHours(1))
+                [
+                    new CatalogSource("cz", new Uri(TestCatalog.Url), "cs-CZ"),
+                    new CatalogSource("pl", new Uri(TestCatalog.PolishUrl), "pl-PL"),
+                ],
+                PenPollInterval: TimeSpan.FromHours(1))
             {
                 UrlLauncher = Launcher,
                 Time = time ?? TimeProvider.System,
@@ -45,7 +53,9 @@ public sealed class UiSession : IAsyncDisposable
         Window = new MainWindow { DataContext = Host.MainViewModel, Width = width, Height = 720 };
     }
 
+    /// <summary>The Czech catalog, shown unless a test switches to the other one.</summary>
     public TestCatalog Catalog { get; }
+    public TestCatalog PolishCatalog { get; }
     /// <summary>The app's data folder of this session (catalog cache, backups, settings).</summary>
     public AppPaths Paths { get; }
     public FakeServer Server { get; }
@@ -62,6 +72,24 @@ public sealed class UiSession : IAsyncDisposable
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
+        return session;
+    }
+
+    /// <summary>
+    /// Closes the app and starts it again over the same data folder. This session must not be used any more,
+    /// only disposed.
+    /// </summary>
+    /// <param name="configure">Changes the server before the app starts, e.g. to simulate no internet.</param>
+    public async Task<UiSession> RestartAsync(string language = "cs", Action<FakeServer>? configure = null)
+    {
+        _restarted = true;
+        Window.Close();
+        await Host.DisposeAsync();
+        var session = new UiSession(_testName, language, Window.Width, time: null, _root);
+        configure?.Invoke(session.Server);
+        session.Window.Show();
+        await session.Host.StartAsync();
+        await session.WaitUntil(() => session.CatalogRows().Count > 0, "catalog rows shown");
         return session;
     }
 
@@ -140,8 +168,21 @@ public sealed class UiSession : IAsyncDisposable
         await WaitUntil(() => Loc.Current.CultureName == cultureName, $"language {cultureName}");
     }
 
-    public ComboBox LanguagePicker =>
-        Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "LanguagePicker");
+    /// <summary>Picks a catalog next to the language, like a user with the mouse.</summary>
+    public async Task SelectCatalogAsync(string id)
+    {
+        var picker = CatalogPicker;
+        Click(picker);
+        await WaitUntil(() => picker.IsDropDownOpen, "catalog picker open");
+        Click(Visible<ComboBoxItem>().Single(i => i.DataContext is CatalogOption o && o.Source.Id == id));
+        await WaitUntil(() => Host.Catalog.SelectedSource.Id == id && !picker.IsDropDownOpen, $"catalog {id}");
+    }
+
+    public ComboBox LanguagePicker => Picker("LanguagePicker");
+    public ComboBox CatalogPicker => Picker("CatalogPicker");
+
+    private ComboBox Picker(string name) =>
+        Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == name);
 
     public IReadOnlyList<string> CatalogTitles() =>
         CatalogRows().Select(r => ((BookItemViewModel)r.DataContext!).Title).ToList();
@@ -304,6 +345,7 @@ public sealed class UiSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_restarted) return; // the session that followed owns the data folder
         Window.Close();
         await Host.DisposeAsync();
         Loc.ApplyCulture([]);

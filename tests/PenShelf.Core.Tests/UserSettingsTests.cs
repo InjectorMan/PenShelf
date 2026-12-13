@@ -40,6 +40,16 @@ public sealed class UserSettingsTests : IDisposable
         Assert.Equal("cs-CZ", store.Load().Language);
     }
 
+    [Fact]
+    public void LanguageAndCatalog_AreSavedIndependently()
+    {
+        var store = new UserSettingsStore(_paths);
+        store.Save(store.Load() with { Catalog = "pl" });
+        store.Save(store.Load() with { Language = "en-US" });
+
+        Assert.Equal(new UserSettings("en-US", "pl"), store.Load());
+    }
+
     [Theory]
     [InlineData("{ not json")]
     [InlineData("")]

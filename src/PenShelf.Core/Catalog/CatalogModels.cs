@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PenShelf.Core.Catalog;
 
@@ -49,6 +50,13 @@ public sealed record Book
     public string? CoverUrl { get; init; }
     public List<string> ImageUrls { get; init; } = [];
     public List<BookFile> Files { get; init; } = [];
+
+    /// <summary>
+    /// Identity of the book across catalogs. <see cref="Id"/> is unique only within one: the Czech and the Polish
+    /// catalog share some (e.g. "globus-junior") for different books.
+    /// </summary>
+    [JsonIgnore]
+    public string Key => PageUrl;
 
     public long TotalSize => Files.Sum(f => f.Size ?? 0);
 }

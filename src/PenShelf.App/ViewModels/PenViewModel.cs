@@ -33,8 +33,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private int _loadVersion;
     private PenContent? _content;
     private CancellationTokenSource? _matchCts;
-    private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
-    private HashSet<string> _olderBookIds = new(StringComparer.Ordinal);
+    private HashSet<string> _currentBookKeys = new(StringComparer.Ordinal);
+    private HashSet<string> _olderBookKeys = new(StringComparer.Ordinal);
     /// <summary>Older files an update of the book replaces (see <see cref="PenCatalogMatcher.ReplaceableOlderFiles"/>).</summary>
     private IReadOnlyDictionary<string, IReadOnlyList<PenFile>> _replaceable =
         new Dictionary<string, IReadOnlyList<PenFile>>();
@@ -49,18 +49,22 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// </summary>
     private string? _matchedRoot;
 
+    /// <summary>The shown catalog the matches were made for, and whether it was loaded then.</summary>
+    private (Core.Catalog.CatalogSource Source, bool Loaded) _matchedCatalog;
+
     public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers,
         BackupStore backups, OverlayHost overlay)
     {
         _watcher = watcher;
         _catalog = catalog;
+        _matchedCatalog = (catalog.SelectedSource, catalog.Current is not null);
         _covers = covers;
         _transfers = transfers;
         _backups = backups;
         _overlay = overlay;
         Chips.SelectionChanged += (_, _) => ApplyFilter();
         _watcher.PensChanged += (_, pens) => Dispatcher.UIThread.Post(() => HandlePensChanged(pens));
-        _catalog.CatalogChanged += (_, _) => StartMatching();
+        _catalog.CatalogChanged += (_, _) => HandleCatalogChanged();
         _transfers.JobChanged += (_, job) =>
         {
             // Progress updates are frequent; only queue membership and completion matter here.
@@ -78,13 +82,13 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     {
         if (SelectedPen is not { } pen) return UploadAvailability.NoPen;
         if (_matchedRoot != pen.Root) return UploadAvailability.Checking;
-        if (_transfers.IsPending(book.Id, pen.Root)) return UploadAvailability.Queued;
-        if (_currentBookIds.Contains(book.Id)) return UploadAvailability.AlreadyOnPen;
-        return _olderBookIds.Contains(book.Id) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
+        if (_transfers.IsPending(book.Key, pen.Root)) return UploadAvailability.Queued;
+        if (_currentBookKeys.Contains(book.Key)) return UploadAvailability.AlreadyOnPen;
+        return _olderBookKeys.Contains(book.Key) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
     }
 
     public bool ReplacesOlder(Core.Catalog.Book book) =>
-        Check(book) == UploadAvailability.OlderOnPen && _replaceable.ContainsKey(book.Id);
+        Check(book) == UploadAvailability.OlderOnPen && _replaceable.ContainsKey(book.Key);
 
     /// <summary>Uploads the book; when an older version is on the pen, it is replaced (backed up, then removed).</summary>
     public void Upload(Core.Catalog.Book book)
@@ -92,7 +96,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var availability = Check(book);
         if (availability is not (UploadAvailability.Ready or UploadAvailability.OlderOnPen) || SelectedPen is not { } pen)
             return;
-        var replaces = availability == UploadAvailability.OlderOnPen && _replaceable.TryGetValue(book.Id, out var old)
+        var replaces = availability == UploadAvailability.OlderOnPen && _replaceable.TryGetValue(book.Key, out var old)
             ? old.Select(f => new PenFileRef(f.Name, book.Title)).ToList()
             : null;
         _transfers.Enqueue(book, pen, replaces);
@@ -133,11 +137,25 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         if (row.OlderBook is { } book) Upload(book);
     }
 
+    private void HandleCatalogChanged()
+    {
+        // The matches name books of the catalog shown before; until the new ones are known the rows of the new
+        // catalog say "checking" instead of a wrong "not on pen". A mere refresh keeps them, so nothing blinks.
+        var shown = (_catalog.SelectedSource, _catalog.Current is not null);
+        if (shown != _matchedCatalog)
+        {
+            _matchedCatalog = shown;
+            ForgetMatches();
+            RaiseChanged();
+        }
+        StartMatching();
+    }
+
     private void ForgetMatches()
     {
         _matchedRoot = null;
-        _currentBookIds = new(StringComparer.Ordinal);
-        _olderBookIds = new(StringComparer.Ordinal);
+        _currentBookKeys = new(StringComparer.Ordinal);
+        _olderBookKeys = new(StringComparer.Ordinal);
         _replaceable = new Dictionary<string, IReadOnlyList<PenFile>>();
     }
 
@@ -153,8 +171,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         // The writer verified the file, so the book is on the pen now; no need to wait for the rematch.
         if (shownPen && job is { State: TransferState.Done, Book: { } book } && _matchedRoot == job.Pen.Root)
         {
-            _currentBookIds.Add(book.Id);
-            _olderBookIds.Remove(book.Id);
+            _currentBookKeys.Add(book.Key);
+            _olderBookKeys.Remove(book.Key);
         }
         RaiseChanged();
         // Show the new content (and its match) once files were written to or removed from the displayed pen;
@@ -364,12 +382,14 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private void StartMatching()
     {
         CancelMatching();
-        if (State != PenPanelState.Loaded || _content is null || SelectedPen is null || _catalog.Current is null)
+        var catalogs = _catalog.LoadedCatalogs;
+        if (State != PenPanelState.Loaded || _content is null || SelectedPen is null || catalogs.Count == 0)
             return;
-        _ = MatchAsync(SelectedPen, _content, _catalog.Current, _loadVersion);
+        _ = MatchAsync(SelectedPen, _content, catalogs, _loadVersion);
     }
 
-    private async Task MatchAsync(PenDrive pen, PenContent content, Core.Catalog.BookCatalog catalog, int version)
+    private async Task MatchAsync(PenDrive pen, PenContent content,
+        IReadOnlyList<Core.Catalog.BookCatalog> catalogs, int version)
     {
         var cts = _matchCts = new CancellationTokenSource();
         IsMatching = true;
@@ -382,18 +402,18 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         try
         {
             var matches = await Task.Run(() =>
-                PenCatalogMatcher.MatchAsync(pen.Root, content, catalog, _prefixReader, progress, cts.Token));
+                PenCatalogMatcher.MatchAsync(pen.Root, content, catalogs, _prefixReader, progress, cts.Token));
             if (version != _loadVersion || cts.IsCancellationRequested) return;
 
             var byName = matches.ToDictionary(m => m.File.Name, StringComparer.Ordinal);
             foreach (var row in _allFiles)
                 if (byName.TryGetValue(row.File.Name, out var match)) row.Apply(match);
 
-            _currentBookIds = matches.Where(m => m.Kind == MatchKind.Current)
-                .SelectMany(m => m.Books).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
-            _olderBookIds = matches.Where(m => m.Kind == MatchKind.Older)
-                .SelectMany(m => m.Books).Select(b => b.Id)
-                .Where(id => !_currentBookIds.Contains(id)).ToHashSet(StringComparer.Ordinal);
+            _currentBookKeys = matches.Where(m => m.Kind == MatchKind.Current)
+                .SelectMany(m => m.Books).Select(b => b.Key).ToHashSet(StringComparer.Ordinal);
+            _olderBookKeys = matches.Where(m => m.Kind == MatchKind.Older)
+                .SelectMany(m => m.Books).Select(b => b.Key)
+                .Where(key => !_currentBookKeys.Contains(key)).ToHashSet(StringComparer.Ordinal);
             _replaceable = PenCatalogMatcher.ReplaceableOlderFiles(matches);
             _matchedRoot = pen.Root;
             RaiseChanged();

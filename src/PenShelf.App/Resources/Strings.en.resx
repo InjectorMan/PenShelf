@@ -125,4 +125,8 @@
   <data name="A11yReportText" xml:space="preserve"><value>Report text</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Delete backup: {0}</value></data>
   <data name="A11yLanguage" xml:space="preserve"><value>App language</value></data>
+  <data name="CatalogCz" xml:space="preserve"><value>Czech books</value></data>
+  <data name="CatalogPl" xml:space="preserve"><value>Polish books</value></data>
+  <data name="CatalogEu" xml:space="preserve"><value>English books</value></data>
+  <data name="A11yCatalogPicker" xml:space="preserve"><value>Book catalog to show</value></data>
 </root>

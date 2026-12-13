@@ -128,7 +128,7 @@ public sealed class MatchingTests : IDisposable
         Dictionary<string, byte[]> pen, BookCatalog? catalog = null)
     {
         var reader = new FakeReader(pen);
-        var matches = await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalog ?? Catalog(), reader);
+        var matches = await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), [catalog ?? Catalog()], reader);
         return (matches, reader);
     }
 
@@ -210,6 +210,87 @@ public sealed class MatchingTests : IDisposable
         });
     }
 
+    // --- several catalogs: real collisions between the Czech and the Polish one -------------------
+
+    private static readonly byte[] Shared = Data(30, 80_000);
+    private static readonly byte[] Betlem = Data(31, 90_000);
+
+    private static readonly BookCatalog Czech = new()
+    {
+        SchemaVersion = 1,
+        Books =
+        [
+            CatalogBook("betlem", "Betlém", "2597", CatalogFile("betlem_2597.bnl", Betlem)),
+            CatalogBook("globus-junior", "Globus Junior", "4043", CatalogFile("globus-junior_4043.bnl", Data(32, 70_000))),
+            CatalogBook("zviratka", "Zvířátka", "2000", CatalogFile("zviratka_2000.bnl", Shared)),
+        ],
+    };
+
+    private static readonly BookCatalog Polish = new()
+    {
+        SchemaVersion = 1,
+        Books =
+        [
+            CatalogBook("pl/betlejem", "Betlejem", "2597", CatalogFile("2597_betlejem.bnl", Data(33, 95_000))),
+            CatalogBook("pl/globus-junior", "Globus Junior", "4088", CatalogFile("4088_globus-junior.bnl", Data(34, 75_000))),
+            CatalogBook("pl/zwierzatka", "Zwierzątka", "2000", CatalogFile("zwierzatka_2000.bnl", Shared)),
+            CatalogBook("pl/cialo", "Ciało człowieka", null, CatalogFile("cialo.bnl", Data(35, 65_000))),
+        ],
+    };
+
+    private static async Task<(PenFileMatch Match, FakeReader Reader)> RunOne(string name, byte[] data,
+        params BookCatalog[] catalogs)
+    {
+        var pen = new Dictionary<string, byte[]> { [name] = data };
+        var reader = new FakeReader(pen);
+        return (Assert.Single(await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalogs, reader)), reader);
+    }
+
+    [Fact]
+    public async Task FileOfAnotherCatalog_IsCurrent()
+    {
+        var (match, _) = await RunOne("betlem_2597.bnl", Betlem, Polish, Czech);
+        Assert.Equal(MatchKind.Current, match.Kind);
+        Assert.Equal("betlem", Assert.Single(match.Books).Id);
+    }
+
+    [Theory]
+    [InlineData("betlem_2597.bnl", "betlem")]               // the number is in both, the name only in the Czech one
+    [InlineData("Betl_m_2597.bnl", "betlem")]               // the same with a lost letter
+    [InlineData("globus-junior_4043.bnl", "globus-junior")] // the name is in both, the number only in the Czech one
+    public async Task OlderFile_BelongsToTheCatalogThatMatchesBest(string name, string expected)
+    {
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+        {
+            var (match, _) = await RunOne(name, Data(40, 1_000), catalogs);
+            Assert.Equal(MatchKind.Older, match.Kind);
+            Assert.Equal(expected, Assert.Single(match.Books).Id);
+            // An update may replace the file only with the right book, never with the foreign one.
+            Assert.Equal([match.Books[0].Key], PenCatalogMatcher.ReplaceableOlderFiles([match]).Keys);
+        }
+    }
+
+    [Fact]
+    public async Task EqualMatch_GoesToThePickedCatalog_AndThePenIsReadOnce()
+    {
+        var (polish, reader) = await RunOne("x.bnl", Shared, Polish, Czech);
+        Assert.Equal("pl/zwierzatka", Assert.Single(polish.Books).Id);
+        Assert.Single(reader.Reads);
+
+        Assert.Equal("zviratka", Assert.Single((await RunOne("x.bnl", Shared, Czech, Polish)).Match.Books).Id);
+        Assert.Equal("pl/globus-junior",
+            Assert.Single((await RunOne("Globus junior.bnl", Data(41, 1_000), Polish, Czech)).Match.Books).Id);
+
+        // Same size, other content: both catalogs are compared with the one hash read.
+        var (other, otherReader) = await RunOne("y.bnl", Data(42, Shared.Length), Polish, Czech);
+        Assert.Equal(MatchKind.Unknown, other.Kind);
+        Assert.Single(otherReader.Reads);
+    }
+
+    [Fact]
+    public async Task PolishTitle_MatchesAFileNameWithoutDiacritics() =>
+        Assert.Equal("pl/cialo", Assert.Single((await RunOne("cialo czlowieka.bnl", Data(43, 1_000), Polish)).Match.Books).Id);
+
     [Fact]
     public async Task SecondCopyOfSameContent_IsDuplicate()
     {
@@ -232,14 +313,14 @@ public sealed class MatchingTests : IDisposable
     {
         var reports = new List<MatchProgress>();
         var pen = new Dictionary<string, byte[]> { ["velka-kniha-her_3810.bnl"] = Velka, ["x.bnl"] = Data(20, 10) };
-        await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), Catalog(), new FakeReader(pen),
+        await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), [Catalog()], new FakeReader(pen),
             new SyncProgress(reports.Add));
         Assert.Equal([new MatchProgress(0, 1), new MatchProgress(1, 1)], reports);
 
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            PenCatalogMatcher.MatchAsync("X:/", Pen(pen), Catalog(), new FakeReader(pen), null, cts.Token));
+            PenCatalogMatcher.MatchAsync("X:/", Pen(pen), [Catalog()], new FakeReader(pen), null, cts.Token));
     }
 
     private sealed class SyncProgress(Action<MatchProgress> report) : IProgress<MatchProgress>

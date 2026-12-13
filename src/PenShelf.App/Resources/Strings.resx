@@ -125,4 +125,8 @@
   <data name="A11yReportText" xml:space="preserve"><value>Text reportu</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Smazat zálohu: {0}</value></data>
   <data name="A11yLanguage" xml:space="preserve"><value>Jazyk aplikace</value></data>
+  <data name="CatalogCz" xml:space="preserve"><value>České knížky</value></data>
+  <data name="CatalogPl" xml:space="preserve"><value>Polské knížky</value></data>
+  <data name="CatalogEu" xml:space="preserve"><value>Anglické knížky</value></data>
+  <data name="A11yCatalogPicker" xml:space="preserve"><value>Katalog knížek k zobrazení</value></data>
 </root>

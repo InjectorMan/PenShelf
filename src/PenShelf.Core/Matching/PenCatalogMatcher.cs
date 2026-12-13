@@ -14,7 +14,8 @@ public enum MatchKind
 }
 
 /// <param name="Books">Matching books: all books sharing the content for <see cref="MatchKind.Current"/>,
-/// the candidates for <see cref="MatchKind.Older"/> (more than one = ambiguous), empty for unknown files.</param>
+/// the candidates for <see cref="MatchKind.Older"/> (more than one = ambiguous), empty for unknown files.
+/// They all come from one catalog.</param>
 /// <param name="Duplicate">Another file on the pen has the same content and comes first by name.</param>
 public sealed record PenFileMatch(PenFile File, MatchKind Kind, IReadOnlyList<Book> Books, bool Duplicate = false);
 
@@ -28,13 +29,13 @@ public static class PenCatalogMatcher
     /// <summary>
     /// Older pen files that an update of each book may replace: only files whose candidates are one book, or several
     /// catalog entries with the very same files (e.g. a book also sold in a bundle with the pen). Really ambiguous
-    /// files ("maybe A / B") are never removed automatically.
+    /// files ("maybe A / B") are never removed automatically. The key is <see cref="Book.Key"/>.
     /// </summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<PenFile>> ReplaceableOlderFiles(
         IEnumerable<PenFileMatch> matches) =>
         matches.Where(m => m.Kind == MatchKind.Older && IsSingleContent(m.Books))
-            .SelectMany(m => m.Books.Select(b => (b.Id, m.File)))
-            .GroupBy(x => x.Id, StringComparer.Ordinal)
+            .SelectMany(m => m.Books.Select(b => (b.Key, m.File)))
+            .GroupBy(x => x.Key, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, IReadOnlyList<PenFile> (g) => g.Select(x => x.File).ToList(),
                 StringComparer.Ordinal);
 
@@ -50,12 +51,14 @@ public static class PenCatalogMatcher
     private static string ContentKey(Book book) =>
         string.Join('|', book.Files.Select(CatalogIndex.ContentId).Order(StringComparer.Ordinal));
 
+    /// <summary>Pairs the pen files with the books of all catalogs, so a pen is recognized whichever is shown.</summary>
+    /// <param name="catalogs">The catalog the user picked first: it wins when several match equally well.</param>
     public static async Task<IReadOnlyList<PenFileMatch>> MatchAsync(
-        string penRoot, PenContent content, BookCatalog catalog, IPrefixReader reader,
+        string penRoot, PenContent content, IReadOnlyList<BookCatalog> catalogs, IPrefixReader reader,
         IProgress<MatchProgress>? progress = null, CancellationToken ct = default)
     {
-        var index = new CatalogIndex(catalog);
-        var toVerify = content.Files.Where(f => index.BySize.ContainsKey(f.Size)).ToList();
+        var indexes = catalogs.Select(c => new CatalogIndex(c)).ToList();
+        var toVerify = content.Files.Where(f => indexes.Any(i => i.BySize.ContainsKey(f.Size))).ToList();
         var done = 0;
         progress?.Report(new MatchProgress(0, toVerify.Count));
 
@@ -66,17 +69,17 @@ public static class PenCatalogMatcher
             string? contentId = null;
             IReadOnlyList<Book>? exact = null;
 
-            if (index.BySize.TryGetValue(file.Size, out var candidates))
+            if (indexes.Any(i => i.BySize.ContainsKey(file.Size)))
             {
                 // The pen cannot handle parallel reads well, so files are verified one after another.
-                (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), candidates, index, reader, ct)
+                (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), file.Size, indexes, reader, ct)
                     .ConfigureAwait(false);
                 progress?.Report(new MatchProgress(++done, toVerify.Count));
             }
 
             var match = exact is not null
                 ? new PenFileMatch(file, MatchKind.Current, exact)
-                : MatchByName(file, index);
+                : MatchByName(file, indexes);
             results.Add((match, contentId));
         }
 
@@ -90,11 +93,12 @@ public static class PenCatalogMatcher
     }
 
     private static async Task<(IReadOnlyList<Book>? Books, string? ContentId)> VerifyAsync(
-        string path, List<(BookFile File, Book Book)> candidates, CatalogIndex index, IPrefixReader reader,
-        CancellationToken ct)
+        string path, long size, IReadOnlyList<CatalogIndex> indexes, IPrefixReader reader, CancellationToken ct)
     {
+        // Shared by all catalogs: each hash is read from the pen at most once per file.
         string? prefix = null, head = null;
-        foreach (var (file, _) in candidates)
+        foreach (var (index, file) in indexes.SelectMany(i =>
+                     i.BySize.GetValueOrDefault(size, []).Select(c => (Index: i, c.File))))
         {
             bool same;
             if (file.PrefixSha256 is not null)
@@ -122,19 +126,39 @@ public static class PenCatalogMatcher
         return (null, null);
     }
 
-    private static PenFileMatch MatchByName(PenFile file, CatalogIndex index)
+    /// <summary>How well a file name points to books; a stronger match in one catalog beats a weaker one in another.</summary>
+    private enum NameMatch
     {
+        None,
+        LostLetters,
+        /// <summary>Only the number: the editions in other languages reuse some numbers for other books.</summary>
+        Number,
+        Name,
+        NumberAndName,
+    }
+
+    private static PenFileMatch MatchByName(PenFile file, IReadOnlyList<CatalogIndex> indexes)
+    {
+        // MaxBy returns the first maximum, so the picked catalog wins a tie.
+        var (strength, books) = indexes.Select(i => MatchByName(file, i)).MaxBy(m => m.Strength);
+        return strength == NameMatch.None
+            ? new PenFileMatch(file, MatchKind.Unknown, [])
+            : new PenFileMatch(file, MatchKind.Older, books);
+    }
+
+    private static (NameMatch Strength, IReadOnlyList<Book> Books) MatchByName(PenFile file, CatalogIndex index)
+    {
+        var byName = index.ByKey.GetValueOrDefault(FileNameKey.Key(file.Name), []);
+        List<Book> byLostLetters = byName.Count == 0 && FileNameKey.LostLetterPattern(file.Name) is { } pattern
+            ? index.ByKey.Where(kv => pattern.IsMatch(kv.Key)).SelectMany(kv => kv.Value).DistinctBy(b => b.Key).ToList()
+            : [];
         if (FileNameKey.Number(file.Name) is { } number && index.ByNumber.TryGetValue(number, out var byNumber))
-            return new PenFileMatch(file, MatchKind.Older, byNumber);
-        if (index.ByKey.TryGetValue(FileNameKey.Key(file.Name), out var byKey))
-            return new PenFileMatch(file, MatchKind.Older, byKey);
-        if (FileNameKey.LostLetterPattern(file.Name) is { } pattern)
         {
-            var books = index.ByKey.Where(kv => pattern.IsMatch(kv.Key))
-                .SelectMany(kv => kv.Value).DistinctBy(b => b.Id).ToList();
-            if (books.Count > 0) return new PenFileMatch(file, MatchKind.Older, books);
+            var nameAgrees = byNumber.Any(n => byName.Concat(byLostLetters).Any(b => b.Key == n.Key));
+            return (nameAgrees ? NameMatch.NumberAndName : NameMatch.Number, byNumber);
         }
-        return new PenFileMatch(file, MatchKind.Unknown, []);
+        if (byName.Count > 0) return (NameMatch.Name, byName);
+        return byLostLetters.Count > 0 ? (NameMatch.LostLetters, byLostLetters) : (NameMatch.None, []);
     }
 
     private sealed class CatalogIndex
@@ -174,7 +198,7 @@ public static class PenCatalogMatcher
         private static void AddBook(Dictionary<string, List<Book>> map, string key, Book book)
         {
             if (!map.TryGetValue(key, out var list)) map[key] = list = [];
-            if (!list.Any(b => b.Id == book.Id)) list.Add(book);
+            if (!list.Any(b => b.Key == book.Key)) list.Add(book);
         }
     }
 }

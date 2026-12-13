@@ -8,7 +8,8 @@ namespace PenShelf.Core.Tests;
 
 public sealed class CatalogClientTests : IDisposable
 {
-    private static readonly Uri Url = new("https://example.test/catalog.json");
+    private static readonly CatalogSource Czech = new("cz", new Uri("https://example.test/cz.json"), "cs-CZ");
+    private static readonly CatalogSource Polish = new("pl", new Uri("https://example.test/pl.json"), "pl-PL");
     private static readonly string SampleJson =
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "catalog.sample.json"));
 
@@ -22,7 +23,8 @@ public sealed class CatalogClientTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private CatalogClient Client(StubHandler handler) => new(new HttpClient(handler), _paths, Url);
+    private CatalogClient Client(StubHandler handler, CatalogSource? source = null) =>
+        new(new HttpClient(handler), _paths, source ?? Czech);
 
     [Fact]
     public async Task Updated_SavesCatalogAndEtag()
@@ -32,8 +34,8 @@ public sealed class CatalogClientTests : IDisposable
 
         Assert.Equal(RefreshStatus.Updated, result.Status);
         Assert.Equal(2, result.Catalog!.Books.Count);
-        Assert.True(File.Exists(_paths.CatalogFile));
-        Assert.Equal("\"v1\"", File.ReadAllText(_paths.CatalogEtagFile));
+        Assert.True(File.Exists(_paths.CatalogFile("cz")));
+        Assert.Equal("\"v1\"", File.ReadAllText(_paths.CatalogEtagFile("cz")));
     }
 
     [Fact]
@@ -83,8 +85,53 @@ public sealed class CatalogClientTests : IDisposable
 
         Assert.Equal(RefreshStatus.Offline, result.Status);
         Assert.Equal(2, result.Catalog!.Books.Count);
-        Assert.Equal(2, BookCatalog.Parse(File.ReadAllText(_paths.CatalogFile)).Books.Count);
+        Assert.Equal(2, BookCatalog.Parse(File.ReadAllText(_paths.CatalogFile("cz"))).Books.Count);
     }
+
+    [Fact]
+    public async Task EachCatalog_HasItsOwnCopyAndEtag()
+    {
+        await Client(new StubHandler(_ => Ok(SampleJson, "\"cz1\""))).RefreshAsync();
+
+        HttpRequestMessage? seen = null;
+        var polish = Client(new StubHandler(r =>
+        {
+            seen = r;
+            return Ok(SampleJson, "\"pl1\"");
+        }), Polish);
+        Assert.Null(await polish.LoadCachedAsync());
+        Assert.Equal(RefreshStatus.Updated, (await polish.RefreshAsync()).Status);
+
+        Assert.Equal(Polish.Url, seen!.RequestUri);
+        Assert.Empty(seen.Headers.IfNoneMatch);
+        Assert.Equal("\"cz1\"", File.ReadAllText(_paths.CatalogEtagFile("cz")));
+        Assert.Equal("\"pl1\"", File.ReadAllText(_paths.CatalogEtagFile("pl")));
+    }
+
+    [Fact]
+    public async Task MoveLegacyCache_KeepsTheSavedCatalogAsTheCzechOne()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(_paths.LegacyCatalogFile, SampleJson);
+        File.WriteAllText(_paths.LegacyCatalogEtagFile, "\"old\"");
+
+        CatalogClient.MoveLegacyCache(_paths);
+
+        Assert.Empty(Directory.GetFiles(_dir));
+        var offline = new StubHandler(_ => throw new HttpRequestException("no network"));
+        Assert.Equal(2, (await Client(offline).LoadCachedAsync())!.Books.Count);
+        Assert.Null(await Client(offline, Polish).LoadCachedAsync());
+        CatalogClient.MoveLegacyCache(_paths); // nothing left to move
+        Assert.True(File.Exists(_paths.CatalogFile("cz")));
+    }
+
+    [Theory]
+    [InlineData("pl", "pl")]
+    [InlineData("EU", "eu")]
+    [InlineData(null, "cz")]
+    [InlineData("gone", "cz")]
+    public void FindOrDefault_FallsBackToTheCzechCatalog(string? saved, string expected) =>
+        Assert.Equal(expected, CatalogSource.FindOrDefault(CatalogSource.Published, saved).Id);
 
     [Fact]
     public void Parse_ReadsRealCatalogFields()

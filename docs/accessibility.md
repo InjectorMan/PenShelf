@@ -23,6 +23,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Backups | Delete | Delete the selected backup |
 | | Ctrl+R | Restore the selected backup to the pen |
 | Panel splitter | Left, Right | Change the width of the panels |
+| Catalog picker | Alt+Down, then Up, Down, Enter | Choose the catalog to show; it is kept after a restart and does not depend on the language |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
 Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.
@@ -32,7 +33,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - Every control has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
 - Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
 - Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
-- Covers are decorative and hidden from the reader. So are the flags in the language picker: each language is read by its own name ("Čeština", "English").
+- Covers are decorative and hidden from the reader. So are the flags in the pickers: each language is read by its own name ("Čeština", "English"), each catalog by its name in the UI language ("Polish books").
 - Switching the language rereads nothing from the pen and keeps the search, the selection and the transfer result; the status lines are announced again in the new language.
 
 ## Visual

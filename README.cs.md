@@ -10,12 +10,12 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně
 
 ## Co umí
 
-- **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) s obálkami, vyhledáváním a štítkem, jestli je knížka ve vybrané tužce (není v tužce, starší verze, v tužce, ve frontě).
-- **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s katalogem (aktuální, starší verze, neznámá, duplicita).
+- **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (české, polské a anglické vydání) s obálkami, vyhledáváním a štítkem, jestli je knížka ve vybrané tužce (není v tužce, starší verze, v tužce, ve frontě).
+- **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s knížkami ze všech katalogů, ať je zobrazený kterýkoli (aktuální, starší verze, neznámá, duplicita).
 - **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu.
 - **Aktualizace a mazání**: aktualizace nahradí starší verzi knížky v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
 - **Filtry**: vyhledávání a klikací štítky v obou panelech.
-- Rozhraní česky a anglicky, s uloženým katalogem funguje i offline.
+- Rozhraní česky a anglicky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
 
 ## Technologie
 
@@ -34,7 +34,7 @@ dotnet run --project src/PenShelf.App -- --lang en
 dotnet test                                       # všechny testy
 ```
 
-Katalog, obálky, stažené knížky a zálohy se ukládají do uživatelské složky s daty (`%LOCALAPPDATA%\PenShelf` ve Windows), takže aplikace funguje i offline. Proměnnou `PENSHELF_CATALOG_URL` lze změnit adresu katalogu.
+Katalogy, obálky, stažené knížky a zálohy se ukládají do uživatelské složky s daty (`%LOCALAPPDATA%\PenShelf` ve Windows), takže aplikace funguje i offline. Proměnná `PENSHELF_CATALOG_URL` nahradí nabízené katalogy jediným z dané adresy.
 
 ## Diagnostika
 

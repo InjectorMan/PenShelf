@@ -41,32 +41,58 @@
 
       <Panel>
         <DockPanel>
-          <!-- Language picker in its own row above both panels, at the right edge; dialogs cover it like the panels.
-               Switches the UI at once and is remembered. Each language shows its flag and its own name;
-               the flag is decorative, the name is what the narrator reads. -->
-          <ComboBox Name="LanguagePicker" DockPanel.Dock="Top" HorizontalAlignment="Right" Margin="16,8,16,0"
-                    ItemsSource="{Binding Language.Languages}" SelectedItem="{Binding Language.Selected}"
-                    ToolTip.Tip="{loc:Tr A11yLanguage}" AutomationProperties.Name="{loc:Tr A11yLanguage}">
-            <ComboBox.ItemContainerTheme>
-              <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"
-                            x:DataType="loc:UiLanguage">
-                <Setter Property="AutomationProperties.Name" Value="{Binding NativeName}" />
-              </ControlTheme>
-            </ComboBox.ItemContainerTheme>
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="loc:UiLanguage">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border BorderBrush="{DynamicResource PenShelf.DialogBorder}" BorderThickness="1"
-                          VerticalAlignment="Center">
-                    <Image Width="24" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality"
-                           Source="{Binding Converter={x:Static loc:FlagImageConverter.Instance}}"
-                           AutomationProperties.AccessibilityView="Raw" />
-                  </Border>
-                  <TextBlock Text="{Binding NativeName}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+          <!-- Catalog and language pickers in their own row above both panels: the catalog at the left edge, above its
+               list, the language at the right one. Dialogs cover them like the panels. Independent of each other; both
+               apply at once and are remembered. The flags are decorative, the name is what the narrator reads.
+               The language moves to a second line when both do not fit. -->
+          <views:HeaderPanel DockPanel.Dock="Top" Margin="16,8,16,0">
+            <ComboBox Name="CatalogPicker" HorizontalAlignment="Left" IsVisible="{Binding CatalogPicker.HasChoice}"
+                      ItemsSource="{Binding CatalogPicker.Options}" SelectedItem="{Binding CatalogPicker.Selected}"
+                      ToolTip.Tip="{loc:Tr A11yCatalogPicker}" AutomationProperties.Name="{loc:Tr A11yCatalogPicker}">
+              <ComboBox.ItemContainerTheme>
+                <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"
+                              x:DataType="vm:CatalogOption">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                </ControlTheme>
+              </ComboBox.ItemContainerTheme>
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CatalogOption">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border BorderBrush="{DynamicResource PenShelf.DialogBorder}" BorderThickness="1"
+                            VerticalAlignment="Center">
+                      <Image Width="24" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality"
+                             Source="{Binding FlagUri, Converter={x:Static loc:FlagImageConverter.Instance}}"
+                             AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox Name="LanguagePicker"
+                      ItemsSource="{Binding Language.Languages}" SelectedItem="{Binding Language.Selected}"
+                      ToolTip.Tip="{loc:Tr A11yLanguage}" AutomationProperties.Name="{loc:Tr A11yLanguage}">
+              <ComboBox.ItemContainerTheme>
+                <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"
+                              x:DataType="loc:UiLanguage">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding NativeName}" />
+                </ControlTheme>
+              </ComboBox.ItemContainerTheme>
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="loc:UiLanguage">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border BorderBrush="{DynamicResource PenShelf.DialogBorder}" BorderThickness="1"
+                            VerticalAlignment="Center">
+                      <Image Width="24" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality"
+                             Source="{Binding FlagUri, Converter={x:Static loc:FlagImageConverter.Instance}}"
+                             AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                    <TextBlock Text="{Binding NativeName}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </views:HeaderPanel>
           <Grid ColumnDefinitions="2*,Auto,3*">
             <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 

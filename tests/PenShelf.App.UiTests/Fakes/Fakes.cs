@@ -7,13 +7,19 @@ using PenShelf.Core.Pen;
 
 namespace PenShelf.App.UiTests.Fakes;
 
-/// <summary>Serves the test catalog, covers and book files; anything else is 404. No real network is used.</summary>
-public sealed class FakeServer(TestCatalog catalog) : HttpMessageHandler
+/// <summary>Serves the test catalogs, covers and book files; anything else is 404. No real network is used.</summary>
+public sealed class FakeServer(params TestCatalog[] catalogs) : HttpMessageHandler
 {
     public ConcurrentQueue<string> Requests { get; } = new();
 
     /// <summary>When set, book downloads never answer until they are cancelled, e.g. an upload running at exit.</summary>
     public bool HoldBooks { get; set; }
+
+    /// <summary>Addresses that cannot be reached, as without the internet.</summary>
+    public ConcurrentDictionary<string, bool> Unreachable { get; } = new();
+
+    /// <summary>Addresses that answer only once their task completes, e.g. a slow catalog download.</summary>
+    public ConcurrentDictionary<string, Task> Delayed { get; } = new();
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -22,16 +28,20 @@ public sealed class FakeServer(TestCatalog catalog) : HttpMessageHandler
         if (HoldBooks && url.EndsWith(".bnl", StringComparison.Ordinal))
             await Task.Delay(Timeout.Infinite, ct);
 
+        if (Delayed.TryGetValue(url, out var ready)) await ready.WaitAsync(ct);
+        if (Unreachable.ContainsKey(url)) throw new HttpRequestException("No network");
+
         HttpResponseMessage response;
-        if (url == TestCatalog.Url)
+        if (catalogs.FirstOrDefault(c => c.Address == url) is { } catalog)
         {
             response = new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(catalog.Json, Encoding.UTF8, "application/json"),
             };
         }
-        else if (catalog.Resources.TryGetValue(url, out var resource))
+        else if (catalogs.FirstOrDefault(c => c.Resources.ContainsKey(url)) is { } owner)
         {
+            var resource = owner.Resources[url];
             var content = new ByteArrayContent(resource.Data);
             content.Headers.ContentType = new MediaTypeHeaderValue(resource.ContentType);
             content.Headers.ContentLength = resource.Data.Length;

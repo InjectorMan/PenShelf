@@ -150,9 +150,9 @@ public sealed class TransferQueue : IAsyncDisposable
         get { lock (_lock) return _pending.ToList(); }
     }
 
-    public bool IsPending(string bookId, string penRoot)
+    public bool IsPending(string bookKey, string penRoot)
     {
-        lock (_lock) return _pending.Any(j => j.Book?.Id == bookId && j.Pen.Root == penRoot);
+        lock (_lock) return _pending.Any(j => j.Book?.Key == bookKey && j.Pen.Root == penRoot);
     }
 
     /// <summary>True while a job that removes or writes <paramref name="fileName"/> on the pen waits or runs.</summary>
@@ -178,7 +178,7 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         if (replaces is { Count: > 0 }) RequireBackups();
         return Add(TransferJob.ForUpload(book, pen, replaces ?? []),
-            j => j.Book?.Id == book.Id && j.Pen.Root == pen.Root);
+            j => j.Book?.Key == book.Key && j.Pen.Root == pen.Root);
     }
 
     /// <summary>Backs the file up and deletes it from the pen; null when it is already waiting for that.</summary>

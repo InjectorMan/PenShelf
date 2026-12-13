@@ -378,9 +378,9 @@ public sealed class BackupTests : IDisposable
             new PenFileMatch(mixed, MatchKind.Older, [book, other]),
         ]);
 
-        Assert.Equal(["Pohadkove uceni.bnl"], result["pohadkove-uceni"].Select(f => f.Name));
-        Assert.Equal(["Pohadkove uceni.bnl"], result["albi-tuzka-a-pohadkove-uceni"].Select(f => f.Name));
-        Assert.False(result.ContainsKey("jina-kniha"));
+        Assert.Equal(["Pohadkove uceni.bnl"], result[book.Key].Select(f => f.Name));
+        Assert.Equal(["Pohadkove uceni.bnl"], result[bundle.Key].Select(f => f.Name));
+        Assert.False(result.ContainsKey(other.Key));
     }
 
     [Fact]
@@ -399,7 +399,7 @@ public sealed class BackupTests : IDisposable
 
         var result = PenCatalogMatcher.ReplaceableOlderFiles(matches);
 
-        Assert.Equal(["a"], result.Keys);
-        Assert.Equal(["a-old.bnl", "a-older.bnl"], result["a"].Select(f => f.Name));
+        Assert.Equal([B("a").Key], result.Keys);
+        Assert.Equal(["a-old.bnl", "a-older.bnl"], result[B("a").Key].Select(f => f.Name));
     }
 }

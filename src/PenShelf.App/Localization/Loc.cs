@@ -14,7 +14,8 @@ namespace PenShelf.App.Localization;
 public sealed record UiLanguage(string CultureName, string NativeName, string FlagFile)
 {
     public CultureInfo Culture => CultureInfo.GetCultureInfo(CultureName);
-    public Uri FlagUri => new($"avares://PenShelf/Assets/Flags/{FlagFile}");
+    public Uri FlagUri => FlagAsset(FlagFile);
+    public static Uri FlagAsset(string fileName) => new($"avares://PenShelf/Assets/Flags/{fileName}");
     public string TwoLetterCode => Culture.TwoLetterISOLanguageName;
 }
 

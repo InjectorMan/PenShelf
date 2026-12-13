@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is the book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog). On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech and English; on the first start it follows the OS language, else English.
+PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech and English; on the first start it follows the OS language, else English.
 
 ## Commands
 
@@ -15,8 +15,8 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 ```
 
 - Stop a running `PenShelf.exe` before building. Otherwise the App DLL is locked and the build fails.
-- `PENSHELF_CATALOG_URL` overrides the catalog URL.
-- App data lives in `%LOCALAPPDATA%\PenShelf` (catalog cache, covers, downloaded books, backups, `settings.json`). On macOS and Linux it is the matching per-user folder (`AppPaths`).
+- `PENSHELF_CATALOG_URL` replaces the published catalogs with a single one from that URL (the picker is hidden).
+- App data lives in `%LOCALAPPDATA%\PenShelf` (`catalogs/<id>.json` cache, covers, downloaded books, backups, `settings.json`). On macOS and Linux it is the matching per-user folder (`AppPaths`).
 - Package versions are managed centrally in `Directory.Packages.props`.
 
 ## Tests
@@ -45,12 +45,16 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 - `PenDrive.Key` is the identity; it deliberately leaves out free space.
 - `PenContentReader` lists the root `*.bnl` files and reads metadata only.
 
+**Catalogs.** `CatalogSource.Published` lists them; the first (Czech) is the default. `CatalogViewModel` keeps all of them loaded and shows one, `CatalogPickerViewModel` switches it and saves its id in `settings.json`. A late answer of a catalog no longer shown must not replace the list. `Book.Id` is unique only within one catalog; use `Book.Key` to identify a book.
+Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>` in every resx) and flag in `CatalogOption`.
+
 **Matching** (`PenCatalogMatcher`) pairs pen files with catalog books in two ways:
 - **By content.** Only for files whose size equals a catalog file. It reads the first 64 KiB of the file and compares it to `prefixSha256` in the catalog (old catalogs: 1 MiB `headSha256`). The result is `Current`.
 - **By name.** Everything else is matched through the number suffix or the normalized name (`FileNameKey`, exact keys, no fuzzy matching). The result is `Older` or `Unknown`.
 - `Older` with several candidate books is ambiguous, unless all candidates have identical files (`IsSingleContent`, e.g. a book and its bundle with the pen).
+- Pen files are matched against **all** loaded catalogs, the shown one first, so a Czech pen stays recognized next to the Polish catalog. By content the shown catalog wins; by name the strongest match wins (number and name, name, number, lost letters) and the shown catalog only breaks ties. The editions reuse numbers for other books (`betlem_2597.bnl` and `2597_betlejem.bnl`), so a number alone must never offer to replace a book of another catalog.
 - Reads are strictly sequential, because the pen hardware (ZC3306 controller) copes badly with parallel I/O and is slow (~5 MB/s).
-- `PenViewModel` keeps the matched sets per `_matchedRoot`. Until the shown pen is matched, `Check()` answers `Checking`, which stops the catalog badges from flickering.
+- `PenViewModel` keeps the matched sets per `_matchedRoot`. Until the shown pen is matched (also after switching the catalog), `Check()` answers `Checking`, which stops the catalog badges from flickering.
 
 **Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. There are three job kinds:
 

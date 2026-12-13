@@ -330,7 +330,7 @@ public sealed class TransferTests : IDisposable
 
         var a = queue.Enqueue(BookOf("a"), PenE)!;
         Assert.Null(queue.Enqueue(BookOf("a"), PenE));
-        Assert.True(queue.IsPending("a", PenE.Root));
+        Assert.True(queue.IsPending(BookOf("a").Key, PenE.Root));
         var b = queue.Enqueue(BookOf("b"), PenE)!;
 
         await WaitUntil(() => a.State == TransferState.Copying);

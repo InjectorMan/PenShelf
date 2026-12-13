@@ -10,12 +10,12 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-
 
 ## Features
 
-- **Catalog**: the books from [albi-katalog](https://github.com/TomOndrej/albi-katalog) with covers, search, and a badge telling whether each book is on the selected pen (not on pen, older version, on pen, queued).
-- **Pen**: detects connected pens (several at once), shows free space and the books on the pen, and pairs each file with the catalog (current, older version, unknown, duplicate).
+- **Catalog**: the books from [albi-katalog](https://github.com/TomOndrej/albi-katalog) (Czech, Polish and English editions) with covers, search, and a badge telling whether each book is on the selected pen (not on pen, older version, on pen, queued).
+- **Pen**: detects connected pens (several at once), shows free space and the books on the pen, and pairs each file with the books of all catalogs, whichever is shown (current, older version, unknown, duplicate).
 - **Upload**: downloads the book (verified by SHA-256, cached locally) and copies it to the pen with verification. Uploads run one after another in a queue.
 - **Update and delete**: updating a book replaces its older version on the pen; deleting asks for confirmation. Every file removed from the pen is first saved to a verified local backup. It can be undone right away or restored from the Backups list for 30 days.
 - **Filters**: search and clickable badge filters in both panels.
-- Czech and English UI, switchable while running; works offline with the cached catalog.
+- Czech and English UI and the choice of the catalog, independent of each other, switchable while running and remembered; works offline with the cached catalogs.
 
 ## Tech
 
@@ -34,7 +34,7 @@ dotnet run --project src/PenShelf.App -- --lang cs  # this run only
 dotnet test                                       # all tests
 ```
 
-The catalog, covers, downloaded books and backups are kept in the per-user data folder (`%LOCALAPPDATA%\PenShelf` on Windows), so the app also works offline. `PENSHELF_CATALOG_URL` overrides the catalog URL.
+The catalogs, covers, downloaded books and backups are kept in the per-user data folder (`%LOCALAPPDATA%\PenShelf` on Windows), so the app also works offline. `PENSHELF_CATALOG_URL` replaces the published catalogs with a single one from that URL.
 
 ## Diagnostics
 

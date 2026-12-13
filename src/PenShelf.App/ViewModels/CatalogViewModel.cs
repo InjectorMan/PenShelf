@@ -12,14 +12,28 @@ namespace PenShelf.App.ViewModels;
 
 public sealed partial class CatalogViewModel : ObservableObject
 {
-    private readonly CatalogClient _client;
+    /// <summary>A catalog the user can pick and what is known about it now.</summary>
+    private sealed class Entry(CatalogClient client)
+    {
+        public CatalogClient Client { get; } = client;
+        public BookCatalog? Catalog { get; set; }
+        public bool Offline { get; set; }
+        /// <summary>The last refresh failed and there is no saved copy either.</summary>
+        public bool Failed { get; set; }
+    }
+
+    private readonly IReadOnlyList<Entry> _entries;
+    private Entry _selected;
+    private int _refreshVersion;
     private readonly CoverCache _covers;
     private readonly IUrlLauncher _launcher;
     private readonly IUploadTarget _uploadTarget;
 
-    public CatalogViewModel(CatalogClient client, CoverCache covers, IUrlLauncher launcher, IUploadTarget uploadTarget)
+    public CatalogViewModel(IReadOnlyList<CatalogClient> clients, CatalogSource selected, CoverCache covers,
+        IUrlLauncher launcher, IUploadTarget uploadTarget)
     {
-        _client = client;
+        _entries = clients.Select(c => new Entry(c)).ToList();
+        _selected = _entries.First(e => e.Client.Source == selected);
         _covers = covers;
         _launcher = launcher;
         _uploadTarget = uploadTarget;
@@ -48,7 +62,8 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private List<BookItemViewModel> _all = [];
     private BookCatalog? _catalog;
-    private bool _offline;
+    /// <summary>Whose rows are in the list; null before the first one.</summary>
+    private Entry? _shown;
 
     [ObservableProperty]
     public partial IReadOnlyList<BookItemViewModel> Books { get; private set; } = [];
@@ -83,64 +98,111 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
 
-    /// <summary>The catalog currently shown, or null before the first successful load.</summary>
+    /// <summary>The catalog currently shown, or null before its first successful load.</summary>
     public BookCatalog? Current => _catalog;
 
-    /// <summary>Raised on the UI thread when a catalog with different content is shown.</summary>
+    public IReadOnlyList<CatalogSource> Sources => _entries.Select(e => e.Client.Source).ToList();
+
+    public CatalogSource SelectedSource => _selected.Client.Source;
+
+    /// <summary>Every catalog loaded so far, the shown one first; the pen files are paired with all of them.</summary>
+    public IReadOnlyList<BookCatalog> LoadedCatalogs =>
+        new[] { _selected }.Concat(_entries.Where(e => e != _selected))
+            .Select(e => e.Catalog).OfType<BookCatalog>().ToList();
+
+    /// <summary>Raised on the UI thread when another catalog is shown or the content of any loaded catalog changed.</summary>
     public event EventHandler? CatalogChanged;
 
-    /// <summary>Shows the saved catalog immediately, then refreshes it from the internet.</summary>
+    /// <summary>Shows the saved catalog immediately, then refreshes all of them from the internet.</summary>
     public async Task InitializeAsync()
     {
-        var cached = await _client.LoadCachedAsync();
-        if (cached is not null) Show(cached, offline: false);
+        foreach (var entry in _entries) entry.Catalog ??= await entry.Client.LoadCachedAsync();
+        ShowSelected();
         await RefreshAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanRefresh))]
+    /// <summary>Shows another catalog: its saved copy at once, then the refreshed one.</summary>
+    public async Task SelectAsync(CatalogSource source)
+    {
+        var entry = _entries.First(e => e.Client.Source == source);
+        if (entry == _selected) return;
+        _selected = entry;
+        SelectedBook = null;
+        entry.Failed = false; // trying again: show "loading" rather than the last error
+        ShowSelected();
+        await RefreshSelectedAsync();
+    }
+
+    // Gated by IsBusy alone: a slow refresh of a catalog no longer shown must not disable the button.
+    [RelayCommand(CanExecute = nameof(CanRefresh), AllowConcurrentExecutions = true)]
     private async Task RefreshAsync()
     {
+        var selected = RefreshSelectedAsync();
+        // The others are only needed to recognize the pen files; nothing waits for them.
+        foreach (var entry in _entries.Where(e => e != _selected).ToList()) _ = RefreshInBackgroundAsync(entry);
+        await selected;
+    }
+
+    private async Task RefreshSelectedAsync()
+    {
+        var version = ++_refreshVersion;
         IsBusy = true;
         try
         {
-            var result = await _client.RefreshAsync();
-            if (result.Catalog is null)
-            {
-                ErrorText = Loc.Get("ErrorNoCatalog");
-                StatusText = "";
-                return;
-            }
-            ErrorText = null;
-            Show(result.Catalog, offline: result.Status == RefreshStatus.Offline);
+            await RefreshEntryAsync(_selected);
         }
         finally
         {
-            IsBusy = false;
+            // After a switch the progress belongs to the refresh of the new catalog.
+            if (version == _refreshVersion) IsBusy = false;
         }
+    }
+
+    private async Task RefreshInBackgroundAsync(Entry entry)
+    {
+        try
+        {
+            await RefreshEntryAsync(entry);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The app is closing.
+        }
+    }
+
+    private async Task RefreshEntryAsync(Entry entry)
+    {
+        var result = await entry.Client.RefreshAsync();
+        var changed = result.Catalog is not null && result.Catalog.GeneratedAt != entry.Catalog?.GeneratedAt;
+        entry.Catalog = result.Catalog ?? entry.Catalog;
+        entry.Offline = result.Status is RefreshStatus.Offline or RefreshStatus.Failed;
+        entry.Failed = entry.Catalog is null;
+        // The user may have switched meanwhile; a late answer must not replace what is shown now.
+        if (entry == _selected) ShowSelected();
+        else if (changed) CatalogChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private bool CanRefresh() => !IsBusy;
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
 
-    private void Show(BookCatalog catalog, bool offline)
+    private void ShowSelected()
     {
-        _offline = offline;
+        var catalog = _selected.Catalog;
         // GeneratedAt changes whenever the catalog content changes; keep the rows (and their loaded covers) otherwise.
-        if (_catalog is null || _catalog.GeneratedAt != catalog.GeneratedAt)
+        var changed = _shown != _selected || _catalog?.GeneratedAt != catalog?.GeneratedAt;
+        _shown = _selected;
+        _catalog = catalog; // even with the same content CheckedAt may be newer
+        if (changed)
         {
-            _catalog = catalog;
-            var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
-            _all = catalog.Books
+            var comparer = StringComparer.Create(CultureInfo.GetCultureInfo(SelectedSource.CultureName), ignoreCase: true);
+            _all = (catalog?.Books ?? [])
                 .OrderBy(b => b.Title, comparer)
                 .Select(b => new BookItemViewModel(b, _covers, _launcher, _uploadTarget))
                 .ToList();
             CatalogChanged?.Invoke(this, EventArgs.Empty);
         }
-        else
-        {
-            _catalog = catalog; // same content, possibly newer CheckedAt
-        }
+        ErrorText = _selected.Failed ? Loc.Get("ErrorNoCatalog") : null;
         ApplyFilter();
     }
 
@@ -162,18 +224,21 @@ public sealed partial class CatalogViewModel : ObservableObject
         foreach (var row in _all) row.RefreshTexts();
         Chips.RefreshTexts();
         if (ErrorText is not null) ErrorText = Loc.Get("ErrorNoCatalog");
-        else if (_catalog is null) StatusText = Loc.Get("StatusLoading");
-        else UpdateStatus();
+        UpdateStatus();
     }
 
     private void UpdateStatus()
     {
-        if (_catalog is null) return;
+        if (_catalog is null)
+        {
+            StatusText = _selected.Failed ? "" : Loc.Get("StatusLoading");
+            return;
+        }
         var count = Books.Count == _all.Count
             ? Loc.Format("BooksCount", _all.Count)
             : Loc.Format("BooksFiltered", Books.Count, _all.Count);
         var checkedAt = Loc.Format("CatalogChecked", _catalog.CheckedAt.ToLocalTime().DateTime);
-        var state = Loc.Get(_offline ? "StatusOffline" : "StatusOnline");
+        var state = Loc.Get(_selected.Offline ? "StatusOffline" : "StatusOnline");
         StatusText = $"{count} · {checkedAt} · {state}";
     }
 }

@@ -23,7 +23,7 @@ public sealed class LanguageSwitchTests
         await ui.ConnectAsync(FirstPen(ui));
         await WaitForMatchedPen(ui, Doprava, "V tužce");
         Assert.Same(Loc.Find("cs"), ui.LanguagePicker.SelectedItem);
-        Assert.False(ui.Single<HeaderPanel>().IsWrapped);
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
         ui.Screenshot("czech");
 
         await ui.SelectLanguageAsync("en-US");
@@ -45,7 +45,7 @@ public sealed class LanguageSwitchTests
         Assert.Equal("Current", ((PenFileViewModel)ui.PenRow("doprava_1001.bnl").DataContext!).StatusText);
         Assert.Contains("Upload to pen", ((BookItemViewModel)ui.CatalogRow(Atlas).DataContext!).UploadHeader);
         // At the usual size the header keeps one line in both languages; it wraps only when narrow or zoomed.
-        Assert.False(ui.Single<HeaderPanel>().IsWrapped);
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
         ui.Screenshot("english");
 
         Assert.Equal("en-US", new UserSettingsStore(ui.Paths).Load().Language);

@@ -11,6 +11,7 @@ public class SearchTextTests
     [InlineData("Velká kniha her 3810 velka-kniha-her_3810.bnl", "3810", true)]
     [InlineData("Příroda", "priroda", true)]
     [InlineData("Příroda", "", true)]
+    [InlineData("Żółw i CIAŁO", "zolw cialo", true)]
     public void Matches(string haystack, string query, bool expected) =>
         Assert.Equal(expected, SearchText.Matches(SearchText.Normalize(haystack), query));
 

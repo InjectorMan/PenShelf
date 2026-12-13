@@ -21,14 +21,14 @@ public sealed record AppHostOptions(
     HttpMessageHandler? HttpHandler,
     AppPaths Paths,
     IDriveProvider Drives,
-    Uri CatalogUrl,
+    IReadOnlyList<CatalogSource> Catalogs,
     TimeSpan PenPollInterval)
 {
     public static AppHostOptions Production() => new(
         HttpHandler: null,
         AppPaths.Default,
         new SystemDriveProvider(),
-        CatalogClient.ResolveUrl(),
+        CatalogSource.Resolve(),
         TimeSpan.FromSeconds(2))
     {
         LoggerFactory = AppLog.Factory,
@@ -50,6 +50,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly TransferQueue _transfers;
     private readonly ILogger _log;
+    private readonly AppPaths _paths;
     private readonly OverlayHost _overlay;
     private readonly IUrlLauncher _launcher;
     private readonly IProblemReportShell _shell;
@@ -62,6 +63,7 @@ public sealed class AppHost : IAsyncDisposable
         _http.Timeout = TimeSpan.FromSeconds(30);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PenShelf/0.1");
 
+        _paths = options.Paths;
         var logs = options.LoggerFactory;
         _log = logs.CreateLogger<AppHost>();
         var covers = new CoverCache(_http, options.Paths, logger: logs.CreateLogger<CoverCache>());
@@ -72,10 +74,14 @@ public sealed class AppHost : IAsyncDisposable
             new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), new PenWriter(), Backups,
             logs.CreateLogger<TransferQueue>());
 
+        var settings = new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>());
+
         // The catalog offers "Upload to pen", the pen panel decides; the proxy breaks the construction cycle.
         var uploadTarget = new UploadTargetProxy();
         Catalog = new CatalogViewModel(
-            new CatalogClient(_http, options.Paths, options.CatalogUrl, logs.CreateLogger<CatalogClient>()),
+            options.Catalogs
+                .Select(c => new CatalogClient(_http, options.Paths, c, logs.CreateLogger<CatalogClient>())).ToList(),
+            CatalogSource.FindOrDefault(options.Catalogs, settings.Load().Catalog),
             covers, launcher, uploadTarget);
 
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
@@ -83,9 +89,9 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
         uploadTarget.Inner = Pen;
 
-        var language = new LanguageViewModel(new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>()));
+        var language = new LanguageViewModel(settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
-            language, () => ShowProblemReport(ProblemReportKind.UserReport));
+            language, new CatalogPickerViewModel(Catalog, settings), () => ShowProblemReport(ProblemReportKind.UserReport));
         Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
@@ -119,6 +125,7 @@ public sealed class AppHost : IAsyncDisposable
                 _log.LogWarning(ex, "Backup cleanup failed");
             }
         });
+        CatalogClient.MoveLegacyCache(_paths, _log);
         Watcher.Start();
         return Catalog.InitializeAsync();
     }

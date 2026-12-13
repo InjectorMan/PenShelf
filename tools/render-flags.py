@@ -1,11 +1,11 @@
-"""Renders the flags of the UI languages into src/PenShelf.App/Assets/Flags/<code>.png.
+"""Renders the flags of the UI languages and catalogs into src/PenShelf.App/Assets/Flags/<code>.png.
 
 The generated files are committed, so building the app needs none of this. Every flag is 48x32 px (3:2) and shown at
 24x16, so it stays sharp up to 200 % zoom. Drawn from simple geometry, so the images are our own work.
 
     python tools/render-flags.py
 
-Needs Pillow (pip install pillow). A new UI language gets a function here and an entry in FLAGS.
+Needs Pillow (pip install pillow). A new UI language or catalog gets a function here and an entry in FLAGS.
 """
 import math
 from pathlib import Path
@@ -22,6 +22,11 @@ def czech(draw: ImageDraw.ImageDraw, w: int, h: int) -> None:
     draw.rectangle([0, 0, w, h / 2], fill="#FFFFFF")
     draw.rectangle([0, h / 2, w, h], fill="#D7141A")
     draw.polygon([(0, 0), (w / 2, h / 2), (0, h)], fill="#11457E")
+
+
+def polish(draw: ImageDraw.ImageDraw, w: int, h: int) -> None:
+    draw.rectangle([0, 0, w, h / 2], fill="#FFFFFF")
+    draw.rectangle([0, h / 2, w, h], fill="#DC143C")
 
 
 def union_flag(draw: ImageDraw.ImageDraw, w: int, h: int) -> None:
@@ -51,7 +56,7 @@ def union_flag(draw: ImageDraw.ImageDraw, w: int, h: int) -> None:
     draw.rectangle([0, cy - 3 * u, w, cy + 3 * u], fill=red)
 
 
-FLAGS = {"cz": czech, "gb": union_flag}
+FLAGS = {"cz": czech, "gb": union_flag, "pl": polish}
 
 
 def main() -> None:

@@ -12,17 +12,41 @@ namespace PenShelf.App.UiTests.Fakes;
 public sealed class TestCatalog
 {
     public const string Url = "https://catalog.test/catalog.json";
+    public const string PolishUrl = "https://catalog.test/pl.json";
 
     public const string Doprava = "Doprava";
     public const string VelkaKnihaHer = "Velká kniha her";
     public const string Zverolekar = "Zvěrolékař";
     public const string Atlas = "Atlas světa pro malé cestovatele, kteří se chtějí dozvědět opravdu všechno";
 
+    public const string Zolw = "Żółw";
+    public const string Zwierzeta = "Zwierzęta";
+    public const string Gry = "Wielka księga gier";
+
     private readonly Dictionary<string, byte[]> _contents = new(StringComparer.Ordinal);
 
-    public TestCatalog()
+    /// <summary>The Czech catalog, shown by default.</summary>
+    public TestCatalog() : this(Url)
     {
-        Books =
+    }
+
+    /// <summary>
+    /// The Polish catalog. Like the real one it shares an id, a number and a whole file with the Czech one:
+    /// "doprava" is another book here, 2600 belongs to another title, and Gry is the same file as Velká kniha her.
+    /// </summary>
+    public static TestCatalog Polish() => new(PolishUrl);
+
+    private TestCatalog(string address)
+    {
+        Address = address;
+        Books = address == PolishUrl
+            ?
+            [
+                CreateBook("doprava", Zolw, "4001", "zolw_4001.bnl", 5_500, 0xAD1457, "pl"),
+                CreateBook("zwierzeta", Zwierzeta, "2600", "zwierzeta_2600.bnl", 7_500, 0x00838F, "pl"),
+                CreateBook("velka-kniha-her", Gry, "3000", "velka_kniha_her_3000.bnl", 6_000, 0x1565C0, "pl", contentSeed: "velka-kniha-her"),
+            ]
+            :
         [
             CreateBook("doprava", Doprava, "1001", "doprava_1001.bnl", 5_000, 0x2E7D32),
             CreateBook("velka-kniha-her", VelkaKnihaHer, "3000", "velka_kniha_her_3000.bnl", 6_000, 0x1565C0),
@@ -40,6 +64,7 @@ public sealed class TestCatalog
         Json = JsonSerializer.Serialize(catalog, BookCatalog.JsonOptions);
     }
 
+    public string Address { get; }
     public IReadOnlyList<Book> Books { get; }
     public string Json { get; }
     public IReadOnlyDictionary<string, (byte[] Data, string ContentType)> Resources => _resources;
@@ -50,21 +75,22 @@ public sealed class TestCatalog
     /// <summary>Exact catalog content of the book's (only) file.</summary>
     public byte[] Content(string title) => _contents[Book(title).Id];
 
-    private Book CreateBook(string id, string title, string? number, string fileName, int size, uint color)
+    private Book CreateBook(string id, string title, string? number, string fileName, int size, uint color,
+        string edition = "cz", string? contentSeed = null)
     {
-        var data = Bytes(id, size);
+        var data = Bytes(contentSeed ?? (edition == "cz" ? id : $"{edition}-{id}"), size);
         _contents[id] = data;
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));
         var file = new BookFile
         {
             FileName = fileName,
-            Url = $"https://files.test/{fileName}",
+            Url = $"https://files.test/{edition}/{fileName}",
             Size = size,
             Sha256 = sha,
             // Files are smaller than the 64 KiB prefix, so the prefix hash covers the whole file.
             PrefixSha256 = sha,
         };
-        var coverUrl = $"https://covers.test/{id}.png";
+        var coverUrl = $"https://covers.test/{edition}/{id}.png";
         _resources[file.Url] = (data, "application/octet-stream");
         _resources[coverUrl] = (Png(color), "image/png");
         return new Book
@@ -72,7 +98,7 @@ public sealed class TestCatalog
             Id = id,
             Title = title,
             Number = number,
-            PageUrl = $"https://books.test/{id}",
+            PageUrl = edition == "cz" ? $"https://books.test/{id}" : $"https://books.test/{edition}/{id}",
             CoverUrl = coverUrl,
             Files = [file],
         };
