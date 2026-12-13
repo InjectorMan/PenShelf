@@ -13,11 +13,13 @@ PenShelf is released for Windows x64 through [GitHub Releases](https://github.co
    Versions follow [SemVer](https://semver.org/). A suffix (`v1.2.0-rc.1`) makes a pre-release.
 3. The [Release workflow](../.github/workflows/release.yml) runs the tests, packages the app, installs and uninstalls it on a clean machine, and creates a **draft** release. Nobody but the maintainers sees it yet.
 4. Download the installer from the draft and try it. Write the release notes.
-5. Publish the release. Do not replace its files afterwards; release a new version instead.
+5. Publish the release. From now on the installed apps offer it to their users. Do not replace its files afterwards; release a new version instead.
 
 A wrong draft can be deleted, the tag moved and pushed again. Once a release is published, its version is final.
 
 To try the packaging without a release, run the workflow by hand (Actions > Release > Run workflow) and download the `releases` artifact.
+
+To try an update before publishing it, put the packages of the new version into a folder and start an older installed version with `PENSHELF_UPDATE_URL` set to that folder.
 
 ## Rules
 

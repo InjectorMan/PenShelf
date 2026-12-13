@@ -129,4 +129,12 @@
   <data name="CatalogPl" xml:space="preserve"><value>Polish books</value></data>
   <data name="CatalogEu" xml:space="preserve"><value>English books</value></data>
   <data name="A11yCatalogPicker" xml:space="preserve"><value>Book catalog to show</value></data>
+  <data name="AppUpdateButton" xml:space="preserve"><value>Update to {0}</value></data>
+  <data name="AppUpdateDownloading" xml:space="preserve"><value>Downloading update {0} %</value></data>
+  <data name="AppUpdateConfirmTitle" xml:space="preserve"><value>Update PenShelf?</value></data>
+  <data name="AppUpdateConfirmText" xml:space="preserve"><value>Version {0} will be downloaded and the app will restart. Books on the pen, backups and settings stay as they are.</value></data>
+  <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Update</value></data>
+  <data name="AppUpdatePenBusy" xml:space="preserve"><value>Version {0} is available. You can update once the work with the pen is finished.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf is also running in another window. Close it and try the update again.</value></data>
+  <data name="AppUpdateFailed" xml:space="preserve"><value>The update failed. Check the internet connection and try again.</value></data>
 </root>

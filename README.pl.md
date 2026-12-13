@@ -46,7 +46,9 @@ Katalogi, okładki, pobrane książki i kopie zapasowe są przechowywane w folde
 
 ## Diagnostyka
 
-Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic nie jest nigdzie wysyłane. Przycisk **?** obok nagłówka katalogu albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
+Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **?** obok nagłówka katalogu albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
+
+Po uruchomieniu zainstalowana aplikacja sprawdza na GitHubie, czy jest nowsza wersja. Pobiera ją i instaluje dopiero po kliknięciu **Zaktualizuj** i potwierdzeniu.
 
 ## Dostępność
 

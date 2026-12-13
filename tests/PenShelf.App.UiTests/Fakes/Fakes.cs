@@ -116,3 +116,30 @@ public sealed class RecordingUrlLauncher : IUrlLauncher
         return Task.FromResult(true);
     }
 }
+
+/// <summary>Offers a new version of the app without any network or installer.</summary>
+public sealed class FakeUpdater : IAppUpdater
+{
+    /// <summary>The version on offer; null when the app is up to date.</summary>
+    public string? NewVersion { get; init; }
+    public Exception? CheckError { get; init; }
+    public Exception? DownloadError { get; set; }
+    /// <summary>The download reports 40 % and finishes only once this completes.</summary>
+    public Task DownloadReady { get; set; } = Task.CompletedTask;
+    public bool IsOtherInstanceRunning { get; set; }
+    public int Downloads { get; private set; }
+    public int Installs { get; private set; }
+
+    public Task<string?> CheckAsync(CancellationToken ct) =>
+        CheckError is { } error ? Task.FromException<string?>(error) : Task.FromResult(NewVersion);
+
+    public async Task DownloadAsync(IProgress<int> progress, CancellationToken ct)
+    {
+        Downloads++;
+        progress.Report(40);
+        await DownloadReady.WaitAsync(ct);
+        if (DownloadError is { } error) throw error;
+    }
+
+    public void InstallAfterExit() => Installs++;
+}

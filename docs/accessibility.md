@@ -24,6 +24,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Ctrl+R | Restore the selected backup to the pen |
 | Panel splitter | Left, Right | Change the width of the panels |
 | Catalog picker | Alt+Down, then Up, Down, Enter | Choose the catalog to show; it is kept after a restart and does not depend on the language |
+| Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
 Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.

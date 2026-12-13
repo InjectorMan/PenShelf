@@ -5,12 +5,13 @@ namespace PenShelf.App.ViewModels;
 
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
-    LanguageViewModel language, CatalogPickerViewModel catalogPicker, Action reportProblem)
+    LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action reportProblem)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
     public LanguageViewModel Language { get; } = language;
     public CatalogPickerViewModel CatalogPicker { get; } = catalogPicker;
+    public UpdateViewModel Update { get; } = update;
     public PenViewModel Pen { get; } = pen;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
@@ -54,6 +55,7 @@ public sealed partial class MainWindowViewModel(
         CatalogPicker.RefreshTexts();
         Pen.RefreshTexts();
         Transfers.RefreshTexts();
+        Update.RefreshTexts();
         if (Language.Selected != Localization.Loc.Current) Language.Selected = Localization.Loc.Current;
     }
 

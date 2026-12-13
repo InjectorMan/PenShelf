@@ -129,4 +129,12 @@
   <data name="CatalogPl" xml:space="preserve"><value>Polské knížky</value></data>
   <data name="CatalogEu" xml:space="preserve"><value>Anglické knížky</value></data>
   <data name="A11yCatalogPicker" xml:space="preserve"><value>Katalog knížek k zobrazení</value></data>
+  <data name="AppUpdateButton" xml:space="preserve"><value>Aktualizovat na {0}</value></data>
+  <data name="AppUpdateDownloading" xml:space="preserve"><value>Stahuji aktualizaci {0} %</value></data>
+  <data name="AppUpdateConfirmTitle" xml:space="preserve"><value>Aktualizovat PenShelf?</value></data>
+  <data name="AppUpdateConfirmText" xml:space="preserve"><value>Stáhne se verze {0} a aplikace se restartuje. Knížky v tužce, zálohy i nastavení zůstanou, jak jsou.</value></data>
+  <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Aktualizovat</value></data>
+  <data name="AppUpdatePenBusy" xml:space="preserve"><value>Je k dispozici verze {0}. Aktualizovat půjde, až skončí práce s tužkou.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf běží ještě v jiném okně. Zavřete ho a zkuste aktualizaci znovu.</value></data>
+  <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizace se nepodařila. Zkontrolujte připojení k internetu a zkuste to znovu.</value></data>
 </root>

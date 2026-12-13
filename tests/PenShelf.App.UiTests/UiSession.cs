@@ -27,7 +27,7 @@ public sealed class UiSession : IAsyncDisposable
     private bool _restarted;
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null)
+        string? root = null, FakeUpdater? updater = null)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -38,6 +38,7 @@ public sealed class UiSession : IAsyncDisposable
         Catalog = new TestCatalog();
         PolishCatalog = TestCatalog.Polish();
         Server = new FakeServer(Catalog, PolishCatalog);
+        Updater = updater ?? new FakeUpdater();
         Host = AppHost.Create(
             new AppHostOptions(Server, Paths, Drives,
                 [
@@ -48,6 +49,8 @@ public sealed class UiSession : IAsyncDisposable
             {
                 UrlLauncher = Launcher,
                 Time = time ?? TimeProvider.System,
+                Updater = Updater,
+                Exit = () => ExitRequests++,
             },
             () => Window);
         Window = new MainWindow { DataContext = Host.MainViewModel, Width = width, Height = 720 };
@@ -61,14 +64,17 @@ public sealed class UiSession : IAsyncDisposable
     public FakeServer Server { get; }
     public FakeDriveProvider Drives { get; } = new();
     public RecordingUrlLauncher Launcher { get; } = new();
+    public FakeUpdater Updater { get; }
+    /// <summary>How many times the app asked to be closed for an update.</summary>
+    public int ExitRequests { get; private set; }
     public AppHost Host { get; }
     public MainWindow Window { get; }
 
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
-        TimeProvider? time = null)
+        TimeProvider? time = null, FakeUpdater? updater = null)
     {
-        var session = new UiSession(testName, language, width, time);
+        var session = new UiSession(testName, language, width, time, updater: updater);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");

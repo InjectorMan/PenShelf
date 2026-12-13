@@ -129,4 +129,12 @@
   <data name="CatalogPl" xml:space="preserve"><value>Polskie książki</value></data>
   <data name="CatalogEu" xml:space="preserve"><value>Angielskie książki</value></data>
   <data name="A11yCatalogPicker" xml:space="preserve"><value>Katalog książek do wyświetlenia</value></data>
+  <data name="AppUpdateButton" xml:space="preserve"><value>Zaktualizuj do {0}</value></data>
+  <data name="AppUpdateDownloading" xml:space="preserve"><value>Pobieranie aktualizacji {0}%</value></data>
+  <data name="AppUpdateConfirmTitle" xml:space="preserve"><value>Zaktualizować PenShelf?</value></data>
+  <data name="AppUpdateConfirmText" xml:space="preserve"><value>Zostanie pobrana wersja {0}, a aplikacja uruchomi się ponownie. Książki w piórze, kopie zapasowe i ustawienia pozostaną bez zmian.</value></data>
+  <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Zaktualizuj</value></data>
+  <data name="AppUpdatePenBusy" xml:space="preserve"><value>Dostępna jest wersja {0}. Aktualizacja będzie możliwa po zakończeniu pracy z piórem.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf działa jeszcze w innym oknie. Zamknij je i spróbuj ponownie.</value></data>
+  <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizacja nie powiodła się. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
 </root>

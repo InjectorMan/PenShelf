@@ -69,6 +69,9 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
+            <!-- Shown only when there is a newer version of the app. -->
+            <Button Name="UpdateButton" Classes="accent" IsVisible="{Binding Update.IsAvailable}"
+                    Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
             <ComboBox Name="LanguagePicker"
                       ItemsSource="{Binding Language.Languages}" SelectedItem="{Binding Language.Selected}"
                       ToolTip.Tip="{loc:Tr A11yLanguage}" AutomationProperties.Name="{loc:Tr A11yLanguage}">
@@ -93,6 +96,10 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </views:HeaderPanel>
+          <!-- Why the app cannot be updated now; a disabled button alone would not say it. -->
+          <TextBlock Name="UpdateStatus" DockPanel.Dock="Top" Margin="16,4,16,0" TextWrapping="Wrap"
+                     IsVisible="{Binding Update.HasStatus}" Text="{Binding Update.StatusText}"
+                     Classes="live" Classes.secondary="{Binding !Update.IsError}" Classes.error="{Binding Update.IsError}" />
           <Grid ColumnDefinitions="2*,Auto,3*">
             <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 

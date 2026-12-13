@@ -25,7 +25,8 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             CrashHandler.InstallUiHandler(desktop);
-            var host = AppHost.Create(AppHostOptions.Production(), () => desktop.MainWindow);
+            var host = AppHost.Create(AppHostOptions.Production() with { Exit = () => desktop.Shutdown() },
+                ()  => desktop.MainWindow);
             host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
             desktop.MainWindow = window;

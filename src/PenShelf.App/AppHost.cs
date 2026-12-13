@@ -32,6 +32,7 @@ public sealed record AppHostOptions(
         TimeSpan.FromSeconds(2))
     {
         LoggerFactory = AppLog.Factory,
+        Updater = new VelopackAppUpdater(AppLog.For("Updates")),
     };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
@@ -39,6 +40,12 @@ public sealed record AppHostOptions(
 
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
+
+    /// <summary>Finds new versions of the app; none by default.</summary>
+    public IAppUpdater Updater { get; init; } = new NoAppUpdater();
+
+    /// <summary>Closes the app, so that a downloaded new version can be installed.</summary>
+    public Action Exit { get; init; } = () => { };
 
     /// <summary>Where the services write their log; nowhere by default.</summary>
     public ILoggerFactory LoggerFactory { get; init; } = NullLoggerFactory.Instance;
@@ -89,9 +96,12 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
         uploadTarget.Inner = Pen;
 
+        var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
+            logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
-            language, new CatalogPickerViewModel(Catalog, settings), () => ShowProblemReport(ProblemReportKind.UserReport));
+            language, new CatalogPickerViewModel(Catalog, settings), update,
+            () => ShowProblemReport(ProblemReportKind.UserReport));
         Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
@@ -127,6 +137,7 @@ public sealed class AppHost : IAsyncDisposable
         });
         CatalogClient.MoveLegacyCache(_paths, _log);
         Watcher.Start();
+        _ = MainViewModel.Update.CheckAsync();
         return Catalog.InitializeAsync();
     }
 
@@ -160,6 +171,7 @@ public sealed class AppHost : IAsyncDisposable
         // Shutdown and a test's own cleanup may both dispose; the watcher's token cannot be cancelled twice.
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         Loc.LanguageChanged -= _languageChanged;
+        MainViewModel.Update.Dispose();
         // Cancels a running upload; the writer removes its partial file from the pen.
         await _transfers.DisposeAsync().ConfigureAwait(false);
         await Watcher.DisposeAsync().ConfigureAwait(false);
