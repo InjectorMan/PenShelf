@@ -2,7 +2,7 @@
 
 # PenShelf
 
-[English](README.md) | **Čeština**
+[English](README.md) | **Čeština** | [Polski](README.pl.md)
 
 Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně ve stylu Total Commanderu ukazuje vlevo katalog dostupných knížek a vpravo obsah připojené tužky.
 
@@ -15,7 +15,7 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně
 - **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu.
 - **Aktualizace a mazání**: aktualizace nahradí starší verzi knížky v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
 - **Filtry**: vyhledávání a klikací štítky v obou panelech.
-- Rozhraní česky a anglicky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
+- Rozhraní česky, anglicky a polsky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
 
 ## Technologie
 
@@ -29,8 +29,8 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně
 ## Spuštění
 
 ```
-dotnet run --project src/PenShelf.App            # české rozhraní (výchozí)
-dotnet run --project src/PenShelf.App -- --lang en
+dotnet run --project src/PenShelf.App            # naposledy zvolený jazyk; první spuštění: jazyk systému, jinak angličtina
+dotnet run --project src/PenShelf.App -- --lang cs  # jen pro toto spuštění
 dotnet test                                       # všechny testy
 ```
 

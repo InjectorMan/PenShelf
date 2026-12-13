@@ -18,7 +18,7 @@ public class SearchTextTests
     [Fact]
     public void ResourceFiles_HaveSameKeys()
     {
-        // UI strings live in the App project; make sure every Czech text has an English counterpart and vice versa.
+        // UI strings live in the App project; make sure every language has exactly the Czech keys.
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PenShelf.sln"))) dir = dir.Parent;
         Assert.NotNull(dir);
@@ -27,6 +27,9 @@ public class SearchTextTests
         static string[] Keys(string file) => System.Xml.Linq.XDocument.Load(file).Root!
             .Elements("data").Select(e => (string)e.Attribute("name")!).Order().ToArray();
 
-        Assert.Equal(Keys(Path.Combine(res, "Strings.resx")), Keys(Path.Combine(res, "Strings.en.resx")));
+        var neutral = Keys(Path.Combine(res, "Strings.resx"));
+        var translations = Directory.GetFiles(res, "Strings.*.resx");
+        Assert.NotEmpty(translations);
+        Assert.All(translations, file => Assert.Equal(neutral, Keys(file)));
     }
 }

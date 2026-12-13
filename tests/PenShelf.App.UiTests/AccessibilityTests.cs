@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using PenShelf.App.Localization;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
@@ -12,13 +13,14 @@ namespace PenShelf.App.UiTests;
 
 /// <summary>
 /// What screen readers get from the window: every interactive control and list row has a readable name
-/// (WCAG 4.1.2 Name, Role, Value), in both UI languages.
+/// (WCAG 4.1.2 Name, Role, Value), in every UI language.
 /// </summary>
 public sealed class AccessibilityTests
 {
     [AvaloniaTheory]
     [InlineData("cs")]
     [InlineData("en")]
+    [InlineData("pl")]
     public async Task EveryInteractiveControl_HasAName(string language)
     {
         await using var ui = await UiSession.StartAsync(nameof(EveryInteractiveControl_HasAName) + "-" + language, language);
@@ -42,7 +44,13 @@ public sealed class AccessibilityTests
         AssertAllNamed(ui, "transfer result");
         // The "×" glyph alone would be read as "multiplication sign".
         var dismiss = ui.ButtonWithText("×", ui.Single<TransferBar>());
-        Assert.Equal(language == "cs" ? "Zavřít zprávu" : "Dismiss message", NameOf(dismiss));
+        var expected = language switch
+        {
+            "cs" => "Zavřít zprávu",
+            "en" => "Dismiss message",
+            _ => Loc.Get("A11yDismissMessage"),
+        };
+        Assert.Equal(expected, NameOf(dismiss));
 
         await ui.OpenBackupsAsync();
         await ui.WaitUntil(() => ui.BackupRows().Count == 1, "backup listed");

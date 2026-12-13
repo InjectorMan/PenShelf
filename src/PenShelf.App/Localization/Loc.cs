@@ -34,6 +34,7 @@ public static class Loc
     [
         new("cs-CZ", "Čeština", "cz.png"),
         new("en-US", "English", "gb.png"),
+        new("pl-PL", "Polski", "pl.png"),
     ];
 
     /// <summary>The language of the neutral resources; tests and the app before start-up use it.</summary>

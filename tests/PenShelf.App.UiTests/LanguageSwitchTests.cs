@@ -58,6 +58,30 @@ public sealed class LanguageSwitchTests
     }
 
     [AvaloniaFact]
+    public async Task Picker_SwitchesToPolish_AndRemembersTheChoice()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Picker_SwitchesToPolish_AndRemembersTheChoice));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        await ui.SelectLanguageAsync("pl-PL");
+        await ui.WaitUntil(() => ui.ShowsText("Katalog książek"), "Polish header");
+
+        var main = ui.Host.MainViewModel;
+        Assert.Equal("PenShelf – biblioteka dla pióra Albik", ui.Window.Title);
+        Assert.StartsWith("Książki: 4", main.Catalog.StatusText);
+        Assert.StartsWith("Pliki: 3", main.Pen.StatusText);
+        Assert.Equal("W piórze", ui.CatalogBadge(Doprava));
+        Assert.Equal("Brak w piórze", ui.CatalogBadge(Atlas));
+        Assert.Contains("W piórze 1", ui.Chips<CatalogPanel>());
+        Assert.Contains("Aktualny 1", ui.Chips<PenPanel>());
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
+        ui.Screenshot("polish");
+
+        Assert.Equal("pl-PL", new UserSettingsStore(ui.Paths).Load().Language);
+    }
+
+    [AvaloniaFact]
     public async Task Switching_KeepsTheSearchAndTheTransferResult_WithItsUndo()
     {
         await using var ui = await UiSession.StartAsync(nameof(Switching_KeepsTheSearchAndTheTransferResult_WithItsUndo));

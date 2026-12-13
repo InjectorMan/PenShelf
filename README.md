@@ -2,7 +2,7 @@
 
 # PenShelf
 
-**English** | [Čeština](README.cs.md)
+**English** | [Čeština](README.cs.md) | [Polski](README.pl.md)
 
 A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-panel, Total Commander-like window shows the catalog of available books on the left and the content of the connected pen on the right.
 
@@ -15,7 +15,7 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-
 - **Upload**: downloads the book (verified by SHA-256, cached locally) and copies it to the pen with verification. Uploads run one after another in a queue.
 - **Update and delete**: updating a book replaces its older version on the pen; deleting asks for confirmation. Every file removed from the pen is first saved to a verified local backup. It can be undone right away or restored from the Backups list for 30 days.
 - **Filters**: search and clickable badge filters in both panels.
-- Czech and English UI and the choice of the catalog, independent of each other, switchable while running and remembered; works offline with the cached catalogs.
+- Czech, English and Polish UI and the choice of the catalog, independent of each other, switchable while running and remembered; works offline with the cached catalogs.
 
 ## Tech
 

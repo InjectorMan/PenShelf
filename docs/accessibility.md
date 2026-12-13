@@ -33,7 +33,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - Every control has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
 - Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
 - Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
-- Covers are decorative and hidden from the reader. So are the flags in the pickers: each language is read by its own name ("Čeština", "English"), each catalog by its name in the UI language ("Polish books").
+- Covers are decorative and hidden from the reader. So are the flags in the pickers: each language is read by its own name ("Čeština", "English", "Polski"), each catalog by its name in the UI language ("Polish books").
 - Switching the language rereads nothing from the pen and keeps the search, the selection and the transfer result; the status lines are announced again in the new language.
 
 ## Visual

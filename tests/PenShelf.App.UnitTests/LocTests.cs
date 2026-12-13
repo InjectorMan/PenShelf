@@ -45,6 +45,12 @@ public sealed partial class LocTests : IDisposable
         Assert.Equal("en-US", Loc.ResolveLanguage(["--lang", code], saved: null).CultureName);
     }
 
+    [Fact]
+    public void Resolve_FindsPolish_ByItsTwoLetterCode()
+    {
+        Assert.Equal("pl-PL", Loc.ResolveLanguage(["--lang", "pl"], saved: null).CultureName);
+    }
+
     [Theory]
     [InlineData("xx", null, "cs-CZ")]
     [InlineData("xx", "en-US", "en-US")]
@@ -65,6 +71,7 @@ public sealed partial class LocTests : IDisposable
     [InlineData("en-US", "en-US")]
     [InlineData("en-GB", "en-US")]
     [InlineData("cs-CZ", "cs-CZ")]
+    [InlineData("pl-PL", "pl-PL")]
     [InlineData("de-DE", "en-US")]
     [InlineData("sk-SK", "en-US")]
     [InlineData("", "en-US")]

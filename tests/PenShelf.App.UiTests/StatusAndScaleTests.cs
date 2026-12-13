@@ -105,6 +105,7 @@ public sealed class StatusAndScaleTests
     [InlineData(1.5, "cs")]
     [InlineData(2.0, "cs")]
     [InlineData(2.0, "en")]
+    [InlineData(2.0, "pl")]
     public async Task AtLargeZoom_EveryButtonStaysInsideTheWindow(double zoom, string language)
     {
         await using var ui = await UiSession.StartAsync(

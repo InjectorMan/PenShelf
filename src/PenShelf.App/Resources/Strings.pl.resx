@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>PenShelf – biblioteka dla pióra Albik</value></data>
+  <data name="CatalogHeader" xml:space="preserve"><value>Katalog książek</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Szukaj według tytułu, numeru lub pliku</value></data>
+  <data name="PenSearchPlaceholder" xml:space="preserve"><value>Szukaj w piórze</value></data>
+  <data name="RefreshButton" xml:space="preserve"><value>Odśwież</value></data>
+  <data name="BookNumber" xml:space="preserve"><value>nr {0}</value></data>
+  <data name="BooksCount" xml:space="preserve"><value>Książki: {0}</value></data>
+  <data name="BooksFiltered" xml:space="preserve"><value>Wyświetlono {0} z {1}</value></data>
+  <data name="FilterLabel" xml:space="preserve"><value>Filtr:</value></data>
+  <data name="CatalogChecked" xml:space="preserve"><value>katalog sprawdzono {0:d}</value></data>
+  <data name="StatusOnline" xml:space="preserve"><value>online</value></data>
+  <data name="StatusOffline" xml:space="preserve"><value>offline – zapisana kopia</value></data>
+  <data name="StatusLoading" xml:space="preserve"><value>Wczytywanie katalogu…</value></data>
+  <data name="ErrorNoCatalog" xml:space="preserve"><value>Nie udało się wczytać katalogu, a na komputerze nie ma zapisanej kopii. Sprawdź połączenie z internetem i użyj przycisku Odśwież.</value></data>
+  <data name="NoResults" xml:space="preserve"><value>Brak wyników</value></data>
+  <data name="PenPanelTitle" xml:space="preserve"><value>Pióro</value></data>
+  <data name="PenNotConnected" xml:space="preserve"><value>Podłącz pióro Albik do komputera</value></data>
+  <data name="PenLoading" xml:space="preserve"><value>Wczytywanie zawartości pióra…</value></data>
+  <data name="PenDisconnected" xml:space="preserve"><value>Pióro zostało odłączone. Podłącz je ponownie.</value></data>
+  <data name="PenFreeSpace" xml:space="preserve"><value>Wolne {0} z {1}</value></data>
+  <data name="PenFilesSummary" xml:space="preserve"><value>Pliki: {0} · {1}</value></data>
+  <data name="PenUpdatePending" xml:space="preserve"><value>oczekuje aktualizacja oprogramowania pióra</value></data>
+  <data name="PenNoBooks" xml:space="preserve"><value>W piórze nie ma żadnych książek</value></data>
+  <data name="MatchPending" xml:space="preserve"><value>Sprawdzanie…</value></data>
+  <data name="MatchCurrent" xml:space="preserve"><value>Aktualny</value></data>
+  <data name="MatchOlder" xml:space="preserve"><value>Starsza wersja</value></data>
+  <data name="MatchUnknown" xml:space="preserve"><value>Nieznany</value></data>
+  <data name="MatchDuplicate" xml:space="preserve"><value>Duplikat</value></data>
+  <data name="MatchMaybe" xml:space="preserve"><value>być może: {0}</value></data>
+  <data name="MatchAndMore" xml:space="preserve"><value>{0} i inne ({1})</value></data>
+  <data name="MatchVerifying" xml:space="preserve"><value>sprawdzanie {0}/{1}…</value></data>
+  <data name="PenMatchSummary" xml:space="preserve"><value>aktualne {0} · starsze {1} · nieznane {2}</value></data>
+  <data name="PenMatchDuplicates" xml:space="preserve"><value>duplikaty {0}</value></data>
+  <data name="OpenBookPage" xml:space="preserve"><value>Otwórz stronę książki</value></data>
+  <data name="UploadToPen" xml:space="preserve"><value>Wgraj do pióra {0}</value></data>
+  <data name="UploadNoPen" xml:space="preserve"><value>Wgraj do pióra (brak podłączonego)</value></data>
+  <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Już jest w piórze</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Czeka na wgranie</value></data>
+  <data name="UploadChecking" xml:space="preserve"><value>Sprawdzanie zawartości pióra…</value></data>
+  <data name="BadgeNotOnPen" xml:space="preserve"><value>Brak w piórze</value></data>
+  <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starsza w piórze</value></data>
+  <data name="BadgeOnPen" xml:space="preserve"><value>W piórze</value></data>
+  <data name="BadgeQueued" xml:space="preserve"><value>W kolejce</value></data>
+  <data name="TransferDownloading" xml:space="preserve"><value>pobieranie {0}%</value></data>
+  <data name="TransferCopying" xml:space="preserve"><value>wgrywanie do pióra {0}%</value></data>
+  <data name="TransferVerifying" xml:space="preserve"><value>sprawdzanie</value></data>
+  <data name="TransferQueuedMore" xml:space="preserve"><value>+{0} w kolejce</value></data>
+  <data name="TransferDone" xml:space="preserve"><value>Wgrano: {0}</value></data>
+  <data name="TransferAlreadyPresent" xml:space="preserve"><value>Już w piórze: {0}</value></data>
+  <data name="TransferCanceled" xml:space="preserve"><value>Anulowano: {0}</value></data>
+  <data name="TransferFailed" xml:space="preserve"><value>Nie udało się wgrać {0}: {1}</value></data>
+  <data name="TransferCancel" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="TransferCancelAll" xml:space="preserve"><value>Anuluj wszystko</value></data>
+  <data name="ErrorNoSpace" xml:space="preserve"><value>za mało miejsca w piórze (potrzeba {0}, wolne {1})</value></data>
+  <data name="ErrorLocalSpace" xml:space="preserve"><value>za mało miejsca na dysku komputera</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>w piórze jest już inny plik {0}</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>plik nie zgadza się z katalogiem</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>pobieranie nie powiodło się</value></data>
+  <data name="ErrorPenGone" xml:space="preserve"><value>pióro zostało odłączone</value></data>
+  <data name="ErrorOther" xml:space="preserve"><value>nieoczekiwany błąd: {0}</value></data>
+  <data name="UpdateOnPen" xml:space="preserve"><value>Zaktualizuj w piórze {0}</value></data>
+  <data name="UpdateFileOnPen" xml:space="preserve"><value>Zaktualizuj do aktualnej wersji</value></data>
+  <data name="DeletePenFile" xml:space="preserve"><value>Usuń z pióra…</value></data>
+  <data name="DeleteConfirmTitle" xml:space="preserve"><value>Usunąć z pióra?</value></data>
+  <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}” ({1}) zostanie usunięte z pióra. Najpierw na tym komputerze zostanie zapisana kopia, którą przez 30 dni można przywrócić w oknie Kopie zapasowe.</value></data>
+  <data name="DeleteButton" xml:space="preserve"><value>Usuń</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Zamknij</value></data>
+  <data name="BackupsButton" xml:space="preserve"><value>Kopie zapasowe</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Kopie zapasowe plików z pióra</value></data>
+  <data name="BackupsKeysHint" xml:space="preserve"><value>Klawisze: Delete usuwa wybraną kopię, Ctrl+R przywraca ją do pióra, Esc zamyka okno.</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>Nie ma jeszcze kopii zapasowych. Powstają przy usuwaniu lub aktualizacji książki w piórze.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Kopie zapasowe starsze niż 30 dni są usuwane automatycznie.</value></data>
+  <data name="BackupReasonDeleted" xml:space="preserve"><value>Usunięto</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Zastąpiono przy aktualizacji</value></data>
+  <data name="BackupFromPen" xml:space="preserve"><value>z pióra {0}</value></data>
+  <data name="RestoreToPen" xml:space="preserve"><value>Przywróć do pióra</value></data>
+  <data name="RestoreNoPen" xml:space="preserve"><value>Aby przywrócić, podłącz pióro.</value></data>
+  <data name="DeleteBackup" xml:space="preserve"><value>Usuń kopię zapasową</value></data>
+  <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Usunąć kopię zapasową?</value></data>
+  <data name="DeleteBackupConfirmText" xml:space="preserve"><value>Kopia zapasowa „{0}” zostanie trwale usunięta z tego komputera.</value></data>
+  <data name="TransferBackingUp" xml:space="preserve"><value>tworzenie kopii zapasowej {0}%</value></data>
+  <data name="TransferDeleting" xml:space="preserve"><value>usuwanie z pióra</value></data>
+  <data name="TransferRestoring" xml:space="preserve"><value>przywracanie do pióra {0}%</value></data>
+  <data name="TransferDeleted" xml:space="preserve"><value>Usunięto z pióra: {0}</value></data>
+  <data name="TransferUpdated" xml:space="preserve"><value>Zaktualizowano w piórze: {0}</value></data>
+  <data name="TransferRestored" xml:space="preserve"><value>Przywrócono do pióra: {0}</value></data>
+  <data name="TransferDeleteFailed" xml:space="preserve"><value>Nie udało się usunąć {0}: {1}</value></data>
+  <data name="TransferRestoreFailed" xml:space="preserve"><value>Nie udało się przywrócić {0}: {1}</value></data>
+  <data name="UndoButton" xml:space="preserve"><value>Cofnij</value></data>
+  <data name="ReportProblemTip" xml:space="preserve"><value>Zgłoś problem</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Zgłoś problem</value></data>
+  <data name="ReportText" xml:space="preserve"><value>Jeśli coś nie działa tak, jak powinno, utwórz zgłoszenie na GitHubie i wklej do niego poniższy raport (przycisk Kopiuj raport). Raport zawiera wersję aplikacji, informacje o systemie i ostatnie wpisy z dziennika, bez danych osobowych. Nic nie jest wysyłane automatycznie.</value></data>
+  <data name="CrashTitle" xml:space="preserve"><value>Coś poszło nie tak</value></data>
+  <data name="CrashText" xml:space="preserve"><value>W PenShelf wystąpił nieoczekiwany błąd i po zamknięciu tego okna aplikacja zakończy działanie. Zgłoszenie błędu pomoże go naprawić: skopiuj poniższy raport i wklej go do zgłoszenia na GitHubie. Raport nie zawiera danych osobowych i nic nie jest wysyłane automatycznie.</value></data>
+  <data name="PreviousCrashTitle" xml:space="preserve"><value>PenShelf ostatnio nieoczekiwanie zakończył działanie</value></data>
+  <data name="PreviousCrashText" xml:space="preserve"><value>Podczas ostatniego uruchomienia wystąpił błąd. Jeśli chcesz, zgłoś go: skopiuj poniższy raport i wklej go do zgłoszenia na GitHubie. Raport nie zawiera danych osobowych i nic nie jest wysyłane automatycznie.</value></data>
+  <data name="ReportCopy" xml:space="preserve"><value>Kopiuj raport</value></data>
+  <data name="ReportCopied" xml:space="preserve"><value>Raport jest w schowku.</value></data>
+  <data name="ReportOnGitHub" xml:space="preserve"><value>Zgłoś na GitHubie</value></data>
+  <data name="ReportOpenLogs" xml:space="preserve"><value>Otwórz folder dziennika</value></data>
+  <data name="QuitButton" xml:space="preserve"><value>Zakończ</value></data>
+  <data name="IssueWhatHappened" xml:space="preserve"><value>Co się stało:</value></data>
+  <data name="IssueHint" xml:space="preserve"><value>Opisz, co się działo przed pojawieniem się błędu i jaki był oczekiwany wynik. Ten tekst nie będzie widoczny w zgłoszeniu.</value></data>
+  <data name="IssueSystem" xml:space="preserve"><value>System</value></data>
+  <data name="IssueError" xml:space="preserve"><value>Błąd</value></data>
+  <data name="IssueFooter" xml:space="preserve"><value>Pełny raport: w PenShelf kliknij „Kopiuj raport” i wklej go tutaj albo przeciągnij tu plik dziennika.</value></data>
+  <!-- Accessibility: names read by screen readers for controls without a visible text. -->
+  <data name="A11yCatalogSearch" xml:space="preserve"><value>Szukaj w katalogu</value></data>
+  <data name="A11yPenPicker" xml:space="preserve"><value>Wybrane pióro</value></data>
+  <data name="A11yCatalogLoading" xml:space="preserve"><value>Wczytywanie katalogu</value></data>
+  <data name="A11yPenLoading" xml:space="preserve"><value>Wczytywanie zawartości pióra</value></data>
+  <data name="A11yPenCapacity" xml:space="preserve"><value>Zajęte miejsce w piórze</value></data>
+  <data name="A11yTransferProgress" xml:space="preserve"><value>Postęp przesyłania</value></data>
+  <data name="PanelSplitterHelp" xml:space="preserve"><value>Szerokość paneli: przeciągnij myszą lub użyj strzałek w lewo i w prawo.</value></data>
+  <data name="A11yPanelSplitter" xml:space="preserve"><value>Szerokość paneli</value></data>
+  <data name="A11yDismissMessage" xml:space="preserve"><value>Zamknij komunikat</value></data>
+  <data name="A11yRestoreBackup" xml:space="preserve"><value>Przywróć do pióra: {0}</value></data>
+  <data name="A11yReportText" xml:space="preserve"><value>Treść raportu</value></data>
+  <data name="A11yDeleteBackup" xml:space="preserve"><value>Usuń kopię zapasową: {0}</value></data>
+  <data name="A11yLanguage" xml:space="preserve"><value>Język aplikacji</value></data>
+  <data name="CatalogCz" xml:space="preserve"><value>Czeskie książki</value></data>
+  <data name="CatalogPl" xml:space="preserve"><value>Polskie książki</value></data>
+  <data name="CatalogEu" xml:space="preserve"><value>Angielskie książki</value></data>
+  <data name="A11yCatalogPicker" xml:space="preserve"><value>Katalog książek do wyświetlenia</value></data>
+</root>

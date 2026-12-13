@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech and English; on the first start it follows the OS language, else English.
+PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech, English and Polish; on the first start it follows the OS language, else English.
 
 ## Commands
 
