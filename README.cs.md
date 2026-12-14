@@ -6,6 +6,8 @@
 
 Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně ve stylu Total Commanderu ukazuje vlevo katalog dostupných knížek a vpravo obsah připojené tužky.
 
+![PenShelf s katalogem knížek vlevo a připojenou tužkou vpravo](docs/images/screenshot-cs.png)
+
 > Neoficiální projekt, nemá nic společného se společností Albi.
 
 ## Co umí

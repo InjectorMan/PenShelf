@@ -6,6 +6,8 @@
 
 Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Dwupanelowe okno w stylu Total Commandera pokazuje po lewej katalog dostępnych książek, a po prawej zawartość podłączonego pióra.
 
+![PenShelf z katalogiem książek po lewej i podłączonym piórem po prawej](docs/images/screenshot-pl.png)
+
 > Projekt nieoficjalny, niezwiązany z firmą Albi.
 
 ## Funkcje

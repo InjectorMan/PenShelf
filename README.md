@@ -6,6 +6,8 @@
 
 A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-panel, Total Commander-like window shows the catalog of available books on the left and the content of the connected pen on the right.
 
+![PenShelf with the book catalog on the left and the connected pen on the right](docs/images/screenshot-en.png)
+
 > Unofficial project, not affiliated with Albi.
 
 ## Features
