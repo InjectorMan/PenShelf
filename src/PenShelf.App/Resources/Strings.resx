@@ -237,4 +237,10 @@
   <data name="SoundNaming" xml:space="preserve"><value>Ukládám název…</value></data>
   <data name="SoundNamed" xml:space="preserve"><value>Název uložený: {0}</value></data>
   <data name="SoundNamingFailed" xml:space="preserve"><value>Název {0} se nepodařilo uložit: {1}</value></data>
+  <data name="MenuFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="MenuEdit" xml:space="preserve"><value>Úpravy</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Najít</value></data>
+  <data name="MenuSoundFromFile" xml:space="preserve"><value>Zvuk ze souboru…</value></data>
+  <data name="MenuPlay" xml:space="preserve"><value>Přehrát vybraný zvuk (mezerník)</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Zrušit nahrávání</value></data>
 </root>

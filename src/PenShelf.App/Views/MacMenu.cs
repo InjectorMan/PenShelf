@@ -13,7 +13,7 @@ namespace PenShelf.App.Views;
 /// </summary>
 public static class MacMenu
 {
-    public static void Install(Application app, Window window, MainWindowViewModel vm)
+    public static void Install(Application app, MainWindow window, MainWindowViewModel vm)
     {
         // Headers are set again after a language change; the items themselves stay.
         var texts = new List<(NativeMenuItem Item, Func<string> Text)>();
@@ -25,8 +25,9 @@ public static class MacMenu
             return item;
         }
 
-        NativeMenuItem Entry(string key, ICommand command, Key? shortcut = null) =>
-            Item(() => Loc.Get(key), command, shortcut is { } k ? new KeyGesture(k, KeyModifiers.Meta) : null);
+        // Every shortcut here has ⌘: a key alone, such as the space bar, would be taken away from the text boxes.
+        NativeMenuItem Entry(string key, ICommand command, Key? shortcut = null, KeyModifiers also = KeyModifiers.None) =>
+            Item(() => Loc.Get(key), command, shortcut is { } k ? new KeyGesture(k, KeyModifiers.Meta | also) : null);
 
         NativeMenuItem Group(string key, params NativeMenuItemBase[] items)
         {
@@ -49,6 +50,15 @@ public static class MacMenu
         NativeMenu.SetMenu(app, new NativeMenu { Entry("AboutTitle", vm.AboutCommand) });
         NativeMenu.SetMenu(window, new NativeMenu
         {
+            Group("MenuFile",
+                Entry("SoundNew", vm.NewSoundCommand, Key.N),
+                Entry("MenuSoundFromFile", vm.SoundFromFileCommand, Key.O),
+                new NativeMenuItemSeparator(),
+                Entry("MenuPlay", vm.PlaySoundCommand)),
+            Group("MenuEdit",
+                Entry("UndoButton", window.UndoCommand, Key.Z),
+                new NativeMenuItemSeparator(),
+                Entry("MenuFind", window.FindCommand, Key.F)),
             Group("MenuView",
                 Entry("CatalogHeader", vm.ShowLibraryCommand, Key.D1),
                 Entry("PenPanelTitle", vm.ShowPenCommand, Key.D2),
@@ -60,7 +70,9 @@ public static class MacMenu
                 Entry("MenuZoomOut", vm.ZoomOutCommand, Key.OemMinus),
                 Entry("MenuZoomReset", vm.ZoomResetCommand, Key.D0)),
             Group("MenuPen",
-                Entry("UpdateAllButton", vm.Catalog.UpdateAllCommand),
+                Entry("UpdateAllButton", vm.Catalog.UpdateAllCommand, Key.U, KeyModifiers.Shift),
+                Entry("MenuCancelTransfer", vm.Transfers.CancelCurrentCommand, Key.OemPeriod),
+                new NativeMenuItemSeparator(),
                 Entry("BackupsButton", vm.Pen.ShowBackupsCommand, Key.B),
                 new NativeMenuItemSeparator(),
                 Entry("EjectButton", vm.Pen.EjectCommand, Key.E)),

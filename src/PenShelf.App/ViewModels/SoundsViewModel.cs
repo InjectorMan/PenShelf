@@ -121,7 +121,7 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoMusic), nameof(HasMessage), nameof(ShowsSheet), nameof(ShowsSongs))]
-    [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddCommand), nameof(AddFileCommand))]
     public partial bool HasPen { get; private set; }
 
     /// <summary>Two reads at the same time make the pen stall, so playing waits for everything else.</summary>
@@ -309,6 +309,10 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>A sound for the first free sticker, or among the songs when those are shown.</summary>
     [RelayCommand(CanExecute = nameof(HasPen))]
     private Task AddAsync() => NewAsync(null);
+
+    /// <summary>The same straight from a file.</summary>
+    [RelayCommand(CanExecute = nameof(HasPen))]
+    private Task AddFileAsync() => PickAsync(null);
 
     /// <summary>Offers to record the sound or to choose a file with it.</summary>
     internal async Task NewAsync(int? sticker)

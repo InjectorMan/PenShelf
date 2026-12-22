@@ -29,7 +29,8 @@
         <Button Name="SettingsButton" Classes="quiet" HorizontalAlignment="Center" Content="{loc:Tr SoundOpenSettings}"
                 Command="{Binding OpenSettingsCommand}" IsVisible="{Binding IsDenied}" />
         <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,6,0,0">
-          <Button Name="PickButton" Classes="quiet" Content="{loc:Tr SoundPickFile}" Command="{Binding PickCommand}" />
+          <Button Name="PickButton" Classes="quiet" Content="{loc:Tr SoundPickFile}" Command="{Binding PickCommand}"
+                  ToolTip.Tip="{OnPlatform 'Ctrl+O', macOS='⌘O'}" AutomationProperties.AcceleratorKey="Ctrl+O" />
           <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
         </WrapPanel>
       </StackPanel>

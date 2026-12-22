@@ -13,12 +13,21 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Anywhere | F5 | Reload the catalog and the pen |
 | | Ctrl+B | Open the backups |
 | | Ctrl+plus, Ctrl+minus, Ctrl+0 | Zoom in, zoom out, back to 100 % (also Ctrl + mouse wheel) |
+| | Ctrl+F | Move to the search box |
+| | Ctrl+Z | Undo the last change of the pen while Undo is offered; in a text box undo the typing |
+| | Ctrl+Shift+U | Update all books that have a newer version |
+| | Ctrl+. | Cancel the running transfer |
+| | Ctrl+N, Ctrl+O (macOS) | New sound with the microphone, from a file |
 | | Esc | Close the open dialog or panel; the focus returns where it was |
+| Confirmation | Enter | The safe answer (Cancel) |
+| | Ctrl+Enter | Confirm, for example the deletion |
 | Catalog list | Ctrl+U | Upload the selected book to the pen, or update it |
 | | Enter | Open the book's page on the web |
+| | Delete | Delete the selected book from the pen (asks first, keeps a backup) |
 | Pen list | Delete | Delete the selected file (asks first, keeps a backup) |
 | | Ctrl+U | Update the selected file to the catalog version |
 | My sounds (macOS) | Enter | Open the sound; on a free sticker record one or choose a file for it |
+| | Space | Play or stop the selected sound |
 | | Delete | Delete the selected sound (asks first, keeps a backup) |
 | Any list | Context menu key, Shift+F10 | Open the row's menu |
 | | Esc | Hide the tooltip with the full title |
@@ -29,6 +38,8 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | **?** button next to the catalog header | Enter, Space | Open the About panel: version, update check, data folder, problem report |
 | Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
+
+On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete, and most of them are listed in the menu bar.
 
 Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.
 

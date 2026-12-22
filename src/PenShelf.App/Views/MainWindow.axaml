@@ -14,6 +14,14 @@
     <KeyBinding Gesture="Escape" Command="{Binding Overlay.CloseTopCommand}" />
     <KeyBinding Gesture="F5" Command="{Binding RefreshAllCommand}" />
     <KeyBinding Gesture="Ctrl+B" Command="{Binding Pen.ShowBackupsCommand}" />
+    <!-- On a Mac these are in the menu bar with ⌘ (MacMenu); Find and Undo are in MainWindow.axaml.cs. -->
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewSoundCommand}" />
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding SoundFromFileCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+U" Command="{Binding Catalog.UpdateAllCommand}" />
+    <KeyBinding Gesture="Ctrl+OemPeriod" Command="{Binding Transfers.CancelCurrentCommand}" />
+    <!-- Yes in a confirmation. There is nothing like that in the menu bar, so both are here. -->
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding Overlay.ConfirmTopCommand}" />
+    <KeyBinding Gesture="Meta+Enter" Command="{Binding Overlay.ConfirmTopCommand}" />
     <!-- Zoom (WCAG 1.4.4); also Ctrl + mouse wheel, see MainWindow.axaml.cs. -->
     <KeyBinding Gesture="Ctrl+Add" Command="{Binding ZoomInCommand}" />
     <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding ZoomInCommand}" />
@@ -133,10 +141,10 @@
             <Border Name="DragArea" Height="28" VerticalAlignment="Top" Background="Transparent" />
             <!-- The page not shown stays alive: its list keeps the scroll position, the selection and the search. -->
             <Panel IsVisible="{Binding IsLibrary}">
-              <views:CatalogPanel DataContext="{Binding Catalog}" />
+              <views:CatalogPanel Name="LibraryPage" DataContext="{Binding Catalog}" />
             </Panel>
             <Panel IsVisible="{Binding IsPenPage}">
-              <views:PenPanel DataContext="{Binding Pen}" />
+              <views:PenPanel Name="PenPage" DataContext="{Binding Pen}" />
             </Panel>
             <Panel IsVisible="{Binding IsSoundsPage}">
               <views:SoundsPanel DataContext="{Binding Sounds}" />

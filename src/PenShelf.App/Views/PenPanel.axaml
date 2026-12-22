@@ -13,7 +13,7 @@
       <Button Name="BackupsButton" Classes="quiet" MinHeight="36" Content="{loc:Tr BackupsButton}"
               Command="{Binding ShowBackupsCommand}"
               ToolTip.Tip="{OnPlatform 'Ctrl+B', macOS='⌘B'}" AutomationProperties.AcceleratorKey="Ctrl+B" />
-      <TextBox Classes="search" Width="250" Text="{Binding SearchQuery}" IsVisible="{Binding ShowsFiles}"
+      <TextBox Name="SearchBox" Classes="search" Width="250" Text="{Binding SearchQuery}" IsVisible="{Binding ShowsFiles}"
                PlaceholderText="{loc:Tr PenSearchPlaceholder}"
                AutomationProperties.Name="{loc:Tr PenSearchPlaceholder}" />
     </views:HeaderPanel>
@@ -99,8 +99,13 @@
                              MinWidth="0" AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
               </StackPanel>
               <Button Grid.Column="4" Classes="icon" Focusable="False" Margin="6,0,0,0" IsVisible="{Binding !IsTransferring}"
-                      Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}"
-                      ToolTip.Tip="{loc:Tr DeletePenFile}">
+                      Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}">
+                <ToolTip.Tip>
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{loc:Tr DeletePenFile}" />
+                    <TextBlock Text="{OnPlatform 'Delete', macOS='⌘⌫'}" Classes="secondary" />
+                  </StackPanel>
+                </ToolTip.Tip>
                 <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
               </Button>
             </Grid>

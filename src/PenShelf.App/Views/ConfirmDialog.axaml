@@ -12,7 +12,8 @@
         <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}"
                 IsDefault="True" />
         <Button Name="ConfirmButton" Classes="primary" Classes.danger="{Binding IsDestructive}"
-                Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" />
+                Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
+                ToolTip.Tip="{OnPlatform 'Ctrl+Enter', macOS='⌘↩'}" AutomationProperties.AcceleratorKey="Ctrl+Enter" />
       </StackPanel>
     </StackPanel>
   </Border>

@@ -35,7 +35,7 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <TextBox Classes="search" Width="250" Text="{Binding SearchQuery}"
+      <TextBox Name="SearchBox" Classes="search" Width="250" Text="{Binding SearchQuery}"
                PlaceholderText="{loc:Tr SearchShort}"
                AutomationProperties.Name="{loc:Tr A11yCatalogSearch}"
                AutomationProperties.HelpText="{loc:Tr SearchPlaceholder}" />
@@ -70,7 +70,8 @@
                            Foreground="{DynamicResource PenShelf.NoticeText}" />
               </StackPanel>
               <Button Name="UpdateAllButton" Classes="notice" Content="{loc:Tr UpdateAllButton}"
-                      Command="{Binding UpdateAllCommand}" IsVisible="{Binding HasUpdates}" />
+                      Command="{Binding UpdateAllCommand}" IsVisible="{Binding HasUpdates}"
+                      ToolTip.Tip="{OnPlatform 'Ctrl+Shift+U', macOS='⇧⌘U'}" AutomationProperties.AcceleratorKey="Ctrl+Shift+U" />
             </views:HeaderPanel>
           </Border>
 
@@ -91,6 +92,8 @@
               <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedPageCommand}" />
               <KeyBinding Gesture="Ctrl+U" Command="{Binding UploadSelectedCommand}" />
               <KeyBinding Gesture="Meta+U" Command="{Binding UploadSelectedCommand}" />
+              <KeyBinding Gesture="Delete" Command="{Binding RemoveSelectedCommand}" />
+              <KeyBinding Gesture="Meta+Back" Command="{Binding RemoveSelectedCommand}" />
             </ListBox.KeyBindings>
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
@@ -105,7 +108,7 @@
                     <ContextMenu>
                       <MenuItem Header="{Binding UploadHeader}" Command="{Binding UploadCommand}"
                                 InputGesture="{OnPlatform 'Ctrl+U', macOS='Meta+U'}" />
-                      <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding RemoveCommand}"
+                      <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding RemoveCommand}" InputGesture="{OnPlatform 'Delete', macOS='Meta+Back'}"
                                 IsVisible="{Binding IsOnPen}" />
                       <Separator />
                       <MenuItem Header="{loc:Tr OpenBookPage}" Command="{Binding OpenPageCommand}" />
@@ -132,7 +135,13 @@
                             Command="{Binding UploadCommand}" AutomationProperties.Name="{Binding UpdateName}" />
                     <DockPanel IsVisible="{Binding IsOnPen}">
                       <Button Classes="icon" DockPanel.Dock="Right" Focusable="False" Command="{Binding RemoveCommand}"
-                              AutomationProperties.Name="{Binding RemoveName}" ToolTip.Tip="{loc:Tr DeletePenFile}">
+                              AutomationProperties.Name="{Binding RemoveName}">
+                        <ToolTip.Tip>
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{loc:Tr DeletePenFile}" />
+                            <TextBlock Text="{OnPlatform 'Delete', macOS='⌘⌫'}" Classes="secondary" />
+                          </StackPanel>
+                        </ToolTip.Tip>
                         <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
                       </Button>
                       <Border Classes="badge plain current">

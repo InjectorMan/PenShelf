@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.ViewModels;
 
 namespace PenShelf.App.Views;
@@ -27,7 +28,33 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
+    }
+
+    /// <summary>Moves to the search box of the page; the page with the sounds has none, so from there to the library.</summary>
+    [RelayCommand]
+    private void Find()
+    {
+        if (_viewModel is not { Overlay.IsOpen: false } vm) return;
+        if (vm.IsSoundsPage) vm.Page = AppPage.Library;
+        var box = vm.IsPenPage ? PenPage.Search : LibraryPage.Search;
+        AfterLayout(() =>
+        {
+            if (box.IsEffectivelyVisible && box.Focus(NavigationMethod.Tab)) box.SelectAll();
+        });
+    }
+
+    /// <summary>
+    /// In a text box undoes the typing, as everywhere; elsewhere the last change of the pen, while "Undo" is offered. The
+    /// menu bar of a Mac gets the key before the text box does, so both have to be here.
+    /// </summary>
+    [RelayCommand]
+    private void Undo()
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox text) text.Undo();
+        else if (_viewModel?.Transfers.UndoCommand is { } undo && undo.CanExecute(null)) undo.Execute(null);
     }
 
     /// <summary>The page reaches up to the top edge, with the window buttons over the sidebar, like in Finder.</summary>

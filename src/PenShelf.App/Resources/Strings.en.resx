@@ -237,4 +237,10 @@
   <data name="SoundNaming" xml:space="preserve"><value>Saving the name…</value></data>
   <data name="SoundNamed" xml:space="preserve"><value>Name saved: {0}</value></data>
   <data name="SoundNamingFailed" xml:space="preserve"><value>Could not save the name {0}: {1}</value></data>
+  <data name="MenuFile" xml:space="preserve"><value>File</value></data>
+  <data name="MenuEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Find</value></data>
+  <data name="MenuSoundFromFile" xml:space="preserve"><value>Sound from a file…</value></data>
+  <data name="MenuPlay" xml:space="preserve"><value>Play the selected sound (space bar)</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Cancel the transfer</value></data>
 </root>

@@ -38,6 +38,10 @@ public sealed partial class OverlayHost : ObservableObject
         return result;
     }
 
+    /// <summary>Ctrl+Enter, ⌘Enter: says yes to the question. Enter alone means the safe answer.</summary>
+    [RelayCommand]
+    private void ConfirmTop() => Dialog?.ConfirmCommand.Execute(null);
+
     /// <summary>Esc: closes the topmost layer.</summary>
     [RelayCommand]
     private void CloseTop()

@@ -204,17 +204,17 @@ public sealed class LibraryTests
         await using var ui = await UiSession.StartAsync(nameof(MacMenu_FollowsTheLanguage_AndItsItemsWork));
         MacMenu.Install(Application.Current!, ui.Window, ui.Host.MainViewModel);
         var bar = NativeMenu.GetMenu(ui.Window)!.Items.OfType<NativeMenuItem>().ToList();
-        Assert.Equal(["Zobrazení", "Tužka", "Jazyk"], bar.Select(i => i.Header));
+        Assert.Equal(["Soubor", "Úpravy", "Zobrazení", "Tužka", "Jazyk"], bar.Select(i => i.Header));
 
-        Item(bar[0], "V tužce").Command!.Execute(null);
+        Item(bar[2], "V tužce").Command!.Execute(null);
         Assert.Equal(AppPage.Pen, ui.Host.MainViewModel.Page);
-        Item(bar[1], "Zálohy").Command!.Execute(null);
+        Item(bar[3], "Zálohy").Command!.Execute(null);
         await ui.WaitUntil(() => ui.BackupsPanel is not null, "backups open");
         ui.PressKey(Key.Escape, PhysicalKey.Escape);
 
         ui.Host.MainViewModel.Language.Selected = Loc.Languages.Single(l => l.CultureName == "en-US");
-        Assert.Equal(["View", "Pen", "Language"], bar.Select(i => i.Header));
-        Assert.True(Item(bar[2], "English").IsChecked);
+        Assert.Equal(["File", "Edit", "View", "Pen", "Language"], bar.Select(i => i.Header));
+        Assert.True(Item(bar[4], "English").IsChecked);
         Assert.Equal("About PenShelf", NativeMenu.GetMenu(Application.Current!)!.Items.OfType<NativeMenuItem>().Single().Header);
     }
 

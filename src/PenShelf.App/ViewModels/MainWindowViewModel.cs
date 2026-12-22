@@ -60,6 +60,36 @@ public sealed partial class MainWindowViewModel(
     [RelayCommand]
     private void ShowPen() => Page = AppPage.Pen;
 
+    /// <summary>The page with the sounds, with the microphone ready. Never throws away a panel that is open.</summary>
+    [RelayCommand(CanExecute = nameof(HasSounds))]
+    private void NewSound()
+    {
+        if (Sounds is not { } sounds || Overlay.IsOpen) return;
+        Page = AppPage.Sounds;
+        if (sounds.AddCommand.CanExecute(null)) sounds.AddCommand.Execute(null);
+    }
+
+    /// <summary>Plays or stops the sound selected on its page, like the space bar there.</summary>
+    [RelayCommand(CanExecute = nameof(HasSounds))]
+    private void PlaySound()
+    {
+        if (IsSoundsPage && Sounds?.PlaySelectedCommand is { } play && play.CanExecute(null)) play.Execute(null);
+    }
+
+    /// <summary>A new sound from a file; also instead of the microphone, when that is just being offered.</summary>
+    [RelayCommand(CanExecute = nameof(HasSounds))]
+    private void SoundFromFile()
+    {
+        if (Overlay is { HasDialog: false, Panel: SoundRecorderViewModel recorder })
+        {
+            if (recorder.PickCommand.CanExecute(null)) recorder.PickCommand.Execute(null);
+            return;
+        }
+        if (Sounds is not { } sounds || Overlay.IsOpen) return;
+        Page = AppPage.Sounds;
+        if (sounds.AddFileCommand.CanExecute(null)) sounds.AddFileCommand.Execute(null);
+    }
+
     /// <summary>Opens the panel with the version, the update check and the way to report a problem.</summary>
     [RelayCommand]
     private void About() => showAbout();

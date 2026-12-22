@@ -237,4 +237,10 @@
   <data name="SoundNaming" xml:space="preserve"><value>Zapisywanie nazwy…</value></data>
   <data name="SoundNamed" xml:space="preserve"><value>Nazwa zapisana: {0}</value></data>
   <data name="SoundNamingFailed" xml:space="preserve"><value>Nie udało się zapisać nazwy {0}: {1}</value></data>
+  <data name="MenuFile" xml:space="preserve"><value>Plik</value></data>
+  <data name="MenuEdit" xml:space="preserve"><value>Edycja</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Znajdź</value></data>
+  <data name="MenuSoundFromFile" xml:space="preserve"><value>Dźwięk z pliku…</value></data>
+  <data name="MenuPlay" xml:space="preserve"><value>Odtwórz wybrany dźwięk (spacja)</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Anuluj wgrywanie</value></data>
 </root>

@@ -11,7 +11,8 @@
       <views:HeaderPanel DockPanel.Dock="Top" Margin="8,0,8,14" Spacing="10" RowSpacing="8">
         <TextBlock Text="{loc:Tr SoundsTitle}" Classes="h1" TextTrimming="CharacterEllipsis"
                    AutomationProperties.HeadingLevel="1" />
-        <Button Name="AddSoundButton" Classes="primary" MinHeight="36" Content="{loc:Tr SoundAdd}" Command="{Binding AddCommand}" />
+        <Button Name="AddSoundButton" Classes="primary" MinHeight="36" Content="{loc:Tr SoundAdd}" Command="{Binding AddCommand}"
+                ToolTip.Tip="{OnPlatform 'Ctrl+N', macOS='⌘N'}" AutomationProperties.AcceleratorKey="Ctrl+N" />
       </views:HeaderPanel>
 
       <!-- Status line -->
@@ -49,6 +50,8 @@
               </ListBox.Styles>
               <ListBox.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedCommand}" />
+                <!-- Like the preview in Finder. -->
+                <KeyBinding Gesture="Space" Command="{Binding PlaySelectedCommand}" />
                 <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}" />
                 <KeyBinding Gesture="Meta+Back" Command="{Binding DeleteSelectedCommand}" />
               </ListBox.KeyBindings>
@@ -95,6 +98,8 @@
               </ListBox.Styles>
               <ListBox.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedCommand}" />
+                <!-- Like the preview in Finder. -->
+                <KeyBinding Gesture="Space" Command="{Binding PlaySelectedCommand}" />
                 <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}" />
                 <KeyBinding Gesture="Meta+Back" Command="{Binding DeleteSelectedCommand}" />
               </ListBox.KeyBindings>
@@ -115,8 +120,13 @@
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding BusyText}" Classes="caption busy" VerticalAlignment="Center" />
                     <Button Grid.Column="3" Classes="icon" Focusable="False" Margin="6,0,0,0" IsVisible="{Binding !IsBusy}"
-                            Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}"
-                            ToolTip.Tip="{loc:Tr DeletePenFile}">
+                            Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}">
+                      <ToolTip.Tip>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{loc:Tr DeletePenFile}" />
+                          <TextBlock Text="{OnPlatform 'Delete', macOS='⌘⌫'}" Classes="secondary" />
+                        </StackPanel>
+                      </ToolTip.Tip>
                       <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
                     </Button>
                   </Grid>

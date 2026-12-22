@@ -89,6 +89,11 @@ public sealed partial class CatalogViewModel : ObservableObject
     private Task OpenSelectedPageAsync() =>
         SelectedBook?.OpenPageCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
 
+    /// <summary>Delete, ⌘⌫: deletes the selected book from the pen, when it is there; asks first.</summary>
+    [RelayCommand]
+    private Task RemoveSelectedAsync() =>
+        SelectedBook?.RemoveCommand is { } remove && remove.CanExecute(null) ? remove.ExecuteAsync(null) : Task.CompletedTask;
+
     /// <summary>Ctrl+U on the selected row: upload (or update) it, same as the context menu item.</summary>
     [RelayCommand]
     private void UploadSelected()
