@@ -9,8 +9,8 @@
 
   <!-- State badge shared by both panels; the fill and text colors come from Styles/Palette.axaml. -->
   <Style Selector="Border.badge">
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="9,3" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Unknown}" />
   </Style>
@@ -19,26 +19,24 @@
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.BadgeText}" />
   </Style>
 
-  <!-- Filter label above a list. Not selected: a tint and an outline in the state color, normal text.
-       Selected: filled like the row badge, with a check mark in the text. The state is never carried by
-       color or transparency alone (WCAG 1.4.1). -->
+  <!-- Filter label above a list: a quiet pill, inverted and with a check mark in the text when selected
+       (the state is never carried by color alone, WCAG 1.4.1). -->
   <Style Selector="ToggleButton.chip">
-    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="Margin" Value="0,0,4,4" />
     <!-- The outer 2px border is the keyboard focus ring, so the chip does not change size when focused. -->
-    <!-- The 24px floor for buttons above keeps it a large enough target; the text stays centered in it. -->
-    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="Padding" Value="13,5" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
-    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="CornerRadius" Value="19" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}">
-          <Border Name="PART_Chip" Background="Transparent" CornerRadius="10" BorderThickness="1"
-                  BorderBrush="{DynamicResource PenShelf.ChipOutline.Unknown}" Padding="{TemplateBinding Padding}">
+          <Border Name="PART_Chip" Background="{DynamicResource PenShelf.Chip}" CornerRadius="16"
+                  Padding="{TemplateBinding Padding}">
             <ContentPresenter Content="{TemplateBinding Content}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
           </Border>
@@ -47,62 +45,327 @@
     </Setter>
   </Style>
   <Style Selector="ToggleButton.chip TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipText}" />
+  </Style>
+  <Style Selector="ToggleButton.chip:pointerover /template/ Border#PART_Chip">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+  </Style>
+  <Style Selector="ToggleButton.chip:checked /template/ Border#PART_Chip">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipSelected}" />
   </Style>
   <Style Selector="ToggleButton.chip:checked TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource PenShelf.BadgeText}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipSelectedText}" />
   </Style>
   <!-- Keyboard focus (WCAG 2.4.7): a ring in the text color around the chip. -->
   <Style Selector="ToggleButton.chip:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
   </Style>
 
-  <!-- Tint and outline per state (filter labels). -->
-  <Style Selector="ToggleButton.chip.current /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Current}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Current}" />
-  </Style>
-  <Style Selector="ToggleButton.chip.older /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Older}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Older}" />
-  </Style>
-  <Style Selector="ToggleButton.chip.unknown /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Unknown}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Unknown}" />
-  </Style>
-  <Style Selector="ToggleButton.chip.duplicate /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Duplicate}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Duplicate}" />
-  </Style>
-  <Style Selector="ToggleButton.chip.missing /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Missing}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Missing}" />
-  </Style>
-  <Style Selector="ToggleButton.chip.queued /template/ Border#PART_Chip">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.ChipTint.Queued}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.ChipOutline.Queued}" />
+  <!-- Fill per state of the row badges; a current file needs nothing, so it is only a quiet text. -->
+  <Style Selector="Border.badge.older"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Older}" /></Style>
+  <Style Selector="Border.badge.unknown"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Unknown}" /></Style>
+  <Style Selector="Border.badge.duplicate"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Duplicate}" /></Style>
+  <Style Selector="Border.badge.current"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="Border.badge.current TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.AccentText}" />
   </Style>
 
-  <!-- Under the mouse the outline turns to the text color (after the per-state outlines, so it wins). -->
-  <Style Selector="ToggleButton.chip:pointerover /template/ Border#PART_Chip">
+  <!-- State of a card in the library: plain text, because most cards have it and none of them needs attention. -->
+  <Style Selector="Border.badge.plain">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.badge.plain TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.SecondaryText}" />
+  </Style>
+  <Style Selector="Border.badge.plain.current TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.AccentText}" />
+  </Style>
+
+  <!-- Buttons. Fluent colors the presenter inside the template when the mouse is over, so the colors go there. -->
+  <Style Selector="Button.primary, Button.update, Button.notice, Button.quiet">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.PrimaryText}" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.PrimaryHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.PrimaryText}" />
+  </Style>
+  <Style Selector="Button.primary.danger /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Danger}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.DangerText}" />
+  </Style>
+  <Style Selector="Button.primary.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.DangerHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.DangerText}" />
+  </Style>
+  <!-- Closes a panel. -->
+  <Style Selector="Button.round">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="FontSize" Value="17" />
+  </Style>
+  <Style Selector="Button.update /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.UpdateButton}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.UpdateButtonText}" />
+  </Style>
+  <Style Selector="Button.update:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.UpdateButtonHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.UpdateButtonText}" />
+  </Style>
+  <Style Selector="Button.notice /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.NoticeButton}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.NoticeButtonText}" />
+  </Style>
+  <Style Selector="Button.notice:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.NoticeButtonHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.NoticeButtonText}" />
+  </Style>
+  <Style Selector="Button.quiet">
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.quiet /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipText}" />
+  </Style>
+  <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipText}" />
+  </Style>
+  <Style Selector="Button.quiet:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.SecondaryText}" />
+  </Style>
+
+  <!-- Search boxes: filled and without an outline until they have the focus. -->
+  <Style Selector="TextBox.search">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.search /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox.search:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox.search:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.AccentText}" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="ComboBox:not(:focus-visible)">
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ComboBox /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <!-- Pages in the sidebar. -->
+  <Style Selector="RadioButton.nav">
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Nav" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.nav:pointerover /template/ Border#PART_Nav">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked /template/ Border#PART_Nav">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.NavSelected}" />
+  </Style>
+  <Style Selector="RadioButton.nav:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
   </Style>
+  <Style Selector="RadioButton.nav Path">
+    <Setter Property="Stroke" Value="{DynamicResource PenShelf.AccentText}" />
+    <Setter Property="StrokeThickness" Value="1.6" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
 
-  <!-- Fill per state, shared by row badges and selected filter labels (after the tints, so it wins). -->
-  <Style Selector="ToggleButton.chip:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Unknown}" /></Style>
-  <Style Selector="Border.badge.current, ToggleButton.chip.current:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Current}" /></Style>
-  <Style Selector="Border.badge.older, ToggleButton.chip.older:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Older}" /></Style>
-  <Style Selector="Border.badge.unknown, ToggleButton.chip.unknown:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Unknown}" /></Style>
-  <Style Selector="Border.badge.duplicate, ToggleButton.chip.duplicate:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Duplicate}" /></Style>
-  <Style Selector="Border.badge.missing, ToggleButton.chip.missing:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Missing}" /></Style>
-  <Style Selector="Border.badge.queued, ToggleButton.chip.queued:checked /template/ Border#PART_Chip"><Setter Property="Background" Value="{DynamicResource PenShelf.Badge.Queued}" /></Style>
+  <!-- Cards of the library: no fill of their own, a soft one under the mouse and a ring for the selected card. -->
+  <Style Selector="ListBox.cards, ListBox.rows">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="ListBox.cards">
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="ListBox.cards ListBoxItem, ListBox.rows ListBoxItem">
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="ListBox.cards ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.CardHover}" />
+  </Style>
+  <Style Selector="ListBox.cards ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.CardSelected}" />
+  </Style>
+  <!-- A card that leaves the filter fades out; CatalogViewModel.LeaveTime waits for it. -->
+  <Style Selector="DockPanel.card">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.28" Easing="CubicEaseOut" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.28" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+    <Setter Property="RenderTransform" Value="scale(1)" />
+  </Style>
+  <Style Selector="DockPanel.card.leaving">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransform" Value="scale(0.88)" />
+  </Style>
+  <Style Selector="ProgressBar.smooth">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Value" Duration="0:0:0.25" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <!-- The waiting transfers behind the running one (TransferCard): two edges at most, deeper ones narrower. -->
+  <Style Selector="Border.stacked">
+    <Setter Property="Height" Value="40" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.StackEdge}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.stacked.near">
+    <Setter Property="Margin" Value="9,0" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.StackNear}" />
+  </Style>
+  <Style Selector="Border.stacked.far">
+    <Setter Property="Margin" Value="18,0" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.StackFar}" />
+  </Style>
+  <!-- "+3 queued": opens and closes the stack. -->
+  <Style Selector="ToggleButton.queue">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" CornerRadius="6">
+          <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.queue Path">
+    <Setter Property="Stroke" Value="{DynamicResource PenShelf.SecondaryText}" />
+    <Setter Property="StrokeThickness" Value="1.6" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.queue:checked Path">
+    <Setter Property="RenderTransform" Value="rotate(180deg)" />
+  </Style>
+  <Style Selector="Button.cancel">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="MinWidth" Value="26" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Delete: quiet until the mouse is on it, red then. -->
+  <Style Selector="Button.icon">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.icon /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+  </Style>
+  <Style Selector="Button.icon Path">
+    <Setter Property="Stroke" Value="{DynamicResource PenShelf.SecondaryText}" />
+    <Setter Property="StrokeThickness" Value="1.4" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+  <Style Selector="Button.icon:pointerover Path">
+    <Setter Property="Stroke" Value="{DynamicResource PenShelf.ErrorText}" />
+  </Style>
+  <!-- The photos of the books have a white background, so the tile is white in every theme. -->
+  <Style Selector="Border.cover">
+    <Setter Property="Background" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.CoverBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.AccentText}" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Track}" />
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
 
   <!-- Font sizes in one place: panel titles, dialog titles, small print. Titles wrap rather than being cut
        off when zoomed in (WCAG 1.4.4). -->
   <Style Selector="TextBlock.h1">
-    <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="26" />
+    <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.h2">

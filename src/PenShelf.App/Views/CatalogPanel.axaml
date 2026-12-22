@@ -5,95 +5,192 @@
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.CatalogPanel"
              x:DataType="vm:CatalogViewModel">
-  <DockPanel Margin="16,8,10,8">
-    <!-- Header: title, refresh, about; the buttons move below the title when narrow. -->
-    <views:HeaderPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+  <!-- The library: all books of the catalog as cards, each with the one thing that can be done with it now. -->
+  <DockPanel Margin="20,28,20,0">
+    <!-- Title, catalog and search; they move below the title when narrow. -->
+    <views:HeaderPanel DockPanel.Dock="Top" Margin="8,0,8,16" Spacing="10" RowSpacing="8">
       <TextBlock Text="{loc:Tr CatalogHeader}" Classes="h1"
                  TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="1" />
-      <Button Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
-              ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
-      <Button Name="AboutButton" Content="?" Padding="10,5"
-              ToolTip.Tip="{loc:Tr AboutTip}" AutomationProperties.Name="{loc:Tr AboutTip}"
-              Command="{Binding AboutCommand}" />
+      <!-- The flag is decorative, the name is what the narrator reads. -->
+      <ComboBox Name="CatalogPicker" IsVisible="{Binding Picker.HasChoice}" MinHeight="36"
+                ItemsSource="{Binding Picker.Options}" SelectedItem="{Binding Picker.Selected}"
+                ToolTip.Tip="{loc:Tr A11yCatalogPicker}" AutomationProperties.Name="{loc:Tr A11yCatalogPicker}">
+        <ComboBox.ItemContainerTheme>
+          <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"
+                        x:DataType="vm:CatalogOption">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+          </ControlTheme>
+        </ComboBox.ItemContainerTheme>
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:CatalogOption">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border BorderBrush="{DynamicResource PenShelf.DialogBorder}" BorderThickness="1"
+                      VerticalAlignment="Center">
+                <Image Width="24" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality"
+                       Source="{Binding FlagUri, Converter={x:Static loc:FlagImageConverter.Instance}}"
+                       AutomationProperties.AccessibilityView="Raw" />
+              </Border>
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBox Classes="search" Width="250" Text="{Binding SearchQuery}"
+               PlaceholderText="{loc:Tr SearchShort}"
+               AutomationProperties.Name="{loc:Tr A11yCatalogSearch}"
+               AutomationProperties.HelpText="{loc:Tr SearchPlaceholder}" />
     </views:HeaderPanel>
 
-    <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
-             Text="{Binding SearchQuery}"
-             PlaceholderText="{loc:Tr SearchPlaceholder}"
-             AutomationProperties.Name="{loc:Tr A11yCatalogSearch}"
-             AutomationProperties.HelpText="{loc:Tr SearchPlaceholder}" />
-
-    <!-- Filter by the labels of the selected pen; hidden until the pen is matched. -->
-    <Panel DockPanel.Dock="Top" IsVisible="{Binding HasChips}">
-      <views:FilterChipBar DataContext="{Binding Chips}" />
-    </Panel>
-
     <!-- Status line -->
-    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" Margin="0,0,8,0"
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="8,6,8,8">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" MinWidth="0" Margin="0,0,8,0"
                    AutomationProperties.Name="{loc:Tr A11yCatalogLoading}" />
       <!-- Announced by the narrator when it changes (WCAG 4.1.3), e.g. "Showing 1 of 4" while searching. -->
-      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary live" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary caption live"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button Grid.Column="2" Classes="quiet" MinHeight="26" Padding="10,0" FontSize="12"
+              Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
+              ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
     </Grid>
 
     <Panel>
-      <ListBox ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}"
-               views:ListKeyboard.IsEnabled="True"
-               AutomationProperties.Name="{loc:Tr CatalogHeader}">
-        <!-- A screen reader announces the row by this name (title, details and state), not by its loose texts. -->
-        <ListBox.Styles>
-          <Style Selector="ListBoxItem" x:DataType="vm:BookItemViewModel">
-            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
-          </Style>
-        </ListBox.Styles>
-        <ListBox.KeyBindings>
-          <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedPageCommand}" />
-          <KeyBinding Gesture="Ctrl+U" Command="{Binding UploadSelectedCommand}" />
-        </ListBox.KeyBindings>
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:BookItemViewModel">
-            <!-- Transparent background so a right click anywhere in the row opens the context menu. -->
-            <Grid ColumnDefinitions="48,*,Auto" Margin="0,2" Background="Transparent">
-              <Grid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Header="{Binding UploadHeader}" Command="{Binding UploadCommand}" InputGesture="Ctrl+U" />
-                  <Separator />
-                  <MenuItem Header="{loc:Tr OpenBookPage}" Command="{Binding OpenPageCommand}" />
-                </ContextMenu>
-              </Grid.ContextMenu>
-
-              <!-- Larger preview only when hovering the cover itself, not the whole row. -->
-              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080"
-                      ToolTip.ShowDelay="400" ToolTip.ServiceEnabled="{Binding HasCover}">
-                <ToolTip.Tip>
-                  <Image Source="{Binding LargeCover}" Width="300" Stretch="Uniform" />
-                </ToolTip.Tip>
-                <!-- Decorative: the row name already says which book it is. -->
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-              <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
-              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"
-                          Background="Transparent" ToolTip.ShowDelay="600"
-                          ToolTip.Placement="BottomEdgeAlignedLeft">
-                <ToolTip.Tip>
-                  <StackPanel MaxWidth="420" Spacing="2">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
-                  </StackPanel>
-                </ToolTip.Tip>
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
+      <!-- The notice and the labels scroll away with the cards, so that a small or zoomed window (WCAG 1.4.4) has
+           room for the books. The list itself does not scroll. -->
+      <ScrollViewer Name="CardsScroller" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel>
+          <!-- Newer versions: the only thing on the page that asks for attention. -->
+          <Border Name="UpdatesNotice" Margin="8,0,8,14" Padding="16,10,10,10" CornerRadius="14"
+                  MinHeight="54"
+                  Background="{DynamicResource PenShelf.Notice}" IsVisible="{Binding ShowsUpdates}">
+            <views:HeaderPanel RowSpacing="8">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding UpdatesText}" FontWeight="SemiBold" TextWrapping="Wrap"
+                           Foreground="{DynamicResource PenShelf.NoticeText}" />
+                <TextBlock Text="{loc:Tr UpdatesNote}" Classes="caption" TextWrapping="Wrap"
+                           Foreground="{DynamicResource PenShelf.NoticeText}" />
               </StackPanel>
-              <!-- Whether the pen selected in the right panel has this book (shown once its content is matched). -->
-              <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasPenBadge}"
-                      Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlderOnPen}"
-                      Classes.current="{Binding IsOnPen}" Classes.queued="{Binding IsQueued}">
-                <TextBlock Text="{Binding PenBadgeText}" />
-              </Border>
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+              <Button Name="UpdateAllButton" Classes="notice" Content="{loc:Tr UpdateAllButton}"
+                      Command="{Binding UpdateAllCommand}" IsVisible="{Binding HasUpdates}" />
+            </views:HeaderPanel>
+          </Border>
+
+          <!-- Filter by the state on the selected pen; hidden until the pen is matched. -->
+          <Panel Margin="6,0,8,6" IsVisible="{Binding HasChips}">
+            <views:FilterChipBar DataContext="{Binding Chips}" />
+          </Panel>
+          <ListBox Classes="cards" ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}"
+                   views:ListKeyboard.IsEnabled="True"
+                   AutomationProperties.Name="{loc:Tr CatalogHeader}">
+            <!-- A screen reader announces the card by this name (title, details and state), not by its loose texts. -->
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:BookItemViewModel">
+                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedPageCommand}" />
+              <KeyBinding Gesture="Ctrl+U" Command="{Binding UploadSelectedCommand}" />
+              <KeyBinding Gesture="Meta+U" Command="{Binding UploadSelectedCommand}" />
+            </ListBox.KeyBindings>
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <views:CardPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:BookItemViewModel">
+                <!-- Transparent background so a right click anywhere on the card opens the context menu. -->
+                <DockPanel Classes="card" Classes.leaving="{Binding IsLeaving}" Background="Transparent">
+                  <DockPanel.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{Binding UploadHeader}" Command="{Binding UploadCommand}"
+                                InputGesture="{OnPlatform 'Ctrl+U', macOS='Meta+U'}" />
+                      <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding RemoveCommand}"
+                                IsVisible="{Binding IsOnPen}" />
+                      <Separator />
+                      <MenuItem Header="{loc:Tr OpenBookPage}" Command="{Binding OpenPageCommand}" />
+                    </ContextMenu>
+                  </DockPanel.ContextMenu>
+
+                  <!-- Decorative: the name of the card already says which book it is. -->
+                  <views:Square DockPanel.Dock="Top" views:LazyCover.IsEnabled="True">
+                    <Border Classes="cover">
+                      <Image Source="{Binding Cover}" Stretch="Uniform" Margin="4"
+                             RenderOptions.BitmapInterpolationMode="HighQuality"
+                             AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                  </views:Square>
+
+                  <!-- One action or state. The buttons do not take the focus: the arrow keys move between the cards and
+                       Ctrl+U (⌘U) does the same for the selected one. -->
+                  <Panel DockPanel.Dock="Bottom" Height="34" Margin="0,8,0,0">
+                    <Button Classes="primary upload" Focusable="False" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding IsMissing}" Content="{loc:Tr UploadShort}"
+                            Command="{Binding UploadCommand}" AutomationProperties.Name="{Binding UploadName}" />
+                    <Button Classes="update" Focusable="False" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding IsOlderOnPen}" Content="{loc:Tr UpdateShort}"
+                            Command="{Binding UploadCommand}" AutomationProperties.Name="{Binding UpdateName}" />
+                    <DockPanel IsVisible="{Binding IsOnPen}">
+                      <Button Classes="icon" DockPanel.Dock="Right" Focusable="False" Command="{Binding RemoveCommand}"
+                              AutomationProperties.Name="{Binding RemoveName}" ToolTip.Tip="{loc:Tr DeletePenFile}">
+                        <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
+                      </Button>
+                      <Border Classes="badge plain current">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Path Data="M1,6 L5,10 L13,1" Stroke="{DynamicResource PenShelf.AccentText}" StrokeThickness="2.2"
+                                StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+                          <TextBlock Text="{loc:Tr BadgeOnPen}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </DockPanel>
+                    <!-- The transfer happens here, on the card whose button was pressed. -->
+                    <DockPanel IsVisible="{Binding IsQueued}">
+                      <Button Classes="quiet cancel" DockPanel.Dock="Right" Focusable="False" Content="×"
+                              Command="{Binding CancelCommand}" AutomationProperties.Name="{Binding CancelName}"
+                              ToolTip.Tip="{loc:Tr TransferCancel}" />
+                      <Border Classes="badge plain">
+                        <TextBlock Text="{loc:Tr BadgeQueued}" />
+                      </Border>
+                    </DockPanel>
+                    <DockPanel IsVisible="{Binding IsTransferring}">
+                      <Button Classes="quiet cancel" DockPanel.Dock="Right" Focusable="False" Content="×"
+                              Command="{Binding CancelCommand}" AutomationProperties.Name="{Binding CancelName}"
+                              ToolTip.Tip="{loc:Tr TransferCancel}" />
+                      <StackPanel Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ProgressText}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Classes="smooth" Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
+                                     MinWidth="0" AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
+                      </StackPanel>
+                    </DockPanel>
+                    <Border Classes="badge plain current" IsVisible="{Binding IsDone}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Data="M1,6 L5,10 L13,1" Stroke="{DynamicResource PenShelf.AccentText}" StrokeThickness="2.2"
+                              StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DoneText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Border>
+                  </Panel>
+
+                  <!-- Full title and details on hover; a long title is cut after two lines. -->
+                  <StackPanel Margin="1,10,1,0" VerticalAlignment="Top" Spacing="2"
+                              Background="Transparent" ToolTip.ShowDelay="600"
+                              ToolTip.Placement="BottomEdgeAlignedLeft">
+                    <ToolTip.Tip>
+                      <StackPanel MaxWidth="420" Spacing="2">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </ToolTip.Tip>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" LineHeight="18"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </ScrollViewer>
 
       <TextBlock Text="{loc:Tr NoResults}" IsVisible="{Binding HasNoResults}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" Classes="secondary" />

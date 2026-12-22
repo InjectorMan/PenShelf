@@ -37,7 +37,8 @@ public sealed class KeyboardOnlyTests
         await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
         Assert.True(File.Exists(pen.PathOf(Uploaded)));
 
-        // Delete it from the pen: Tab to the pen list, arrows to the file, Delete, confirm.
+        // Delete it from the pen: the pen page in the sidebar, Tab to its list, arrows to the file, Delete, confirm.
+        OpenPage(ui, "PenNav");
         TabUntil(ui, () => ui.Focused is ListBoxItem { DataContext: PenFileViewModel }, "pen row");
         ArrowUntil(ui, () => ui.Focused is ListBoxItem { DataContext: PenFileViewModel f } && f.File.Name == Uploaded,
             Uploaded);
@@ -69,22 +70,38 @@ public sealed class KeyboardOnlyTests
         await ui.ConnectAsync(FirstPen(ui));
         await WaitForMatchedPen(ui, Doprava, "V tužce");
 
-        // No trap (2.1.2): Tab passes both panels and the splitter and returns to where it started.
-        TabUntil(ui, () => ReferenceEquals(ui.Focused, ui.SearchBox), "catalog search");
+        // No trap (2.1.2): Tab passes the sidebar and the page and returns to where it started.
+        var library = TabAround(ui, ui.SearchBox);
+        Assert.Contains(library, c => c is ListBoxItem { DataContext: BookItemViewModel });
+        Assert.Contains(library, c => c is RadioButton { Name: "LibraryNav" });
+        Assert.Contains(library, c => c is RadioButton { Name: "PenNav" });
+
+        OpenPage(ui, "PenNav");
+        var pen = TabAround(ui, ui.PenSearchBox);
+        Assert.Contains(pen, c => c is Button { Name: "BackupsButton" });
+        Assert.Contains(pen, c => c is ListBoxItem { DataContext: PenFileViewModel });
+    }
+
+    /// <summary>Presses Tab from the given control until it comes back; returns everything on the way.</summary>
+    private static List<Control> TabAround(UiSession ui, Control start)
+    {
+        TabUntil(ui, () => ReferenceEquals(ui.Focused, start), "start");
         var visited = new List<Control>();
         do
         {
             ui.PressKey(Key.Tab, PhysicalKey.Tab);
             Assert.NotNull(ui.Focused);
             visited.Add(ui.Focused!);
-            Assert.True(visited.Count < 60, "Tab came back to the catalog search");
+            Assert.True(visited.Count < 60, "Tab came back to the start");
         }
-        while (!ReferenceEquals(ui.Focused, ui.SearchBox));
+        while (!ReferenceEquals(ui.Focused, start));
+        return visited;
+    }
 
-        Assert.Contains(visited, c => c is ListBoxItem { DataContext: BookItemViewModel });
-        Assert.Contains(visited, c => c is GridSplitter);
-        Assert.Contains(visited, c => ReferenceEquals(c, ui.PenSearchBox));
-        Assert.Contains(visited, c => c is ListBoxItem { DataContext: PenFileViewModel });
+    private static void OpenPage(UiSession ui, string navItem)
+    {
+        TabUntil(ui, () => ui.Focused?.Name == navItem, navItem);
+        ui.PressKey(Key.Space, PhysicalKey.Space);
     }
 
     private static void TabUntil(UiSession ui, Func<bool> reached, string what) =>

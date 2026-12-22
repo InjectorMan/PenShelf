@@ -10,14 +10,15 @@ using PenShelf.Core.Images;
 
 namespace PenShelf.App.ViewModels;
 
-public sealed partial class BookItemViewModel : ObservableObject
+public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
 {
     private readonly CoverCache _covers;
     private readonly IUrlLauncher _launcher;
     private readonly IUploadTarget _uploadTarget;
-    private Bitmap? _cover;
-    private bool _coverRequested;
-    private bool _largeLoading;
+    private bool _coverWanted;
+    /// <summary>The answer of the upload target at the last refresh.</summary>
+    private UploadAvailability _state;
+    private bool _hasProgress;
 
     public BookItemViewModel(Book book, CoverCache covers, IUrlLauncher launcher, IUploadTarget uploadTarget)
     {
@@ -29,6 +30,7 @@ public sealed partial class BookItemViewModel : ObservableObject
         Details = FormatDetails(book);
         SearchKey = SearchText.Normalize(string.Join(' ',
             new[] { book.Title, book.Number }.Concat(book.Files.Select(f => f.FileName))));
+        _state = uploadTarget.Check(book);
     }
 
     public Book Book { get; }
@@ -37,37 +39,16 @@ public sealed partial class BookItemViewModel : ObservableObject
     public string SearchKey { get; }
     public bool HasCover => Book.CoverUrl is not null;
 
-    /// <summary>Loaded lazily: the virtualized list only asks for covers of visible rows.</summary>
-    public Bitmap? Cover
-    {
-        get
-        {
-            if (!_coverRequested && Book.CoverUrl is { } url)
-            {
-                _coverRequested = true;
-                _ = LoadCoverAsync(url);
-            }
-            return _cover;
-        }
-    }
+    [ObservableProperty]
+    public partial Bitmap? Cover { get; private set; }
 
-    /// <summary>
-    /// Hover preview. Only requested when the tooltip opens; until the large image is decoded
-    /// the small thumbnail is shown scaled up, so the bubble is never empty.
-    /// </summary>
-    public Bitmap? LargeCover
+    /// <summary>Loads the cover when the card comes near the visible part of the list and lets it go when it leaves.</summary>
+    public void ShowCover(bool near)
     {
-        get
-        {
-            if (Book.CoverUrl is not { } url) return null;
-            if (CoverLoader.TryGetLarge(url) is { } large) return large;
-            if (!_largeLoading)
-            {
-                _largeLoading = true;
-                _ = LoadLargeCoverAsync(url);
-            }
-            return Cover;
-        }
+        if (near == _coverWanted || Book.CoverUrl is not { } url) return;
+        _coverWanted = near;
+        if (near) _ = LoadCoverAsync(url);
+        else Cover = null;
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenPage))]
@@ -84,6 +65,7 @@ public sealed partial class BookItemViewModel : ObservableObject
         UploadAvailability.Ready or UploadAvailability.OlderOnPen => Loc.Format("UploadToPen", _uploadTarget.TargetName),
         UploadAvailability.AlreadyOnPen => Loc.Get("UploadAlreadyOnPen"),
         UploadAvailability.Queued => Loc.Get("UploadQueued"),
+        UploadAvailability.Removing => Loc.Get("UploadRemoving"),
         UploadAvailability.Checking => Loc.Get("UploadChecking"),
         _ => Loc.Get("UploadNoPen"),
     };
@@ -99,7 +81,7 @@ public sealed partial class BookItemViewModel : ObservableObject
         UploadAvailability.Ready => Loc.Get("BadgeNotOnPen"),
         UploadAvailability.OlderOnPen => Loc.Get("BadgeOlderOnPen"),
         UploadAvailability.AlreadyOnPen => Loc.Get("BadgeOnPen"),
-        UploadAvailability.Queued => Loc.Get("BadgeQueued"),
+        UploadAvailability.Queued or UploadAvailability.Removing => Loc.Get("BadgeQueued"),
         _ => null,
     };
 
@@ -114,17 +96,136 @@ public sealed partial class BookItemViewModel : ObservableObject
         UploadAvailability.Ready => BadgeKind.NotOnPen,
         UploadAvailability.OlderOnPen => BadgeKind.OlderOnPen,
         UploadAvailability.AlreadyOnPen => BadgeKind.OnPen,
-        UploadAvailability.Queued => BadgeKind.Queued,
+        UploadAvailability.Queued or UploadAvailability.Removing => BadgeKind.Queued,
         _ => null,
     };
-    public bool IsMissing => _uploadTarget.Check(Book) == UploadAvailability.Ready;
-    public bool IsOlderOnPen => _uploadTarget.Check(Book) == UploadAvailability.OlderOnPen;
-    public bool IsOnPen => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen;
-    public bool IsQueued => _uploadTarget.Check(Book) == UploadAvailability.Queued;
+    public bool IsMissing => _uploadTarget.Check(Book) == UploadAvailability.Ready && !IsDone;
+    public bool IsOlderOnPen => _uploadTarget.Check(Book) == UploadAvailability.OlderOnPen && !IsDone;
+    public bool IsOnPen => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen && !IsDone;
+    /// <summary>Waiting for its turn; the running transfer shows its progress instead.</summary>
+    public bool IsQueued => IsPending && !_hasProgress;
+
+    private bool IsPending => IsBusy(_uploadTarget.Check(Book));
+
+    private static bool IsBusy(UploadAvailability state) => state is UploadAvailability.Queued or UploadAvailability.Removing;
+
+    /// <summary>Asks and deletes the book from the pen.</summary>
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private Task RemoveAsync() => _uploadTarget.DeleteAsync(Book);
+
+    private bool CanRemove() => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen;
+
+    public string RemoveName => Loc.Format("A11yDeleteBook", Title);
+
+    /// <summary>The pen has an older version that an upload replaces (an ambiguous one would only be added).</summary>
+    public bool CanReplaceOlder => _uploadTarget.ReplacesOlder(Book);
+
+    /// <summary>Names of the card buttons for screen readers; their short texts do not say which book they mean.</summary>
+    public string UploadName => Loc.Format("A11yUploadBook", Title);
+    public string UpdateName => Loc.Format("A11yUpdateBook", Title);
+
+    // ---- the transfer, shown on the card itself ----
+
+    public bool IsTransferring => IsPending && _hasProgress;
+
+    [ObservableProperty] public partial double Progress { get; private set; }
+    [ObservableProperty] public partial string ProgressText { get; private set; } = "";
+
+    public void ShowProgress(double percent, string text)
+    {
+        Progress = percent;
+        ProgressText = text;
+        SetHasProgress(true);
+    }
+
+    public void HideProgress() => SetHasProgress(false);
+
+    private void SetHasProgress(bool value)
+    {
+        if (_hasProgress == value) return;
+        _hasProgress = value;
+        OnPropertyChanged(nameof(IsTransferring));
+        OnPropertyChanged(nameof(IsQueued));
+    }
+
+    [RelayCommand]
+    private void Cancel() => _uploadTarget.Cancel(Book);
+
+    public string CancelName => Loc.Format("A11yCancelBook", Title);
+
+    /// <summary>
+    /// The label the book had when its transfer was ordered. The filter keeps the card under it until the transfer
+    /// is over, so that the card does not disappear in the moment its button is pressed.
+    /// </summary>
+    public BadgeKind? HeldBadge { get; private set; }
+
+    /// <summary>"Updated", "Uploaded" or "Removed", for a moment after the transfer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDone), nameof(IsOnPen), nameof(IsMissing), nameof(IsOlderOnPen))]
+    public partial string? DoneText { get; private set; }
+
+    public bool IsDone => DoneText is not null;
+
+    /// <summary>The card fades out, because the filter does not include its new state.</summary>
+    [ObservableProperty] public partial bool IsLeaving { get; private set; }
+
+    /// <summary>Changes whenever a new transfer starts or the card is released; an older farewell then stops.</summary>
+    public int Version { get; private set; }
+
+    private string _doneKey = "CardUploaded";
+
+    public void ShowDone() => DoneText = Loc.Get(_doneKey);
+    public void Leave() => IsLeaving = true;
+
+    /// <summary>From now on the card is listed only under its current label.</summary>
+    public void Release()
+    {
+        Version++;
+        HeldBadge = null;
+    }
+
+    /// <summary>Back to the plain look; called after <see cref="Release"/>, when a leaving card is gone already.</summary>
+    public void ResetLook()
+    {
+        DoneText = null;
+        IsLeaving = false;
+    }
 
     /// <summary>Called by the catalog when the selected pen, its content or the transfer queue changed.</summary>
-    public void RefreshUploadState()
+    /// <returns>True when the transfer of the book has just finished and the card should say so.</returns>
+    public bool RefreshUploadState()
     {
+        var before = _state;
+        _state = _uploadTarget.Check(Book);
+        string? done = null;
+        if (IsBusy(_state))
+        {
+            if (!IsBusy(before)) Hold(before);
+        }
+        else if (IsBusy(before))
+        {
+            done = (before, _state) switch
+            {
+                (UploadAvailability.Queued, UploadAvailability.AlreadyOnPen) => UploadedKey,
+                (UploadAvailability.Removing, UploadAvailability.Ready or UploadAvailability.OlderOnPen) => "CardRemoved",
+                _ => null,
+            };
+            if (done is null) Release(); // canceled, failed or the pen is gone
+        }
+        else if (_state == UploadAvailability.AlreadyOnPen
+                 && before is (UploadAvailability.OlderOnPen or UploadAvailability.Ready))
+        {
+            // The same file came with another book, e.g. the bundle of this one with the pen.
+            Hold(before);
+            done = UploadedKey;
+        }
+        else if (_state is UploadAvailability.NoPen or UploadAvailability.Checking && HeldBadge is not null)
+        {
+            Release();
+            ResetLook();
+        }
+        if (done is not null) _doneKey = done;
+
         OnPropertyChanged(nameof(UploadHeader));
         OnPropertyChanged(nameof(PenBadgeText));
         OnPropertyChanged(nameof(HasPenBadge));
@@ -133,7 +234,24 @@ public sealed partial class BookItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsOlderOnPen));
         OnPropertyChanged(nameof(IsOnPen));
         OnPropertyChanged(nameof(IsQueued));
+        OnPropertyChanged(nameof(IsTransferring));
         UploadCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
+        return done is not null;
+    }
+
+    private string UploadedKey => HeldBadge == BadgeKind.OlderOnPen ? "CardUpdated" : "CardUploaded";
+
+    private void Hold(UploadAvailability state)
+    {
+        Release();
+        ResetLook();
+        HeldBadge = state switch
+        {
+            UploadAvailability.OlderOnPen => BadgeKind.OlderOnPen,
+            UploadAvailability.AlreadyOnPen => BadgeKind.OnPen,
+            _ => BadgeKind.NotOnPen,
+        };
     }
 
     /// <summary>Called by the catalog after a language change: the texts and the size format follow it.</summary>
@@ -141,6 +259,10 @@ public sealed partial class BookItemViewModel : ObservableObject
     {
         Details = FormatDetails(Book);
         OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(UploadName));
+        OnPropertyChanged(nameof(UpdateName));
+        OnPropertyChanged(nameof(CancelName));
+        OnPropertyChanged(nameof(RemoveName));
         RefreshUploadState();
     }
 
@@ -152,21 +274,8 @@ public sealed partial class BookItemViewModel : ObservableObject
 
     private async Task LoadCoverAsync(string url)
     {
-        // Awaited on the UI thread (the getter runs there), so the property can be updated directly.
-        _cover = await CoverLoader.LoadAsync(_covers, url);
-        if (_cover is not null) OnPropertyChanged(nameof(Cover));
-    }
-
-    private async Task LoadLargeCoverAsync(string url)
-    {
-        try
-        {
-            if (await CoverLoader.LoadLargeAsync(_covers, url) is not null) OnPropertyChanged(nameof(LargeCover));
-        }
-        finally
-        {
-            // Allow a reload later if the preview gets evicted from the shared cache.
-            _largeLoading = false;
-        }
+        // Awaited on the UI thread (layout calls ShowCover there), so the property can be set directly.
+        var cover = await CoverLoader.LoadAsync(_covers, url, CoverLoader.CardWidth);
+        if (_coverWanted) Cover = cover;
     }
 }

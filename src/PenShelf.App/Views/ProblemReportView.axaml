@@ -14,14 +14,14 @@
 
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
         <WrapPanel>
-          <Button Name="CopyButton" Content="{loc:Tr ReportCopy}" Command="{Binding CopyCommand}" Classes="accent"
+          <Button Name="CopyButton" Content="{loc:Tr ReportCopy}" Command="{Binding CopyCommand}" Classes="primary"
                   Margin="0,0,8,0" />
-          <Button Name="IssueButton" Content="{loc:Tr ReportOnGitHub}" Command="{Binding OpenIssueCommand}"
+          <Button Classes="quiet" Name="IssueButton" Content="{loc:Tr ReportOnGitHub}" Command="{Binding OpenIssueCommand}"
                   Margin="0,0,8,0" />
-          <Button Name="LogsButton" Content="{loc:Tr ReportOpenLogs}" Command="{Binding OpenLogsCommand}"
+          <Button Classes="quiet" Name="LogsButton" Content="{loc:Tr ReportOpenLogs}" Command="{Binding OpenLogsCommand}"
                   IsVisible="{Binding CanOpenLogs}" />
         </WrapPanel>
-        <Button Grid.Column="1" Name="CloseButton" Content="{Binding CloseText}" Command="{Binding CloseCommand}"
+        <Button Classes="quiet" Grid.Column="1" Name="CloseButton" Content="{Binding CloseText}" Command="{Binding CloseCommand}"
                 VerticalAlignment="Bottom" />
       </Grid>
 

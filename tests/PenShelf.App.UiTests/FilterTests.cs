@@ -87,6 +87,7 @@ public sealed class FilterTests
         await WaitForMatchedPen(ui, Doprava, "V tužce");
         ui.ClickChip<CatalogPanel>("Není v tužce");
         await ui.WaitUntil(() => ui.CatalogRows().Count == 2, "filtered");
+        await ui.SettleAsync();
 
         var items = await ui.OpenContextMenuAsync(ui.CatalogRow(VelkaKnihaHer));
         ui.Click(items[0]);

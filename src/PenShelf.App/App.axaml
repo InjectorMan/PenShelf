@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PenShelf.App.App"
+             Name="PenShelf"
              RequestedThemeVariant="Default">
   <Application.Resources>
     <ResourceDictionary>
@@ -10,7 +11,12 @@
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#0B6E63" RegionColor="#FFFFFF" />
+        <ColorPaletteResources x:Key="Dark" Accent="#17806F" RegionColor="#161B1A" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="/Styles/Badges.axaml" />
   </Application.Styles>
 </Application>

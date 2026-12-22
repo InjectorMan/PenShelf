@@ -168,21 +168,6 @@ public sealed class KeyboardTests
     }
 
     [AvaloniaFact]
-    public async Task PanelSplitter_ShowsTheResizeCursor_AndArrowKeysChangeTheWidth()
-    {
-        await using var ui = await UiSession.StartAsync(nameof(PanelSplitter_ShowsTheResizeCursor_AndArrowKeysChangeTheWidth));
-        var splitter = ui.Single<GridSplitter>();
-        Assert.NotNull(splitter.Cursor);
-        Assert.NotNull(ToolTip.GetTip(splitter));
-
-        var catalog = ui.Single<CatalogPanel>();
-        var before = catalog.Bounds.Width;
-        splitter.Focus(NavigationMethod.Tab);
-        for (var i = 0; i < 5; i++) ui.PressKey(Key.Right, PhysicalKey.ArrowRight);
-        await ui.WaitUntil(() => catalog.Bounds.Width > before, "catalog panel wider");
-    }
-
-    [AvaloniaFact]
     public async Task F5_ReloadsTheCatalog()
     {
         await using var ui = await UiSession.StartAsync(nameof(F5_ReloadsTheCatalog));
@@ -217,11 +202,11 @@ public sealed class KeyboardTests
 
         var chip = ui.Single<CatalogPanel>().GetVisualDescendants().OfType<ToggleButton>()
             .First(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
-        // The ring is the chip's own border, around the state outline (PART_Chip).
+        // The ring is the chip's own border, around its fill (PART_Chip).
         Assert.Equal(Colors.Transparent, ((ISolidColorBrush)chip.BorderBrush!).Color);
 
         ui.Click(ui.SearchBox);
-        ui.PressKey(Key.Tab, PhysicalKey.Tab);
+        for (var i = 0; i < 5 && !ReferenceEquals(chip, ui.Focused); i++) ui.PressKey(Key.Tab, PhysicalKey.Tab);
 
         Assert.Same(chip, ui.Focused);
         Assert.NotEqual(Colors.Transparent, ((ISolidColorBrush)chip.BorderBrush!).Color);

@@ -95,9 +95,13 @@ public sealed class FilterChips
     /// Without any labelled row (no pen matched yet) the label filter is off, so a disconnected pen never leaves
     /// an empty list; the selection is kept for when the labels come back.
     /// </summary>
+    /// <param name="heldAs">
+    /// A second label some rows are still listed under, although it is not their current one: a book being updated
+    /// stays among the older ones until it is done.
+    /// </param>
     /// <returns>The rows to show, and whether the labels should be shown at all.</returns>
-    public (List<T> Rows, bool HasLabels) Apply<T>(
-        IReadOnlyList<T> all, Func<T, bool> matchesSearch, Func<T, BadgeKind?> badgeOf)
+    public (List<T> Rows, bool HasLabels) Apply<T>(IReadOnlyList<T> all, Func<T, bool> matchesSearch,
+        Func<T, BadgeKind?> badgeOf, Func<T, BadgeKind?>? heldAs = null)
     {
         var hasLabels = all.Any(r => badgeOf(r) is not null);
         var searched = all.Where(matchesSearch).ToList();
@@ -110,6 +114,11 @@ public sealed class FilterChips
 
         var selected = Items.Where(c => c.IsSelected).Select(c => c.Kind).ToHashSet();
         if (!hasLabels || selected.Count == 0) return (searched, hasLabels);
-        return (searched.Where(r => badgeOf(r) is { } kind && selected.Contains(kind)).ToList(), hasLabels);
+        return (searched.Where(r => IsSelected(badgeOf(r)) || IsSelected(heldAs?.Invoke(r))).ToList(), hasLabels);
+
+        bool IsSelected(BadgeKind? kind) => kind is { } k && selected.Contains(k);
     }
+
+    /// <summary>Whether the selected labels hide rows with this one.</summary>
+    public bool Hides(BadgeKind? kind) => Items.Any(c => c.IsSelected) && !Items.Any(c => c.IsSelected && c.Kind == kind);
 }

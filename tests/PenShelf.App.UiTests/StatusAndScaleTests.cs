@@ -113,32 +113,50 @@ public sealed class StatusAndScaleTests
         await ui.ConnectAsync(FirstPen(ui));
         await WaitForMatchedPen(ui, Doprava, Loc.Get("BadgeOnPen"));
         ui.Host.MainViewModel.Zoom = zoom;
-        ui.Screenshot("zoom");
 
-        var window = new Rect(ui.Window.ClientSize);
-        var outside = Interactive(ui.Window)
-            .Where(c => c is not ListBoxItem)
-            .Where(c => c.TransformToVisual(ui.Window) is { } m && !window.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
-            .Select(Describe).ToList();
-        Assert.True(outside.Count == 0, string.Join(Environment.NewLine, outside));
-
-        // Inside the window is not enough: a crowded panel header clips its last button at the panel edge
+        // Inside the window is not enough: a crowded page header clips its last button at the edge of the page
         // and squeezes the heading to nothing.
-        foreach (var panel in new Control[] { ui.Single<CatalogPanel>(), ui.Single<PenPanel>() })
+        foreach (var page in new[] { AppPage.Library, AppPage.Pen })
         {
+            ui.Show(page);
+            ui.Screenshot($"zoom-{page}");
+            Control panel = page == AppPage.Library ? ui.Single<CatalogPanel>() : ui.Single<PenPanel>();
+
+            // What scrolls may be above or below the visible part, but never cut off at the side.
+            var window = new Rect(ui.Window.ClientSize);
+            var outside = Interactive(ui.Window)
+                .Where(c => c is not ListBoxItem)
+                .Where(c => c.TransformToVisual(ui.Window) is { } m
+                            && new Rect(c.Bounds.Size).TransformToAABB(m) is var bounds
+                            && (IsScrolled(c) ? bounds.Left < 0 || bounds.Right > window.Right : !window.Contains(bounds)))
+                .Select(Describe).ToList();
+            Assert.True(outside.Count == 0, string.Join(Environment.NewLine, outside));
+
+            var list = panel.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.FindAncestorOfType<TextBox>() is null);
+            Assert.True(list.Bounds.Height >= 60, $"{page}: only {list.Bounds.Height:0} px left for the books");
+
             var area = new Rect(panel.Bounds.Size).Inflate(1);
             var clippedByPanel = Interactive(panel)
-                .Where(c => c is not ListBoxItem)
+                .Where(c => c is not ListBoxItem && !IsScrolled(c))
                 .Where(c => c.TransformToVisual(panel) is { } m && !area.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
                 .Select(Describe).ToList();
             Assert.True(clippedByPanel.Count == 0, string.Join(Environment.NewLine, clippedByPanel));
             var heading = panel.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("h1"));
             Assert.False(heading.TextLayout.TextLines.Any(l => l.HasCollapsed),
                 $"Heading '{heading.Text}' is cut to {heading.Bounds.Width:0} px");
+            AssertNoTextIsClipped(ui);
         }
+    }
 
-        // Text without an ellipsis must not be cut off silently (trimmed text has the full version in a tooltip
-        // and in the row name).
+    private static bool IsScrolled(Control control) =>
+        control.GetVisualAncestors().OfType<ScrollViewer>().Any();
+
+    /// <summary>
+    /// Text without an ellipsis must not be cut off silently (trimmed text has the full version in a tooltip
+    /// and in the row name).
+    /// </summary>
+    private static void AssertNoTextIsClipped(UiSession ui)
+    {
         var clipped = ui.Window.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
                         && !string.IsNullOrEmpty(t.Text) && t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 1)
@@ -153,8 +171,7 @@ public sealed class StatusAndScaleTests
     {
         await using var ui = await UiSession.StartAsync(nameof(KeyboardFocusOnATrimmedRow_ShowsTheFullTitle_UntilEscOrLeaving));
         var atlas = ui.CatalogRow(Atlas);
-        var tipOwner = atlas.GetVisualDescendants().OfType<Control>().First(c => ToolTip.GetTip(c) is not null
-            && c is not Border);
+        var tipOwner = atlas.GetVisualDescendants().OfType<StackPanel>().First(c => ToolTip.GetTip(c) is not null);
 
         ui.FocusRow(atlas);
         Assert.True(ToolTip.GetIsOpen(tipOwner), "full title shown for the trimmed row");
@@ -226,7 +243,7 @@ public sealed class StatusAndScaleTests
         ((ScaleTransform)ui.Window.FindControl<LayoutTransformControl>("ZoomHost")!.LayoutTransform!).ScaleX;
 
     private static TextBlock StatusLine<TPanel>(UiSession ui) where TPanel : Visual =>
-        ui.Single<TPanel>().GetVisualDescendants().OfType<TextBlock>()
+        ui.PageOf<TPanel>().GetVisualDescendants().OfType<TextBlock>()
             .Single(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite
                          && t.Classes.Contains("secondary") && t.TextTrimming != TextTrimming.None);
 

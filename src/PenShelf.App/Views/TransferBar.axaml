@@ -4,37 +4,21 @@
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.TransferBar"
              x:DataType="vm:TransferBarViewModel"
-             IsVisible="{Binding IsVisible}">
-  <Border BorderThickness="0,1,0,0" BorderBrush="#33808080" Padding="16,8">
-    <StackPanel Spacing="6">
-      <!-- Running upload -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" IsVisible="{Binding HasActive}">
-        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-          <Run Text="{Binding ActiveTitle}" FontWeight="SemiBold" />
-          <Run Text=" – " />
-          <Run Text="{Binding PhaseText}" />
-        </TextBlock>
-        <TextBlock Grid.Column="1" Text="{Binding QueueText}" IsVisible="{Binding HasQueue}"
-                   Classes="secondary" VerticalAlignment="Center" Margin="12,0" />
-        <Button Grid.Column="2" Content="{loc:Tr TransferCancel}" Command="{Binding CancelCurrentCommand}" Margin="0,0,8,0" />
-        <Button Grid.Column="3" Content="{loc:Tr TransferCancelAll}" Command="{Binding CancelAllCommand}"
-                IsVisible="{Binding HasQueue}" />
-      </Grid>
-      <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
-                   Minimum="0" Maximum="100" Height="4" IsVisible="{Binding HasActive}"
-                   AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
-
-      <!-- Result of the last upload; errors stay until dismissed. The narrator reads it without moving the focus
-           (WCAG 4.1.3): politely, errors at once (TextBlock.error). The progress line is not announced. -->
-      <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasMessage}">
-        <TextBlock Text="{Binding Message}" Classes="live" Classes.error="{Binding IsError}"
-                   TextWrapping="Wrap" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
-                IsVisible="{Binding CanUndo}" Margin="8,0,0,0" />
-        <!-- The "×" glyph alone would be read as "multiplication sign". -->
-        <Button Grid.Column="2" Content="×" Command="{Binding DismissMessageCommand}" Padding="8,2" Margin="8,0,0,0"
-                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
-      </Grid>
-    </StackPanel>
+             IsVisible="{Binding HasMessage}">
+  <!-- Result of the last transfer, over the bottom of the page so that nothing moves when it comes and goes; errors
+       stay until dismissed. The narrator reads it without moving the focus (WCAG 4.1.3): politely, errors at once
+       (TextBlock.error). The progress is not announced. -->
+  <Border Background="{DynamicResource PenShelf.Surface}" BorderBrush="{DynamicResource PenShelf.CoverBorder}"
+          BorderThickness="1" CornerRadius="14" Padding="16,8,10,8" BoxShadow="0 6 24 0 #33000000">
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <TextBlock Text="{Binding Message}" Classes="live" Classes.error="{Binding IsError}"
+                 TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
+              IsVisible="{Binding CanUndo}" Margin="14,0,0,0" />
+      <!-- The "×" glyph alone would be read as "multiplication sign". -->
+      <Button Grid.Column="2" Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}"
+              Padding="10,0" Margin="8,0,0,0"
+              AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
+    </Grid>
   </Border>
 </UserControl>

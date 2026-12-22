@@ -27,7 +27,7 @@ public sealed class UiSession : IAsyncDisposable
     private bool _restarted;
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null, FakeUpdater? updater = null)
+        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -51,6 +51,7 @@ public sealed class UiSession : IAsyncDisposable
                 Shell = Shell,
                 Time = time ?? TimeProvider.System,
                 Updater = Updater,
+                Ejector = ejector,
                 Exit = () => ExitRequests++,
             },
             () => Window);
@@ -74,9 +75,9 @@ public sealed class UiSession : IAsyncDisposable
 
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
-        TimeProvider? time = null, FakeUpdater? updater = null)
+        TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null)
     {
-        var session = new UiSession(testName, language, width, time, updater: updater);
+        var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
@@ -125,8 +126,26 @@ public sealed class UiSession : IAsyncDisposable
     public IEnumerable<T> Visible<T>() where T : Visual =>
         Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
 
-    public TextBox SearchBox => SearchBoxIn(Single<CatalogPanel>());
-    public TextBox PenSearchBox => SearchBoxIn(Single<PenPanel>());
+    /// <summary>Switches to a page with its item in the sidebar, unless it is shown already.</summary>
+    public void Show(AppPage page)
+    {
+        if (Host.MainViewModel.Page == page) return;
+        var item = Window.GetVisualDescendants().OfType<RadioButton>()
+            .Single(b => b.Name == (page == AppPage.Library ? "LibraryNav" : "PenNav"));
+        if (Host.MainViewModel.Overlay.IsOpen) Host.MainViewModel.Page = page; // the sidebar is covered by the dialog
+        else Click(item);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The page with the given panel, shown first when it is not.</summary>
+    public T PageOf<T>() where T : Visual
+    {
+        Show(typeof(T) == typeof(PenPanel) ? AppPage.Pen : AppPage.Library);
+        return Single<T>();
+    }
+
+    public TextBox SearchBox => SearchBoxIn(PageOf<CatalogPanel>());
+    public TextBox PenSearchBox => SearchBoxIn(PageOf<PenPanel>());
 
     // A ComboBox template has a TextBox of its own (for editable combos); the search box is the other one.
     private static TextBox SearchBoxIn(Visual panel) =>
@@ -137,7 +156,7 @@ public sealed class UiSession : IAsyncDisposable
         ChipButtons<TPanel>().Select(c => ((FilterChipViewModel)c.DataContext!).Text).ToList();
 
     private IEnumerable<ToggleButton> ChipButtons<TPanel>() where TPanel : Visual =>
-        Single<TPanel>().GetVisualDescendants().OfType<ToggleButton>()
+        PageOf<TPanel>().GetVisualDescendants().OfType<ToggleButton>()
             .Where(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
 
     /// <summary>Clicks the visible filter label whose text starts with the given label (the count follows).</summary>
@@ -156,17 +175,17 @@ public sealed class UiSession : IAsyncDisposable
         else PressKey(Key.Delete, PhysicalKey.Delete);
     }
 
-    /// <summary>Selects a pen in the picker of the pen panel (shown with two or more pens).</summary>
+    /// <summary>Selects a pen in the picker of the sidebar (shown with two or more pens).</summary>
     public async Task SelectPenAsync(FakePen pen)
     {
-        var picker = Single<PenPanel>().GetVisualDescendants().OfType<ComboBox>().Single();
+        var picker = Picker("PenPicker");
         await WaitUntil(() => picker.IsEffectivelyVisible, "pen picker shown");
         Click(picker);
         await WaitUntil(() => picker.IsDropDownOpen, "pen picker open");
         Click(Visible<ComboBoxItem>().Single(i => i.DataContext is Core.Pen.PenDrive d && d.Root == pen.Root));
     }
 
-    /// <summary>Picks a UI language in the catalog header, like a user with the mouse.</summary>
+    /// <summary>Picks a UI language in the sidebar, like a user with the mouse.</summary>
     public async Task SelectLanguageAsync(string cultureName)
     {
         var picker = LanguagePicker;
@@ -176,9 +195,10 @@ public sealed class UiSession : IAsyncDisposable
         await WaitUntil(() => Loc.Current.CultureName == cultureName, $"language {cultureName}");
     }
 
-    /// <summary>Picks a catalog next to the language, like a user with the mouse.</summary>
+    /// <summary>Picks a catalog in the header of the library, like a user with the mouse.</summary>
     public async Task SelectCatalogAsync(string id)
     {
+        Show(AppPage.Library);
         var picker = CatalogPicker;
         Click(picker);
         await WaitUntil(() => picker.IsDropDownOpen, "catalog picker open");
@@ -200,10 +220,10 @@ public sealed class UiSession : IAsyncDisposable
 
     /// <summary>Whether a visible text element inside the panel shows exactly this text.</summary>
     public bool PanelShowsText<TPanel>(string text) where TPanel : Visual =>
-        Single<TPanel>().GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+        PageOf<TPanel>().GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
 
-    public ListBox CatalogList => Single<CatalogPanel>().GetVisualDescendants().OfType<ListBox>().First();
-    public ListBox PenList => Single<PenPanel>().GetVisualDescendants().OfType<ListBox>().First();
+    public ListBox CatalogList => PageOf<CatalogPanel>().GetVisualDescendants().OfType<ListBox>().First();
+    public ListBox PenList => PageOf<PenPanel>().GetVisualDescendants().OfType<ListBox>().First();
 
     public IReadOnlyList<ListBoxItem> CatalogRows() => Rows(CatalogList);
     public IReadOnlyList<ListBoxItem> PenRows() => PenList.IsEffectivelyVisible ? Rows(PenList) : [];
@@ -217,8 +237,21 @@ public sealed class UiSession : IAsyncDisposable
     public ListBoxItem PenRow(string fileName) =>
         PenRows().Single(r => r.DataContext is PenFileViewModel f && f.File.Name == fileName);
 
-    /// <summary>Text of the visible state badge in a row, or null when the row shows none.</summary>
-    public static string? Badge(Control row) =>
+    /// <summary>
+    /// State a row shows: the text of its badge, or what the button on a library card stands for (upload: the book
+    /// is not on the pen, update: an older version is). Null when the row shows neither.
+    /// </summary>
+    public static string? Badge(Control row)
+    {
+        var button = row.DataContext is not BookItemViewModel ? null
+            : row.GetVisualDescendants().OfType<Button>()
+                .SingleOrDefault(b => b.IsEffectivelyVisible && !b.Classes.Contains("cancel") && !b.Classes.Contains("icon"));
+        if (button is null) return BadgeText(row);
+        Assert.Null(BadgeText(row));
+        return Loc.Get(button.Classes.Contains("update") ? "BadgeOlderOnPen" : "BadgeNotOnPen");
+    }
+
+    private static string? BadgeText(Control row) =>
         row.GetVisualDescendants().OfType<Border>()
             .Where(b => b.Classes.Contains("badge") && b.IsEffectivelyVisible)
             .Select(b => b.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text)
@@ -247,15 +280,15 @@ public sealed class UiSession : IAsyncDisposable
     /// <summary>Opens the backup list from the pen panel's header button.</summary>
     public async Task<BackupsView> OpenBackupsAsync()
     {
-        Click(Single<PenPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackupsButton"));
+        Click(PageOf<PenPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackupsButton"));
         await WaitUntil(() => BackupsPanel is not null, "backups panel open");
         return BackupsPanel!;
     }
 
-    /// <summary>Opens the About panel with the "?" button in the catalog header.</summary>
+    /// <summary>Opens the About panel with the "?" button in the sidebar.</summary>
     public async Task<AboutView> OpenAboutAsync()
     {
-        Click(Single<CatalogPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AboutButton"));
+        Click(Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AboutButton"));
         await WaitUntil(() => Visible<AboutView>().Any(), "about panel open");
         return Single<AboutView>();
     }
@@ -341,6 +374,18 @@ public sealed class UiSession : IAsyncDisposable
                 throw new TimeoutException($"Timed out waiting for: {what}");
             }
             await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Lets the running animations finish; a card on its way is not where a click would expect it.</summary>
+    public async Task SettleAsync()
+    {
+        var end = DateTime.UtcNow + TimeSpan.FromMilliseconds(500);
+        while (DateTime.UtcNow < end)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            await Task.Delay(15);
         }
     }
 

@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using PenShelf.App.Theming;
+using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
 using static PenShelf.App.UiTests.MainWindowTests;
@@ -23,7 +24,7 @@ public sealed class ContrastTests
     private const double Text = 4.5;
     private const double NonText = 3.0;
 
-    private static readonly string[] States = ["Current", "Older", "Unknown", "Duplicate", "Missing", "Queued"];
+    private static readonly string[] States = ["Older", "Unknown", "Duplicate"];
 
     public static TheoryData<string> Variants => ["Light", "Dark", "HighContrastDark", "HighContrastLight"];
 
@@ -45,7 +46,7 @@ public sealed class ContrastTests
         window.RequestedThemeVariant = ToVariant(variant);
 
         var windowBg = Solid(window.Background, Colors.White);
-        var dialogBg = Resolve(window, "SystemControlBackgroundAltHighBrush", windowBg);
+        var dialogBg = Resolve(window, "PenShelf.Dialog", windowBg);
         // The rows sit on the list's own background, not the window's.
         var listBg = Solid(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<ListBox>().First().Background, windowBg);
         var foreground = Resolve(window, "SystemControlForegroundBaseHighBrush", windowBg);
@@ -58,20 +59,41 @@ public sealed class ContrastTests
                 failures.Add($"{what}: {fore} on {back} is {ratio:0.00}:1, needs {min}:1");
         }
 
-        var badgeText = Resolve(window, "PenShelf.BadgeText", windowBg);
+        Color Palette(string name) => Resolve(window, "PenShelf." + name, windowBg);
+
+        var badgeText = Palette("BadgeText");
         foreach (var state in States)
         {
             Check($"badge text on {state}", badgeText, Resolve(window, $"PenShelf.Badge.{state}", windowBg), Text);
-            Check($"{state} label outline", Resolve(window, $"PenShelf.ChipOutline.{state}", windowBg), windowBg, NonText);
-            Check($"label text on the {state} tint", foreground, Resolve(window, $"PenShelf.ChipTint.{state}", windowBg), Text);
         }
 
         var secondary = Resolve(window, "PenShelf.SecondaryText", windowBg);
         Check("secondary text", secondary, windowBg, Text);
         Check("secondary text in a list row", secondary, listBg, Text);
         Check("secondary text in a dialog", secondary, dialogBg, Text);
-        Check("search box hint", secondary, Resolve(window, "TextControlBackground", windowBg), Text);
-        Check("search box hint, focused", secondary, Resolve(window, "TextControlBackgroundFocused", windowBg), Text);
+        Check("search box hint", secondary, Palette("Quiet"), Text);
+        Check("search box hint under the mouse", secondary, Palette("QuietHover"), Text);
+        // Text on the app's own surfaces, each with every background it appears on.
+        (string Text, string[] On)[] pairs =
+        [
+            ("PrimaryText", ["Primary", "PrimaryHover"]),
+            ("AccentText", ["CardHover", "CardSelected"]),
+            ("NoticeText", ["Notice"]),
+            ("NoticeButtonText", ["NoticeButton", "NoticeButtonHover"]),
+            ("UpdateButtonText", ["UpdateButton", "UpdateButtonHover"]),
+            ("ChipText", ["Chip", "Quiet", "QuietHover"]),
+            ("ChipSelectedText", ["ChipSelected"]),
+            ("DangerText", ["Danger", "DangerHover"]),
+            ("SecondaryText", ["Sidebar", "NavSelected", "Surface", "CardHover"]),
+        ];
+        foreach (var (text, backgrounds) in pairs)
+            foreach (var on in backgrounds) Check($"{text} on {on}", Palette(text), Palette(on), Text);
+        Check("accent text on the page", Palette("AccentText"), windowBg, Text);
+        foreach (var on in new[] { "Sidebar", "NavSelected", "Surface" })
+            Check($"text on {on}", foreground, Palette(on), Text);
+        // The free space bar and the icons in the sidebar.
+        Check("progress bar", Palette("AccentText"), Palette("Track"), NonText);
+        Check("sidebar icon", Palette("AccentText"), Palette("NavSelected"), NonText);
         // Selected rows switch secondary text to the main text color (Badges.axaml).
         Check("text in a selected row", foreground,
             Resolve(window, "SystemControlHighlightListAccentLowBrush", windowBg), Text);
@@ -113,25 +135,22 @@ public sealed class ContrastTests
     }
 
     [AvaloniaFact]
-    public async Task FilterLabel_IsTinted_UntilSelected_ThenFilled()
+    public async Task FilterLabel_IsQuiet_UntilSelected_ThenInvertedWithACheckMark()
     {
-        await using var ui = await UiSession.StartAsync(nameof(FilterLabel_IsTinted_UntilSelected_ThenFilled));
+        await using var ui = await UiSession.StartAsync(nameof(FilterLabel_IsQuiet_UntilSelected_ThenInvertedWithACheckMark));
         await ui.ConnectAsync(FirstPen(ui));
         await ui.WaitUntil(() => ui.CatalogBadge(Doprava) is not null, "pen matched");
 
         var chip = ui.Single<CatalogPanel>().GetVisualDescendants().OfType<ToggleButton>()
-            .First(b => b.Classes.Contains("chip") && b.Classes.Contains("current") && b.IsEffectivelyVisible);
+            .First(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
         var part = chip.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Chip");
-        var stateColor = Resolve(ui.Window, "PenShelf.Badge.Current", Colors.White);
 
         Assert.Equal(1, chip.Opacity);
-        Assert.Equal(Resolve(ui.Window, "PenShelf.ChipTint.Current", Colors.White), Solid(part.Background, Colors.White));
-        Assert.True(ui.PanelShowsText<CatalogPanel>("Filtr:"), "the label row is introduced");
-        Assert.Equal(Resolve(ui.Window, "PenShelf.ChipOutline.Current", Colors.White), Solid(part.BorderBrush, Colors.White));
+        Assert.Equal(Resolve(ui.Window, "PenShelf.Chip", Colors.White), Solid(part.Background, Colors.White));
 
         ui.Click(chip);
         await ui.WaitUntil(() => chip.IsChecked == true, "label selected");
-        Assert.Equal(stateColor, Solid(part.Background, Colors.White));
+        Assert.Equal(Resolve(ui.Window, "PenShelf.ChipSelected", Colors.White), Solid(part.Background, Colors.White));
         Assert.StartsWith("✓", chip.GetVisualDescendants().OfType<TextBlock>().First().Text);
         ui.Screenshot("chips-selected");
     }
@@ -144,6 +163,7 @@ public sealed class ContrastTests
         ui.Window.RequestedThemeVariant = ToVariant(variant);
         await ui.ConnectAsync(FirstPen(ui));
         await ui.WaitUntil(() => ui.PenRows().Count > 0 && ui.CatalogBadge(Doprava) is not null, "pen matched");
+        ui.Show(AppPage.Library);
         ui.Screenshot("theme-" + variant);
     }
 

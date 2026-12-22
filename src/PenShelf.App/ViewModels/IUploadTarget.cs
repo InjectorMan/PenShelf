@@ -10,6 +10,8 @@ public enum UploadAvailability
     Checking,
     AlreadyOnPen,
     Queued,
+    /// <summary>The book is on the pen and its deletion waits or runs.</summary>
+    Removing,
     /// <summary>Only an older version of the book is on the pen; uploading is allowed.</summary>
     OlderOnPen,
     Ready,
@@ -28,6 +30,12 @@ public interface IUploadTarget
     bool ReplacesOlder(Book book);
 
     void Upload(Book book);
+
+    /// <summary>Stops the running or waiting upload or deletion of the book.</summary>
+    void Cancel(Book book);
+
+    /// <summary>Asks and then deletes the book from the pen; its file is backed up first.</summary>
+    Task DeleteAsync(Book book);
 }
 
 /// <summary>
@@ -56,6 +64,8 @@ public sealed class UploadTargetProxy : IUploadTarget
     public UploadAvailability Check(Book book) => _inner?.Check(book) ?? UploadAvailability.NoPen;
     public bool ReplacesOlder(Book book) => _inner?.ReplacesOlder(book) == true;
     public void Upload(Book book) => _inner?.Upload(book);
+    public void Cancel(Book book) => _inner?.Cancel(book);
+    public Task DeleteAsync(Book book) => _inner?.DeleteAsync(book) ?? Task.CompletedTask;
 
     private void Forward(object? sender, EventArgs e) => Changed?.Invoke(this, e);
 }

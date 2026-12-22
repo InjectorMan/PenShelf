@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
@@ -46,16 +45,17 @@ public sealed partial class CatalogViewModel : ObservableObject
         // One subscription for all rows (rows are recreated when the catalog changes, so they must not subscribe).
         uploadTarget.Changed += (_, _) =>
         {
-            foreach (var row in _all) row.RefreshUploadState();
+            var finished = _all.Where(row => row.RefreshUploadState()).ToList();
             ApplyFilter(); // labels changed: counts and the label filter
+            foreach (var row in finished) _ = FinishAsync(row);
         };
     }
 
     /// <summary>Clickable labels above the list (shown once the selected pen is matched).</summary>
     public FilterChips Chips { get; }
 
-    /// <summary>The "?" button in the panel header; the main window owns the About panel and sets it once.</summary>
-    public ICommand? AboutCommand { get; set; }
+    /// <summary>The catalog picker in the header; needs this view model first, so the host sets it once.</summary>
+    public CatalogPickerViewModel? Picker { get; set; }
 
     [ObservableProperty]
     public partial bool HasChips { get; private set; }
@@ -97,6 +97,85 @@ public sealed partial class CatalogViewModel : ObservableObject
     }
 
     public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
+
+    /// <summary>Number of books in the shown catalog, for the sidebar; empty until it is loaded.</summary>
+    public string CountText => _all.Count > 0 ? _all.Count.ToString(Loc.Culture) : "";
+
+    /// <summary>
+    /// Books with a newer version than the one on the pen. A book and its bundle with the pen share the same file,
+    /// so only one of them is listed.
+    /// </summary>
+    private List<BookItemViewModel> _updates = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UpdateAllCommand))]
+    public partial bool HasUpdates { get; private set; }
+
+    [ObservableProperty]
+    public partial bool ShowsUpdates { get; private set; }
+
+    [ObservableProperty]
+    public partial string UpdatesText { get; private set; } = "";
+
+    /// <summary>Replaces all older versions on the pen; the old files are backed up first, like with a single update.</summary>
+    [RelayCommand(CanExecute = nameof(HasUpdates))]
+    private void UpdateAll()
+    {
+        foreach (var row in _updates.ToList())
+            if (row.UploadCommand.CanExecute(null)) row.UploadCommand.Execute(null);
+    }
+
+    private void FindUpdates()
+    {
+        _updates = _all.Where(b => b.CanReplaceOlder)
+            .DistinctBy(b => string.Join('|', b.Book.Files.Select(f => f.Sha256 ?? f.FileName)))
+            .ToList();
+        // The notice stays while the updates run: the cards below it must not jump when they start.
+        var running = _all.Count(b => b.HeldBadge == BadgeKind.OlderOnPen && !b.IsDone);
+        HasUpdates = _updates.Count > 0;
+        ShowsUpdates = HasUpdates || running > 0;
+        if (ShowsUpdates)
+            UpdatesText = HasUpdates ? Loc.Format("UpdatesAvailable", _updates.Count) : Loc.Format("UpdatesRunning", running);
+    }
+
+    /// <summary>How long a card says "Updated" before it leaves the filter or shows its plain state.</summary>
+    public static readonly TimeSpan DoneTime = TimeSpan.FromSeconds(1.2);
+
+    /// <summary>Length of the fade in the card's style (Styles/Badges.axaml).</summary>
+    public static readonly TimeSpan LeaveTime = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>The transfer of a book is over: say so on its card, and only then let it leave the filter.</summary>
+    private async Task FinishAsync(BookItemViewModel row)
+    {
+        var version = row.Version;
+        row.ShowDone();
+        await Task.Delay(DoneTime);
+        if (row.Version != version) return;
+        if (Chips.Hides(row.Badge))
+        {
+            row.Leave();
+            await Task.Delay(LeaveTime);
+            if (row.Version != version) return;
+        }
+        row.Release();
+        ApplyFilter();
+        row.ResetLook();
+    }
+
+    private List<BookItemViewModel> _transferring = [];
+
+    /// <summary>
+    /// Shows the running transfer on the cards of its books (several when they share the file); none when nothing runs.
+    /// </summary>
+    public void ShowProgress(IReadOnlyCollection<string> bookKeys, double percent, string text)
+    {
+        if (!_transferring.Select(b => b.Book.Key).ToHashSet().SetEquals(bookKeys))
+        {
+            foreach (var before in _transferring) before.HideProgress();
+            _transferring = _all.Where(b => bookKeys.Contains(b.Book.Key)).ToList();
+        }
+        foreach (var row in _transferring) row.ShowProgress(percent, text);
+    }
 
     /// <summary>The catalog currently shown, or null before its first successful load.</summary>
     public BookCatalog? Current => _catalog;
@@ -200,6 +279,8 @@ public sealed partial class CatalogViewModel : ObservableObject
                 .OrderBy(b => b.Title, comparer)
                 .Select(b => new BookItemViewModel(b, _covers, _launcher, _uploadTarget))
                 .ToList();
+            _transferring = [];
+            OnPropertyChanged(nameof(CountText));
             CatalogChanged?.Invoke(this, EventArgs.Empty);
         }
         ErrorText = _selected.Failed ? Loc.Get("ErrorNoCatalog") : null;
@@ -210,10 +291,12 @@ public sealed partial class CatalogViewModel : ObservableObject
     {
         var (rows, hasLabels) = Chips.Apply(_all,
             b => string.IsNullOrWhiteSpace(SearchQuery) || SearchText.Matches(b.SearchKey, SearchQuery),
-            b => b.Badge);
-        // Keep the same list instance when nothing changed, so the selection and scroll position survive refreshes.
-        if (!rows.SequenceEqual(Books)) Books = rows;
+            b => b.Badge, b => b.HeldBadge);
+        // Keep the same list instance, so the selection and the scroll position survive refreshes.
+        if (!rows.SequenceEqual(Books) && (Books is not BookList shown || !shown.TryChangeTo(rows)))
+            Books = new BookList(rows);
         HasChips = hasLabels;
+        FindUpdates();
         OnPropertyChanged(nameof(HasNoResults));
         UpdateStatus();
     }

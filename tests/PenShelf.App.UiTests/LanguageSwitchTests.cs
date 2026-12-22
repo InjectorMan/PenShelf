@@ -13,7 +13,7 @@ using static PenShelf.App.UiTests.MainWindowTests;
 
 namespace PenShelf.App.UiTests;
 
-/// <summary>The language picker in the catalog header: switches the running app at once and remembers the choice.</summary>
+/// <summary>The language picker in the sidebar: switches the running app at once and remembers the choice.</summary>
 public sealed class LanguageSwitchTests
 {
     [AvaloniaFact]
@@ -23,16 +23,16 @@ public sealed class LanguageSwitchTests
         await ui.ConnectAsync(FirstPen(ui));
         await WaitForMatchedPen(ui, Doprava, "V tužce");
         Assert.Same(Loc.Find("cs"), ui.LanguagePicker.SelectedItem);
-        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().First().IsWrapped);
         ui.Screenshot("czech");
 
         await ui.SelectLanguageAsync("en-US");
-        await ui.WaitUntil(() => ui.ShowsText("Book catalog"), "English header");
+        await ui.WaitUntil(() => ui.ShowsText("Library"), "English header");
 
         // Texts from XAML ...
         Assert.Equal("PenShelf – library for the Albi pen", ui.Window.Title);
         Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Refresh");
-        Assert.Equal("Search by title, number or file", ui.SearchBox.PlaceholderText);
+        Assert.Equal("Search books", ui.SearchBox.PlaceholderText);
         // ... and the ones the view models compose: statuses, badges, labels and rows. The pen is not read again.
         var main = ui.Host.MainViewModel;
         Assert.StartsWith("Books: 4", main.Catalog.StatusText);
@@ -45,13 +45,13 @@ public sealed class LanguageSwitchTests
         Assert.Equal("Current", ((PenFileViewModel)ui.PenRow("doprava_1001.bnl").DataContext!).StatusText);
         Assert.Contains("Upload to pen", ((BookItemViewModel)ui.CatalogRow(Atlas).DataContext!).UploadHeader);
         // At the usual size the header keeps one line in both languages; it wraps only when narrow or zoomed.
-        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().First().IsWrapped);
         ui.Screenshot("english");
 
         Assert.Equal("en-US", new UserSettingsStore(ui.Paths).Load().Language);
 
         await ui.SelectLanguageAsync("cs-CZ");
-        await ui.WaitUntil(() => ui.ShowsText("Katalog knížek"), "Czech header");
+        await ui.WaitUntil(() => ui.ShowsText("Knihovna"), "Czech header");
         Assert.Equal("V tužce", ui.CatalogBadge(Doprava));
         Assert.StartsWith("Knížek: 4", main.Catalog.StatusText);
         Assert.Equal("cs-CZ", new UserSettingsStore(ui.Paths).Load().Language);
@@ -65,7 +65,7 @@ public sealed class LanguageSwitchTests
         await WaitForMatchedPen(ui, Doprava, "V tužce");
 
         await ui.SelectLanguageAsync("pl-PL");
-        await ui.WaitUntil(() => ui.ShowsText("Katalog książek"), "Polish header");
+        await ui.WaitUntil(() => ui.ShowsText("Biblioteka"), "Polish header");
 
         var main = ui.Host.MainViewModel;
         Assert.Equal("PenShelf – biblioteka dla pióra Albik", ui.Window.Title);
@@ -75,7 +75,7 @@ public sealed class LanguageSwitchTests
         Assert.Equal("Brak w piórze", ui.CatalogBadge(Atlas));
         Assert.Contains("W piórze 1", ui.Chips<CatalogPanel>());
         Assert.Contains("Aktualny 1", ui.Chips<PenPanel>());
-        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().Single().IsWrapped);
+        Assert.False(ui.Single<CatalogPanel>().GetVisualDescendants().OfType<HeaderPanel>().First().IsWrapped);
         ui.Screenshot("polish");
 
         Assert.Equal("pl-PL", new UserSettingsStore(ui.Paths).Load().Language);

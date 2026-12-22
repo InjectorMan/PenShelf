@@ -1,10 +1,12 @@
 using System.Globalization;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
 using PenShelf.Core;
 using PenShelf.Core.Backups;
+using PenShelf.Core.Images;
 
 namespace PenShelf.App.ViewModels;
 
@@ -14,9 +16,11 @@ public sealed partial class BackupsViewModel : ObservableObject
     private readonly BackupStore _store;
     private readonly PenViewModel _pen;
     private readonly OverlayHost _overlay;
+    private readonly CoverCache _covers;
 
-    public BackupsViewModel(BackupStore store, PenViewModel pen, OverlayHost overlay)
+    public BackupsViewModel(BackupStore store, PenViewModel pen, OverlayHost overlay, CoverCache covers)
     {
+        _covers = covers;
         _store = store;
         _pen = pen;
         _overlay = overlay;
@@ -26,7 +30,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasItems), nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasItems), nameof(IsEmpty), nameof(SummaryText))]
     public partial IReadOnlyList<BackupItemViewModel> Items { get; private set; } = [];
 
     /// <summary>The row selected in the list; target of the Delete and Ctrl+R keys.</summary>
@@ -46,6 +50,14 @@ public sealed partial class BackupsViewModel : ObservableObject
     public bool HasItems => Items.Count > 0;
     public bool IsEmpty => Items.Count == 0;
 
+    /// <summary>How many there are and how much of this computer's disk they take.</summary>
+    public string SummaryText =>
+        Loc.Format("BackupsSummary", Items.Count, SizeFormat.Auto(Items.Sum(i => i.Entry.Size), Loc.Culture));
+
+    /// <summary>The cover of the book, when a loaded catalog knows it.</summary>
+    internal async Task<Bitmap?> LoadCoverAsync(BackupEntry entry) =>
+        _pen.CoverUrlOf(entry) is { } url ? await CoverLoader.LoadAsync(_covers, url) : null;
+
     /// <summary>Shown instead of the restore target when no pen is connected.</summary>
     public string? RestoreHint => _pen.CanRestore ? null : Loc.Get("RestoreNoPen");
     public bool HasRestoreHint => RestoreHint is not null;
@@ -60,7 +72,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     internal async Task DeleteAsync(BackupItemViewModel item)
     {
         if (await _overlay.ConfirmAsync(Loc.Get("DeleteBackupConfirmTitle"),
-                Loc.Format("DeleteBackupConfirmText", item.Title), Loc.Get("DeleteBackup")))
+                Loc.Format("DeleteBackupConfirmText", item.Title), Loc.Get("DeleteBackup"), destructive: true))
             _store.Delete(item.Entry.Id);
     }
 
@@ -69,10 +81,16 @@ public sealed partial class BackupsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(RestoreHint));
         OnPropertyChanged(nameof(HasRestoreHint));
+        OnPropertyChanged(nameof(SummaryText));
         foreach (var item in Items) item.RefreshTexts();
     }
 
-    private void Reload() => Items = _store.List().Select(e => new BackupItemViewModel(e, this)).ToList();
+    private void Reload()
+    {
+        // Rows that stay keep their cover.
+        var known = Items.ToDictionary(i => i.Entry.Id);
+        Items = _store.List().Select(e => known.GetValueOrDefault(e.Id) ?? new BackupItemViewModel(e, this)).ToList();
+    }
 
     private void RefreshRestore()
     {
@@ -86,6 +104,42 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
 {
     public BackupEntry Entry { get; } = entry;
     public string Title => Entry.Title;
+
+    private bool _coverRequested;
+    private Bitmap? _cover;
+
+    /// <summary>Loaded lazily: the virtualized list only asks for covers of visible rows.</summary>
+    public Bitmap? Cover
+    {
+        get
+        {
+            if (!_coverRequested)
+            {
+                _coverRequested = true;
+                _ = LoadCoverAsync();
+            }
+            return _cover;
+        }
+    }
+
+    private async Task LoadCoverAsync()
+    {
+        _cover = await owner.LoadCoverAsync(Entry);
+        if (_cover is not null) OnPropertyChanged(nameof(Cover));
+    }
+
+    private string Reason => Loc.Get(Entry.Reason == BackupReason.Replaced ? "BackupReasonReplaced" : "BackupReasonDeleted");
+
+    /// <summary>What happened, when and how big it is: "Deleted · today 21:45 · 51 MB".</summary>
+    public string ShortDetails =>
+        string.Join(" · ", Reason, When(Entry.CreatedAt.LocalDateTime, DateTime.Now), SizeFormat.Rounded(Entry.Size, Loc.Culture));
+
+    public static string When(DateTime time, DateTime now) => (now.Date - time.Date).Days switch
+    {
+        0 => Loc.Format("TimeToday", time),
+        1 => Loc.Format("TimeYesterday", time),
+        _ => time.ToString("d", Loc.Culture),
+    };
 
     /// <summary>What a screen reader announces for the row.</summary>
     public string AccessibleName => AccessibleText.Join(Title, Details);
@@ -101,7 +155,7 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
             var culture = Loc.Culture;
             var parts = new List<string>
             {
-                Loc.Get(Entry.Reason == BackupReason.Replaced ? "BackupReasonReplaced" : "BackupReasonDeleted"),
+                Reason,
                 Entry.CreatedAt.LocalDateTime.ToString("g", culture),
             };
             if (!string.IsNullOrEmpty(Entry.PenLabel)) parts.Add(Loc.Format("BackupFromPen", Entry.PenLabel));
@@ -114,6 +168,7 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
     internal void RefreshTexts()
     {
         OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(ShortDetails));
         OnPropertyChanged(nameof(AccessibleName));
         OnPropertyChanged(nameof(RestoreName));
         OnPropertyChanged(nameof(DeleteName));

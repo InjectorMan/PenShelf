@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.TransferCard"
+             x:DataType="vm:TransferBarViewModel"
+             IsVisible="{Binding HasActive}">
+  <!-- What the pen is doing now, above its card in the sidebar: in sight on every page, also when the card of the
+       book is scrolled away, and without moving anything in the page. The waiting transfers are a stack behind the
+       running one; a click spreads them out into a list. -->
+  <StackPanel Margin="0,0,0,10" Spacing="6">
+    <Panel>
+      <Panel Name="StackEdges" IsVisible="{Binding !IsQueueOpen}" ToolTip.Tip="{loc:Tr QueueTip}">
+        <Border Classes="stacked far" IsVisible="{Binding HasLongQueue}" />
+        <Border Name="NearEdge" Classes="stacked near" IsVisible="{Binding HasQueue}" />
+      </Panel>
+      <Border Name="Front" Background="{DynamicResource PenShelf.Surface}" CornerRadius="14" Padding="14,12,14,10">
+        <StackPanel Spacing="8">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding ActiveTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding ActiveTitle}" />
+            <TextBlock Text="{Binding PhaseText}" Classes="secondary caption" TextWrapping="Wrap" />
+          </StackPanel>
+          <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                       Minimum="0" Maximum="100" Height="4" MinWidth="0"
+                       AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
+          <DockPanel>
+            <Panel DockPanel.Dock="Right">
+              <Button Classes="quiet" MinHeight="28" Padding="10,0" FontSize="12" IsVisible="{Binding !HasQueue}"
+                      Content="{loc:Tr TransferCancel}" Command="{Binding CancelCurrentCommand}" />
+              <Button Classes="quiet" MinHeight="28" Padding="10,0" FontSize="12" IsVisible="{Binding HasQueue}"
+                      Content="{loc:Tr TransferCancelAll}" Command="{Binding CancelAllCommand}" />
+            </Panel>
+            <ToggleButton Name="QueueToggle" Classes="queue" IsVisible="{Binding HasQueue}" HorizontalAlignment="Left"
+                          IsChecked="{Binding IsQueueOpen}" ToolTip.Tip="{loc:Tr QueueTip}"
+                          AutomationProperties.Name="{Binding QueueText}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding QueueText}" Classes="secondary caption" VerticalAlignment="Center" />
+                <Path Data="M0,0 L4,4 L8,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
+
+    <ScrollViewer Name="QueueList" MaxHeight="222" IsVisible="{Binding IsQueueOpen}"
+                  HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Queue}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:QueuedTransferViewModel">
+            <Border Background="{DynamicResource PenShelf.Surface}" CornerRadius="10" Padding="14,5,6,5"
+                    Margin="0,0,0,4">
+              <DockPanel>
+                <Button Classes="quiet cancel" DockPanel.Dock="Right" Content="×" Command="{Binding CancelCommand}"
+                        AutomationProperties.Name="{Binding CancelName}" ToolTip.Tip="{loc:Tr TransferCancel}" />
+                <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </StackPanel>
+</UserControl>

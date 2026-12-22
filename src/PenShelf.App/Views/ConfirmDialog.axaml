@@ -4,15 +4,15 @@
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.ConfirmDialog"
              x:DataType="vm:ConfirmDialogViewModel">
-  <Border Classes="dialog" MaxWidth="460" AutomationProperties.Name="{Binding Title}">
-    <StackPanel Spacing="12">
+  <Border Classes="dialog" MaxWidth="440" AutomationProperties.Name="{Binding Title}">
+    <StackPanel Spacing="10">
       <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
-      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Name="ConfirmButton" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
-                Classes="accent" />
-        <Button Name="CancelButton" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}"
+      <TextBlock Text="{Binding Text}" Classes="secondary" TextWrapping="Wrap" LineHeight="20" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+        <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}"
                 IsDefault="True" />
+        <Button Name="ConfirmButton" Classes="primary" Classes.danger="{Binding IsDestructive}"
+                Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" />
       </StackPanel>
     </StackPanel>
   </Border>

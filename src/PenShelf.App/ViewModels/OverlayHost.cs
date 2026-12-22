@@ -5,7 +5,7 @@ namespace PenShelf.App.ViewModels;
 
 /// <summary>
 /// Dialogs drawn inside the main window over its content (no extra OS windows): a panel such as the backup list,
-/// and on top of it a confirmation. The bottom transfer bar stays visible and usable.
+/// and on top of it a confirmation. The transfer result stays visible and usable.
 /// </summary>
 public sealed partial class OverlayHost : ObservableObject
 {
@@ -27,10 +27,11 @@ public sealed partial class OverlayHost : ObservableObject
     public void ClosePanel() => Panel = null;
 
     /// <summary>Asks a yes/no question; completes with false when the user cancels or presses Esc.</summary>
-    public async Task<bool> ConfirmAsync(string title, string text, string confirmText)
+    /// <param name="destructive">Something gets deleted: the confirming button is red.</param>
+    public async Task<bool> ConfirmAsync(string title, string text, string confirmText, bool destructive = false)
     {
         Dialog?.Cancel();
-        var dialog = new ConfirmDialogViewModel(title, text, confirmText);
+        var dialog = new ConfirmDialogViewModel(title, text, confirmText, destructive);
         Dialog = dialog;
         var result = await dialog.Result;
         if (ReferenceEquals(Dialog, dialog)) Dialog = null;
@@ -46,13 +47,15 @@ public sealed partial class OverlayHost : ObservableObject
     }
 }
 
-public sealed partial class ConfirmDialogViewModel(string title, string text, string confirmText) : ObservableObject
+public sealed partial class ConfirmDialogViewModel(string title, string text, string confirmText, bool destructive)
+    : ObservableObject
 {
     private readonly TaskCompletionSource<bool> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public string Title { get; } = title;
     public string Text { get; } = text;
     public string ConfirmText { get; } = confirmText;
+    public bool IsDestructive { get; } = destructive;
     public Task<bool> Result => _result.Task;
 
     [RelayCommand]

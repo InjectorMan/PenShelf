@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppTitle" xml:space="preserve"><value>PenShelf – knihovna pro Albi tužku</value></data>
-  <data name="CatalogHeader" xml:space="preserve"><value>Katalog knížek</value></data>
+  <data name="CatalogHeader" xml:space="preserve"><value>Knihovna</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Hledat podle názvu, čísla nebo souboru</value></data>
   <data name="PenSearchPlaceholder" xml:space="preserve"><value>Hledat v tužce</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Obnovit</value></data>
@@ -19,7 +19,7 @@
   <data name="StatusLoading" xml:space="preserve"><value>Načítám katalog…</value></data>
   <data name="ErrorNoCatalog" xml:space="preserve"><value>Katalog se nepodařilo načíst a v počítači není uložená žádná kopie. Zkontrolujte připojení k internetu a zkuste Obnovit.</value></data>
   <data name="NoResults" xml:space="preserve"><value>Nic nenalezeno</value></data>
-  <data name="PenPanelTitle" xml:space="preserve"><value>Tužka</value></data>
+  <data name="PenPanelTitle" xml:space="preserve"><value>V tužce</value></data>
   <data name="PenNotConnected" xml:space="preserve"><value>Připojte Albi tužku k počítači</value></data>
   <data name="PenLoading" xml:space="preserve"><value>Načítám obsah tužky…</value></data>
   <data name="PenDisconnected" xml:space="preserve"><value>Tužka se odpojila. Připojte ji znovu.</value></data>
@@ -73,10 +73,10 @@
   <data name="CancelButton" xml:space="preserve"><value>Zrušit</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Zálohy</value></data>
-  <data name="BackupsTitle" xml:space="preserve"><value>Zálohy souborů z tužky</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Zálohy</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klávesy: Delete smaže vybranou zálohu, Ctrl+R ji obnoví do tužky, Esc zavře.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vzniknou při smazání nebo aktualizaci knížky v tužce.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Zálohy starší než 30 dní se mažou automaticky.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Smazané a nahrazené knížky z tužky. Po 30 dnech se zálohy samy smažou.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Smazáno</value></data>
   <data name="BackupReasonReplaced" xml:space="preserve"><value>Nahrazeno aktualizací</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>z tužky {0}</value></data>
@@ -117,8 +117,6 @@
   <data name="A11yPenLoading" xml:space="preserve"><value>Načítání obsahu tužky</value></data>
   <data name="A11yPenCapacity" xml:space="preserve"><value>Zaplnění tužky</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Průběh přenosu</value></data>
-  <data name="PanelSplitterHelp" xml:space="preserve"><value>Šířka panelů: táhněte myší, nebo použijte šipky vlevo a vpravo.</value></data>
-  <data name="A11yPanelSplitter" xml:space="preserve"><value>Šířka panelů</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Zavřít zprávu</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Obnovit do tužky: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Text reportu</value></data>
@@ -153,4 +151,42 @@
   <data name="AppCheckAvailable" xml:space="preserve"><value>Je k dispozici verze {0}.</value></data>
   <data name="AppCheckFailed" xml:space="preserve"><value>Nepodařilo se zjistit, jestli je k dispozici novější verze. Zkontrolujte připojení k internetu a zkuste to znovu.</value></data>
   <data name="AppCheckNotInstalled" xml:space="preserve"><value>Aktualizace fungují jen v aplikaci nainstalované instalátorem.</value></data>
+  <data name="UploadShort" xml:space="preserve"><value>Nahrát</value></data>
+  <data name="UpdateShort" xml:space="preserve"><value>Aktualizovat</value></data>
+  <data name="A11yUploadBook" xml:space="preserve"><value>Nahrát do tužky: {0}</value></data>
+  <data name="A11yUpdateBook" xml:space="preserve"><value>Aktualizovat v tužce: {0}</value></data>
+  <data name="UpdatesAvailable" xml:space="preserve"><value>Novější verze knížek: {0}</value></data>
+  <data name="UpdatesNote" xml:space="preserve"><value>Původní soubory se před výměnou zazálohují.</value></data>
+  <data name="UpdateAllButton" xml:space="preserve"><value>Aktualizovat vše</value></data>
+  <data name="PenCardTitle" xml:space="preserve"><value>Albi tužka</value></data>
+  <data name="PenConnected" xml:space="preserve"><value>Připojená</value></data>
+  <data name="EjectButton" xml:space="preserve"><value>Vysunout</value></data>
+  <data name="PenEjecting" xml:space="preserve"><value>Vysouvám…</value></data>
+  <data name="PenEjected" xml:space="preserve"><value>Tužku můžete odpojit.</value></data>
+  <data name="PenEjectFailed" xml:space="preserve"><value>Tužku ještě něco používá. Zkuste to za chvíli.</value></data>
+  <data name="A11yNavigation" xml:space="preserve"><value>Hlavní nabídka</value></data>
+  <data name="MenuView" xml:space="preserve"><value>Zobrazení</value></data>
+  <data name="MenuPen" xml:space="preserve"><value>Tužka</value></data>
+  <data name="MenuLanguage" xml:space="preserve"><value>Jazyk</value></data>
+  <data name="MenuZoomIn" xml:space="preserve"><value>Zvětšit</value></data>
+  <data name="MenuZoomOut" xml:space="preserve"><value>Zmenšit</value></data>
+  <data name="MenuZoomReset" xml:space="preserve"><value>Skutečná velikost</value></data>
+  <data name="SearchShort" xml:space="preserve"><value>Hledat knížku</value></data>
+  <data name="CardDownloading" xml:space="preserve"><value>Stahuji {0} %</value></data>
+  <data name="CardCopying" xml:space="preserve"><value>Nahrávám {0} %</value></data>
+  <data name="CardBackingUp" xml:space="preserve"><value>Zálohuji {0} %</value></data>
+  <data name="CardFinishing" xml:space="preserve"><value>Dokončuji…</value></data>
+  <data name="CardUpdated" xml:space="preserve"><value>Aktualizováno</value></data>
+  <data name="CardUploaded" xml:space="preserve"><value>Nahráno</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Zrušit nahrávání: {0}</value></data>
+  <data name="UpdatesRunning" xml:space="preserve"><value>Aktualizuji knížky, zbývá: {0}</value></data>
+  <data name="A11yCancelQueued" xml:space="preserve"><value>Zrušit: {0}</value></data>
+  <data name="QueueTip" xml:space="preserve"><value>Zobrazit nebo skrýt frontu</value></data>
+  <data name="A11yDeleteBook" xml:space="preserve"><value>Smazat z tužky: {0}</value></data>
+  <data name="CardRemoved" xml:space="preserve"><value>Odstraněno</value></data>
+  <data name="UploadRemoving" xml:space="preserve"><value>Odstraňuje se z tužky</value></data>
+  <data name="RestoreShort" xml:space="preserve"><value>Obnovit</value></data>
+  <data name="BackupsSummary" xml:space="preserve"><value>Zálohy: {0} · v počítači zabírají {1}</value></data>
+  <data name="TimeToday" xml:space="preserve"><value>dnes {0:t}</value></data>
+  <data name="TimeYesterday" xml:space="preserve"><value>včera {0:t}</value></data>
 </root>

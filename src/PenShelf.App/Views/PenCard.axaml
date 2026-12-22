@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:pen="using:PenShelf.Core.Pen"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.PenCard"
+             x:DataType="vm:PenViewModel">
+  <!-- The connected pen, always in sight: its state, the free space and the way to unplug it safely. -->
+  <Border Background="{DynamicResource PenShelf.Surface}" CornerRadius="14" Padding="14">
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="Auto,*">
+        <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource PenShelf.Primary}"
+                VerticalAlignment="Top">
+          <Panel Width="34" Height="34">
+            <Path Data="M11,25 L10,19 L20,8 A3,3 0 0 1 25,12 L15,24 Z" Fill="{DynamicResource PenShelf.PrimaryText}" />
+            <Path Data="M11,25 L10,19 L15,24 Z" Fill="#F2C14E" />
+          </Panel>
+        </Border>
+        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{loc:Tr PenCardTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding CardText}" Classes="secondary caption live" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+
+      <ComboBox Name="PenPicker" HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Pens}" SelectedItem="{Binding SelectedPen}"
+                IsVisible="{Binding HasMultiplePens}"
+                AutomationProperties.Name="{loc:Tr A11yPenPicker}">
+        <ComboBox.Styles>
+          <Style Selector="ComboBoxItem" x:DataType="pen:PenDrive">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+          </Style>
+        </ComboBox.Styles>
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="pen:PenDrive">
+            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+
+      <StackPanel Spacing="6" IsVisible="{Binding CapacityText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6" MinWidth="0"
+                     AutomationProperties.Name="{loc:Tr A11yPenCapacity}"
+                     AutomationProperties.HelpText="{Binding CapacityText}" />
+        <TextBlock Text="{Binding CapacityText}" Classes="secondary caption" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <!-- Also hidden without a pen, where there is nothing to eject. -->
+      <Panel IsVisible="{Binding HasEject}">
+        <Button Name="EjectButton" Classes="quiet" HorizontalAlignment="Stretch"
+                Content="{loc:Tr EjectButton}" Command="{Binding EjectCommand}"
+                IsVisible="{Binding SelectedPen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </Panel>
+    </StackPanel>
+  </Border>
+</UserControl>

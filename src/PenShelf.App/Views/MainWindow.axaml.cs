@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -16,12 +17,27 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _viewModel;
     private FocusTarget? _beforePanel;
     private FocusTarget? _beforeDialog;
+    /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
+    private bool _usesKeyboard;
 
     public MainWindow()
     {
         InitializeComponent();
         // Tunnel, so the lists' scroll viewers do not swallow Ctrl + wheel first.
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        if (OperatingSystem.IsMacOS()) UseMacTitleBar();
+    }
+
+    /// <summary>The page reaches up to the top edge, with the window buttons over the sidebar, like in Finder.</summary>
+    private void UseMacTitleBar()
+    {
+        ExtendClientAreaToDecorationsHint = true;
+        TitleArea.Height = 50;
+        SidebarTools.IsVisible = false; // in the menu bar, see MacMenu
+        WindowDecorationProperties.SetElementRole(TitleArea, WindowDecorationsElementRole.TitleBar);
+        WindowDecorationProperties.SetElementRole(DragArea, WindowDecorationsElementRole.TitleBar);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -97,13 +113,13 @@ public partial class MainWindow : Window
     private static void AfterLayout(Action action) => Dispatcher.UIThread.Post(action, DispatcherPriority.Loaded);
 
     /// <summary>Focuses the default button of the layer (the safe choice in a confirmation), else its first control.</summary>
-    private static void FocusFirst(Control layer)
+    private void FocusFirst(Control layer)
     {
         var candidates = layer.GetVisualDescendants().OfType<Control>()
             .Where(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)
             .ToList();
         var target = candidates.OfType<Button>().FirstOrDefault(b => b.IsDefault) ?? candidates.FirstOrDefault();
-        target?.Focus(NavigationMethod.Tab);
+        target?.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
     }
 
     /// <summary>The focused control before an overlay opened, plus the list it is in, in case the row is gone.</summary>

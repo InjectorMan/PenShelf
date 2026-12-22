@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppTitle" xml:space="preserve"><value>PenShelf – biblioteka dla pióra Albik</value></data>
-  <data name="CatalogHeader" xml:space="preserve"><value>Katalog książek</value></data>
+  <data name="CatalogHeader" xml:space="preserve"><value>Biblioteka</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Szukaj według tytułu, numeru lub pliku</value></data>
   <data name="PenSearchPlaceholder" xml:space="preserve"><value>Szukaj w piórze</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Odśwież</value></data>
@@ -19,7 +19,7 @@
   <data name="StatusLoading" xml:space="preserve"><value>Wczytywanie katalogu…</value></data>
   <data name="ErrorNoCatalog" xml:space="preserve"><value>Nie udało się wczytać katalogu, a na komputerze nie ma zapisanej kopii. Sprawdź połączenie z internetem i użyj przycisku Odśwież.</value></data>
   <data name="NoResults" xml:space="preserve"><value>Brak wyników</value></data>
-  <data name="PenPanelTitle" xml:space="preserve"><value>Pióro</value></data>
+  <data name="PenPanelTitle" xml:space="preserve"><value>W piórze</value></data>
   <data name="PenNotConnected" xml:space="preserve"><value>Podłącz pióro Albik do komputera</value></data>
   <data name="PenLoading" xml:space="preserve"><value>Wczytywanie zawartości pióra…</value></data>
   <data name="PenDisconnected" xml:space="preserve"><value>Pióro zostało odłączone. Podłącz je ponownie.</value></data>
@@ -73,10 +73,10 @@
   <data name="CancelButton" xml:space="preserve"><value>Anuluj</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zamknij</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Kopie zapasowe</value></data>
-  <data name="BackupsTitle" xml:space="preserve"><value>Kopie zapasowe plików z pióra</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Kopie zapasowe</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klawisze: Delete usuwa wybraną kopię, Ctrl+R przywraca ją do pióra, Esc zamyka okno.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>Nie ma jeszcze kopii zapasowych. Powstają przy usuwaniu lub aktualizacji książki w piórze.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Kopie zapasowe starsze niż 30 dni są usuwane automatycznie.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Książki usunięte z pióra lub zastąpione. Kopie znikają po 30 dniach.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Usunięto</value></data>
   <data name="BackupReasonReplaced" xml:space="preserve"><value>Zastąpiono przy aktualizacji</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>z pióra {0}</value></data>
@@ -117,8 +117,6 @@
   <data name="A11yPenLoading" xml:space="preserve"><value>Wczytywanie zawartości pióra</value></data>
   <data name="A11yPenCapacity" xml:space="preserve"><value>Zajęte miejsce w piórze</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Postęp przesyłania</value></data>
-  <data name="PanelSplitterHelp" xml:space="preserve"><value>Szerokość paneli: przeciągnij myszą lub użyj strzałek w lewo i w prawo.</value></data>
-  <data name="A11yPanelSplitter" xml:space="preserve"><value>Szerokość paneli</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Zamknij komunikat</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Przywróć do pióra: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Treść raportu</value></data>
@@ -153,4 +151,42 @@
   <data name="AppCheckAvailable" xml:space="preserve"><value>Dostępna jest wersja {0}.</value></data>
   <data name="AppCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić, czy jest nowsza wersja. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
   <data name="AppCheckNotInstalled" xml:space="preserve"><value>Aktualizacje działają tylko w aplikacji zainstalowanej za pomocą instalatora.</value></data>
+  <data name="UploadShort" xml:space="preserve"><value>Wgraj</value></data>
+  <data name="UpdateShort" xml:space="preserve"><value>Zaktualizuj</value></data>
+  <data name="A11yUploadBook" xml:space="preserve"><value>Wgraj do pióra: {0}</value></data>
+  <data name="A11yUpdateBook" xml:space="preserve"><value>Zaktualizuj w piórze: {0}</value></data>
+  <data name="UpdatesAvailable" xml:space="preserve"><value>Nowsze wersje książek: {0}</value></data>
+  <data name="UpdatesNote" xml:space="preserve"><value>Stare pliki zostaną najpierw zapisane w kopii zapasowej.</value></data>
+  <data name="UpdateAllButton" xml:space="preserve"><value>Zaktualizuj wszystkie</value></data>
+  <data name="PenCardTitle" xml:space="preserve"><value>Pióro Albik</value></data>
+  <data name="PenConnected" xml:space="preserve"><value>Podłączone</value></data>
+  <data name="EjectButton" xml:space="preserve"><value>Wysuń</value></data>
+  <data name="PenEjecting" xml:space="preserve"><value>Wysuwanie…</value></data>
+  <data name="PenEjected" xml:space="preserve"><value>Możesz odłączyć pióro.</value></data>
+  <data name="PenEjectFailed" xml:space="preserve"><value>Pióro jest jeszcze używane. Spróbuj za chwilę.</value></data>
+  <data name="A11yNavigation" xml:space="preserve"><value>Menu główne</value></data>
+  <data name="MenuView" xml:space="preserve"><value>Widok</value></data>
+  <data name="MenuPen" xml:space="preserve"><value>Pióro</value></data>
+  <data name="MenuLanguage" xml:space="preserve"><value>Język</value></data>
+  <data name="MenuZoomIn" xml:space="preserve"><value>Powiększ</value></data>
+  <data name="MenuZoomOut" xml:space="preserve"><value>Pomniejsz</value></data>
+  <data name="MenuZoomReset" xml:space="preserve"><value>Rzeczywisty rozmiar</value></data>
+  <data name="SearchShort" xml:space="preserve"><value>Szukaj książki</value></data>
+  <data name="CardDownloading" xml:space="preserve"><value>Pobieranie {0}%</value></data>
+  <data name="CardCopying" xml:space="preserve"><value>Wgrywanie {0}%</value></data>
+  <data name="CardBackingUp" xml:space="preserve"><value>Kopia zapasowa {0}%</value></data>
+  <data name="CardFinishing" xml:space="preserve"><value>Kończenie…</value></data>
+  <data name="CardUpdated" xml:space="preserve"><value>Zaktualizowano</value></data>
+  <data name="CardUploaded" xml:space="preserve"><value>Wgrano</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Anuluj wgrywanie: {0}</value></data>
+  <data name="UpdatesRunning" xml:space="preserve"><value>Aktualizowanie książek, pozostało: {0}</value></data>
+  <data name="A11yCancelQueued" xml:space="preserve"><value>Anuluj: {0}</value></data>
+  <data name="QueueTip" xml:space="preserve"><value>Pokaż lub ukryj kolejkę</value></data>
+  <data name="A11yDeleteBook" xml:space="preserve"><value>Usuń z pióra: {0}</value></data>
+  <data name="CardRemoved" xml:space="preserve"><value>Usunięto</value></data>
+  <data name="UploadRemoving" xml:space="preserve"><value>Usuwanie z pióra</value></data>
+  <data name="RestoreShort" xml:space="preserve"><value>Przywróć</value></data>
+  <data name="BackupsSummary" xml:space="preserve"><value>Kopie: {0} · zajmują {1} na komputerze</value></data>
+  <data name="TimeToday" xml:space="preserve"><value>dziś {0:t}</value></data>
+  <data name="TimeYesterday" xml:space="preserve"><value>wczoraj {0:t}</value></data>
 </root>

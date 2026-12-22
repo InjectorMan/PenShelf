@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,13 +10,17 @@ using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.ViewModels;
 
-/// <summary>Bottom bar: progress of the running upload, queue length and the result of the last one.</summary>
+/// <summary>
+/// The transfers: progress of the running one and the queue length (TransferCard in the sidebar) and the result of the
+/// last one (TransferBar over the page).
+/// </summary>
 public sealed partial class TransferBarViewModel : ObservableObject
 {
     private static readonly TimeSpan SuccessMessageTime = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan UndoMessageTime = TimeSpan.FromSeconds(10);
 
     private readonly TransferQueue _queue;
+    private readonly CanceledJobs _canceled;
     private readonly ConcurrentQueue<TransferJob> _finished = new();
     private readonly DispatcherTimer _hideTimer;
     private int _refreshScheduled;
@@ -27,8 +32,10 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
     private string _speed = "";
 
-    public TransferBarViewModel(TransferQueue queue)
+    public TransferBarViewModel(TransferQueue queue, CanceledJobs canceled)
     {
+        _canceled = canceled;
+        _canceled.Changed += (_, _) => Refresh();
         _queue = queue;
         _hideTimer = new DispatcherTimer { Interval = SuccessMessageTime };
         _hideTimer.Tick += (_, _) =>
@@ -46,7 +53,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasActive), nameof(IsVisible))]
+    [NotifyPropertyChangedFor(nameof(HasActive))]
     [NotifyCanExecuteChangedFor(nameof(CancelCurrentCommand))]
     public partial string? ActiveTitle { get; private set; }
 
@@ -55,12 +62,12 @@ public sealed partial class TransferBarViewModel : ObservableObject
     [ObservableProperty] public partial bool IsIndeterminate { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasQueue))]
+    [NotifyPropertyChangedFor(nameof(HasQueue), nameof(HasLongQueue))]
     [NotifyCanExecuteChangedFor(nameof(CancelAllCommand))]
     public partial int QueuedCount { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsVisible))]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Message { get; private set; }
 
     [ObservableProperty] public partial bool IsError { get; private set; }
@@ -73,10 +80,31 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     public bool CanUndo => UndoJob is not null;
 
+    /// <summary>The running transfer and its progress, for the card and the row of the book; null when none runs.</summary>
+    public event Action<TransferJob?, double, string>? ProgressChanged;
+
     public bool HasActive => ActiveTitle is not null;
     public bool HasQueue => QueuedCount > 0;
+
+    /// <summary>More than one waits, so the stack has two cards behind the front one.</summary>
+    public bool HasLongQueue => QueuedCount > 1;
+
+    /// <summary>The waiting transfers in their order.</summary>
+    public ObservableCollection<QueuedTransferViewModel> Queue { get; } = [];
+
+    /// <summary>The stack is spread out into a list of the waiting transfers.</summary>
+    [ObservableProperty] public partial bool IsQueueOpen { get; set; }
+
+    private void UpdateQueue(IReadOnlyList<TransferJob> waiting)
+    {
+        for (var i = Queue.Count - 1; i >= 0; i--)
+            if (!waiting.Contains(Queue[i].Job)) Queue.RemoveAt(i);
+        // New ones come at the end, and the order never changes.
+        foreach (var job in waiting.Skip(Queue.Count)) Queue.Add(new QueuedTransferViewModel(job, _canceled));
+        QueuedCount = Queue.Count;
+        if (Queue.Count == 0) IsQueueOpen = false;
+    }
     public bool HasMessage => Message is not null;
-    public bool IsVisible => HasActive || HasMessage;
     public string QueueText => Loc.Format("TransferQueuedMore", QueuedCount);
 
     [RelayCommand(CanExecute = nameof(HasActive))]
@@ -97,6 +125,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     /// <summary>Rebuilds the progress and result texts after a language change; timers and Undo stay as they are.</summary>
     public void RefreshTexts()
     {
+        foreach (var item in Queue) item.RefreshTexts();
         if (_messageJob is { } job && Message is not null) Message = ResultText(job);
         Refresh();
     }
@@ -121,16 +150,23 @@ public sealed partial class TransferBarViewModel : ObservableObject
     {
         Interlocked.Exchange(ref _refreshScheduled, 0);
 
-        while (_finished.TryDequeue(out var done)) ShowResult(done);
+        while (_finished.TryDequeue(out var done))
+        {
+            // Said on the card the moment it was canceled; the queue only gets to it now.
+            if (!_canceled.Contains(done)) ShowResult(done);
+            _canceled.Forget(done);
+        }
 
         var pending = _queue.Pending;
         _active = pending.FirstOrDefault(j => j.IsRunning);
-        QueuedCount = pending.Count(j => j.State == TransferState.Queued);
+        UpdateQueue(pending.Where(j => j.State == TransferState.Queued && !_canceled.Contains(j)).ToList());
         OnPropertyChanged(nameof(QueueText));
 
         if (_active is not { } job)
         {
-            ActiveTitle = null;
+            // Between two transfers the card stays: the next one starts in a moment.
+            if (!HasQueue) ActiveTitle = null;
+            ProgressChanged?.Invoke(null, 0, "");
             return;
         }
 
@@ -139,18 +175,29 @@ public sealed partial class TransferBarViewModel : ObservableObject
         UpdateSpeed(job);
         IsIndeterminate = job.State is TransferState.Verifying or TransferState.Deleting;
         Percent = percent;
-        PhaseText = job.State switch
+        var (phase, withSpeed) = job.State switch
         {
-            TransferState.Downloading => Loc.Format("TransferDownloading", (int)percent) + _speed,
+            TransferState.Downloading => (Loc.Format("TransferDownloading", (int)percent), true),
             TransferState.Copying when job.Kind == TransferKind.Restore =>
-                Loc.Format("TransferRestoring", (int)percent) + _speed,
-            TransferState.Copying => Loc.Format("TransferCopying", (int)percent) + _speed,
-            TransferState.Verifying => Loc.Get("TransferVerifying"),
-            TransferState.BackingUp => Loc.Format("TransferBackingUp", (int)percent) + _speed,
-            TransferState.Deleting => Loc.Get("TransferDeleting"),
-            _ => "",
+                (Loc.Format("TransferRestoring", (int)percent), true),
+            TransferState.Copying => (Loc.Format("TransferCopying", (int)percent), true),
+            TransferState.Verifying => (Loc.Get("TransferVerifying"), false),
+            TransferState.BackingUp => (Loc.Format("TransferBackingUp", (int)percent), true),
+            TransferState.Deleting => (Loc.Get("TransferDeleting"), false),
+            _ => (Loc.Get("CardFinishing"), false),
         };
+        PhaseText = char.ToUpper(phase[0], Loc.Culture) + phase[1..] + (withSpeed ? _speed : "");
+        ProgressChanged?.Invoke(job, percent, ShortPhase(job, (int)percent));
     }
+
+    /// <summary>The phase in one or two words, for the narrow card of a book.</summary>
+    private static string ShortPhase(TransferJob job, int percent) => job.State switch
+    {
+        TransferState.Downloading => Loc.Format("CardDownloading", percent),
+        TransferState.Copying => Loc.Format("CardCopying", percent),
+        TransferState.BackingUp => Loc.Format("CardBackingUp", percent),
+        _ => Loc.Get("CardFinishing"),
+    };
 
     private void UpdateSpeed(TransferJob job)
     {

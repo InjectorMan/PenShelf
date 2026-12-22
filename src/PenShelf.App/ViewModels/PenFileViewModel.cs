@@ -70,6 +70,12 @@ public sealed partial class PenFileViewModel : ObservableObject
     /// </summary>
     public Book? OlderBook { get; private set; }
 
+    /// <summary>Books whose current version this file is; several when they share it.</summary>
+    public IReadOnlyList<string> CurrentBookKeys { get; private set; } = [];
+
+    /// <summary>Name of the row's delete button for screen readers.</summary>
+    public string DeleteName => Loc.Format("A11yDeleteBook", Title);
+
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private Task DeleteAsync() => _actions?.DeleteAsync(this) ?? Task.CompletedTask;
 
@@ -82,6 +88,25 @@ public sealed partial class PenFileViewModel : ObservableObject
 
     /// <summary>The update item is only offered for an unambiguous older version.</summary>
     public bool HasUpdate => OlderBook is not null;
+
+    /// <summary>Progress of the update that replaces this file; null while none runs.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTransferring), nameof(OffersUpdate))]
+    public partial string? ProgressText { get; private set; }
+
+    [ObservableProperty] public partial double Progress { get; private set; }
+
+    public bool IsTransferring => ProgressText is not null;
+    public bool OffersUpdate => HasUpdate && !IsTransferring;
+
+    public void ShowProgress(string? text, double percent)
+    {
+        ProgressText = text;
+        if (text is not null) Progress = percent;
+    }
+
+    /// <summary>Name of the row's update button for screen readers.</summary>
+    public string UpdateName => Loc.Format("A11yUpdateBook", Title);
 
     /// <summary>Called by the pen panel when the queue or the pen changed.</summary>
     public void RefreshActions()
@@ -151,9 +176,11 @@ public sealed partial class PenFileViewModel : ObservableObject
     {
         _match = match;
         Kind = match.Kind;
+        CurrentBookKeys = match.Kind == MatchKind.Current ? match.Books.Select(b => b.Key).ToList() : [];
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
         OlderBook = match.Kind == MatchKind.Older && PenCatalogMatcher.IsSingleContent(books) ? books[0] : null;
         OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(OffersUpdate));
         ApplyTexts(match);
 
         SearchKey = SearchText.Normalize(string.Join(' ',
@@ -203,6 +230,8 @@ public sealed partial class PenFileViewModel : ObservableObject
             MatchKind.Older => "MatchOlder",
             _ => "MatchUnknown",
         });
+        OnPropertyChanged(nameof(UpdateName));
+        OnPropertyChanged(nameof(DeleteName));
     }
 
     private async Task LoadLargeCoverAsync(string url)

@@ -162,8 +162,12 @@ public sealed class AppUpdateTests
 
         var window = new Rect(ui.Window.ClientSize);
         foreach (var control in new Control[] { UpdateButton(ui), Status(ui), ui.LanguagePicker, ui.CatalogPicker })
+        {
+            control.BringIntoView(); // the bottom of the sidebar scrolls when there is too much in it
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.True(window.Contains(new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(ui.Window)!.Value)),
                 $"{control.Name} is outside the window");
+        }
         Assert.True(Status(ui).TextLayout.WidthIncludingTrailingWhitespace <= Status(ui).Bounds.Width + 1);
     }
 

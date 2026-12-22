@@ -3,6 +3,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace PenShelf.App.ViewModels;
 
+/// <summary>What the main part of the window shows; picked in the sidebar.</summary>
+public enum AppPage
+{
+    Library,
+    Pen,
+}
+
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
     LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout)
@@ -15,6 +22,29 @@ public sealed partial class MainWindowViewModel(
     public PenViewModel Pen { get; } = pen;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLibrary), nameof(IsPenPage))]
+    public partial AppPage Page { get; set; } = AppPage.Library;
+
+    // Two-way for the radio buttons of the sidebar: the one being unchecked must not clear the page.
+    public bool IsLibrary
+    {
+        get => Page == AppPage.Library;
+        set { if (value) Page = AppPage.Library; }
+    }
+
+    public bool IsPenPage
+    {
+        get => Page == AppPage.Pen;
+        set { if (value) Page = AppPage.Pen; }
+    }
+
+    [RelayCommand]
+    private void ShowLibrary() => Page = AppPage.Library;
+
+    [RelayCommand]
+    private void ShowPen() => Page = AppPage.Pen;
 
     /// <summary>Opens the panel with the version, the update check and the way to report a problem.</summary>
     [RelayCommand]

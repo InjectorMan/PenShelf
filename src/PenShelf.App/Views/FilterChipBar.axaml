@@ -5,27 +5,19 @@
              x:Class="PenShelf.App.Views.FilterChipBar"
              x:DataType="vm:FilterChips">
   <!-- Clickable state labels with counts; several can be selected, none selected shows everything. -->
-  <DockPanel>
-    <!-- Says what the colored labels are for, before anyone tries clicking them. -->
-    <TextBlock DockPanel.Dock="Left" Text="{loc:Tr FilterLabel}" Classes="secondary caption"
-               VerticalAlignment="Top" Margin="0,3,8,0" />
-    <ItemsControl ItemsSource="{Binding Items}">
-      <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate>
-          <WrapPanel />
-        </ItemsPanelTemplate>
-      </ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:FilterChipViewModel">
-          <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsVisible}"
-                        Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlder}"
-                        Classes.current="{Binding IsCurrent}" Classes.queued="{Binding IsQueued}"
-                        Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}"
-                        AutomationProperties.Name="{Binding AccessibleName}">
-            <TextBlock Text="{Binding Text}" />
-          </ToggleButton>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-  </DockPanel>
+  <ItemsControl ItemsSource="{Binding Items}" AutomationProperties.Name="{loc:Tr FilterLabel}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:FilterChipViewModel">
+        <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsVisible}"
+                      AutomationProperties.Name="{Binding AccessibleName}">
+          <TextBlock Text="{Binding Text}" />
+        </ToggleButton>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
 </UserControl>

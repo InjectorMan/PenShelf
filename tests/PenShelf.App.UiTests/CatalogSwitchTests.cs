@@ -25,9 +25,9 @@ public sealed class CatalogSwitchTests
     {
         await using var ui = await UiSession.StartAsync(nameof(Picker_ShowsTheOtherCatalog_AndLeavesTheLanguageAlone));
         ui.Screenshot("czech");
-        // The catalog is at the left edge, in line with the search box of its list; the language at the right one.
-        Assert.Equal(Left(ui, ui.SearchBox), Left(ui, ui.CatalogPicker));
-        Assert.Equal(ui.Window.ClientSize.Width - 16, Left(ui, ui.LanguagePicker) + ui.LanguagePicker.Bounds.Width, 1.0);
+        // The catalog belongs to the library, next to its search; the language to the whole app, in the sidebar.
+        Assert.True(Left(ui, ui.CatalogPicker) < Left(ui, ui.SearchBox));
+        Assert.True(Left(ui, ui.LanguagePicker) < Left(ui, ui.CatalogPicker));
 
         await ui.SelectCatalogAsync("pl");
         await ui.WaitUntil(() => ui.CatalogRows().Count == 3, "Polish books");
@@ -169,7 +169,7 @@ public sealed class CatalogSwitchTests
         var picker = ui.CatalogPicker;
         Assert.Equal("Katalog knížek k zobrazení", AutomationProperties.GetName(picker));
 
-        // Shift+Tab from the search box: "?", the language and then the catalog.
+        // Shift+Tab from the search box.
         ui.Click(ui.SearchBox);
         for (var i = 0; i < 6 && !ReferenceEquals(ui.Focused, picker); i++)
             ui.PressKey(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);

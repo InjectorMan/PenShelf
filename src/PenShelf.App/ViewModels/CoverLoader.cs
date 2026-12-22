@@ -10,6 +10,9 @@ public static class CoverLoader
     /// <summary>List thumbnails (shown at 48 px).</summary>
     public const int SmallWidth = 96;
 
+    /// <summary>Cards of the library (shown at about 160 px); sharp on a Retina display.</summary>
+    public const int CardWidth = 360;
+
     /// <summary>Hover preview (shown at 300 px); 600 px keeps it sharp at 200 % display scaling.</summary>
     public const int LargeWidth = 600;
 

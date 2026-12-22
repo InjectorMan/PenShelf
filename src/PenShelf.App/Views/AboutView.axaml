@@ -31,28 +31,28 @@
                        Classes.error="{Binding Update.IsError}" AutomationProperties.LiveSetting="Off"
                        TextWrapping="Wrap" />
             <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Name="AboutUpdateButton" Classes="accent" IsVisible="{Binding Update.IsAvailable}"
+              <Button Name="AboutUpdateButton" Classes="primary" IsVisible="{Binding Update.IsAvailable}"
                       Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
-              <Button Name="CheckUpdatesButton" Content="{loc:Tr AboutCheckUpdates}"
+              <Button Classes="quiet" Name="CheckUpdatesButton" Content="{loc:Tr AboutCheckUpdates}"
                       Command="{Binding Update.CheckNowCommand}" />
-              <Button Name="ReleasesButton" Content="{loc:Tr AboutWhatsNew}" Command="{Binding OpenReleasesCommand}" />
+              <Button Classes="quiet" Name="ReleasesButton" Content="{loc:Tr AboutWhatsNew}" Command="{Binding OpenReleasesCommand}" />
             </WrapPanel>
           </StackPanel>
 
           <StackPanel Spacing="8">
             <TextBlock Text="{loc:Tr AboutData}" TextWrapping="Wrap" />
             <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Name="DataButton" Content="{loc:Tr AboutOpenData}" Command="{Binding OpenDataCommand}" />
-              <Button Name="ProjectButton" Content="{loc:Tr AboutProject}" Command="{Binding OpenProjectCommand}" />
-              <Button Name="AuthorButton" Content="{loc:Tr AboutAuthorProfile}" Command="{Binding OpenAuthorCommand}" />
+              <Button Classes="quiet" Name="DataButton" Content="{loc:Tr AboutOpenData}" Command="{Binding OpenDataCommand}" />
+              <Button Classes="quiet" Name="ProjectButton" Content="{loc:Tr AboutProject}" Command="{Binding OpenProjectCommand}" />
+              <Button Classes="quiet" Name="AuthorButton" Content="{loc:Tr AboutAuthorProfile}" Command="{Binding OpenAuthorCommand}" />
             </WrapPanel>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
-        <Button Name="ReportProblemButton" Content="{loc:Tr ReportTitle}" Command="{Binding ReportProblemCommand}" />
-        <Button Grid.Column="1" Name="CloseButton" Content="{loc:Tr CloseButton}" Command="{Binding CloseCommand}"
+        <Button Classes="quiet" Name="ReportProblemButton" Content="{loc:Tr ReportTitle}" Command="{Binding ReportProblemCommand}" />
+        <Button Classes="quiet" Grid.Column="1" Name="CloseButton" Content="{loc:Tr CloseButton}" Command="{Binding CloseCommand}"
                 ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
       </Grid>
     </Grid>

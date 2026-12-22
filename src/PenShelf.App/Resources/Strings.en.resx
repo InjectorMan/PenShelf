@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AppTitle" xml:space="preserve"><value>PenShelf – library for the Albi pen</value></data>
-  <data name="CatalogHeader" xml:space="preserve"><value>Book catalog</value></data>
+  <data name="CatalogHeader" xml:space="preserve"><value>Library</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Search by title, number or file</value></data>
   <data name="PenSearchPlaceholder" xml:space="preserve"><value>Search the pen</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Refresh</value></data>
@@ -19,7 +19,7 @@
   <data name="StatusLoading" xml:space="preserve"><value>Loading catalog…</value></data>
   <data name="ErrorNoCatalog" xml:space="preserve"><value>The catalog could not be loaded and there is no saved copy on this computer. Check your internet connection and try Refresh.</value></data>
   <data name="NoResults" xml:space="preserve"><value>No matches</value></data>
-  <data name="PenPanelTitle" xml:space="preserve"><value>Pen</value></data>
+  <data name="PenPanelTitle" xml:space="preserve"><value>On the pen</value></data>
   <data name="PenNotConnected" xml:space="preserve"><value>Connect the Albi pen to this computer</value></data>
   <data name="PenLoading" xml:space="preserve"><value>Reading pen contents…</value></data>
   <data name="PenDisconnected" xml:space="preserve"><value>The pen was disconnected. Connect it again.</value></data>
@@ -73,10 +73,10 @@
   <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Backups</value></data>
-  <data name="BackupsTitle" xml:space="preserve"><value>Backups of pen files</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Backups</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Keys: Delete deletes the selected backup, Ctrl+R restores it to the pen, Esc closes.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when a book is deleted or updated on the pen.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Backups older than 30 days are deleted automatically.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Books deleted from the pen or replaced. Backups are removed after 30 days.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Deleted</value></data>
   <data name="BackupReasonReplaced" xml:space="preserve"><value>Replaced by update</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>from pen {0}</value></data>
@@ -117,8 +117,6 @@
   <data name="A11yPenLoading" xml:space="preserve"><value>Loading the pen content</value></data>
   <data name="A11yPenCapacity" xml:space="preserve"><value>Pen space used</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Transfer progress</value></data>
-  <data name="PanelSplitterHelp" xml:space="preserve"><value>Panel width: drag with the mouse, or use the left and right arrow keys.</value></data>
-  <data name="A11yPanelSplitter" xml:space="preserve"><value>Panel width</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Dismiss message</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Restore to pen: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Report text</value></data>
@@ -153,4 +151,42 @@
   <data name="AppCheckAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
   <data name="AppCheckFailed" xml:space="preserve"><value>Could not find out whether there is a newer version. Check the internet connection and try again.</value></data>
   <data name="AppCheckNotInstalled" xml:space="preserve"><value>Updates work only in the app installed by the installer.</value></data>
+  <data name="UploadShort" xml:space="preserve"><value>Upload</value></data>
+  <data name="UpdateShort" xml:space="preserve"><value>Update</value></data>
+  <data name="A11yUploadBook" xml:space="preserve"><value>Upload to the pen: {0}</value></data>
+  <data name="A11yUpdateBook" xml:space="preserve"><value>Update on the pen: {0}</value></data>
+  <data name="UpdatesAvailable" xml:space="preserve"><value>Books with a newer version: {0}</value></data>
+  <data name="UpdatesNote" xml:space="preserve"><value>The old files are backed up before they are replaced.</value></data>
+  <data name="UpdateAllButton" xml:space="preserve"><value>Update all</value></data>
+  <data name="PenCardTitle" xml:space="preserve"><value>Albi pen</value></data>
+  <data name="PenConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="EjectButton" xml:space="preserve"><value>Eject</value></data>
+  <data name="PenEjecting" xml:space="preserve"><value>Ejecting…</value></data>
+  <data name="PenEjected" xml:space="preserve"><value>You can unplug the pen now.</value></data>
+  <data name="PenEjectFailed" xml:space="preserve"><value>The pen is still in use. Try again in a moment.</value></data>
+  <data name="A11yNavigation" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="MenuView" xml:space="preserve"><value>View</value></data>
+  <data name="MenuPen" xml:space="preserve"><value>Pen</value></data>
+  <data name="MenuLanguage" xml:space="preserve"><value>Language</value></data>
+  <data name="MenuZoomIn" xml:space="preserve"><value>Zoom In</value></data>
+  <data name="MenuZoomOut" xml:space="preserve"><value>Zoom Out</value></data>
+  <data name="MenuZoomReset" xml:space="preserve"><value>Actual Size</value></data>
+  <data name="SearchShort" xml:space="preserve"><value>Search books</value></data>
+  <data name="CardDownloading" xml:space="preserve"><value>Downloading {0} %</value></data>
+  <data name="CardCopying" xml:space="preserve"><value>Copying {0} %</value></data>
+  <data name="CardBackingUp" xml:space="preserve"><value>Backing up {0} %</value></data>
+  <data name="CardFinishing" xml:space="preserve"><value>Finishing…</value></data>
+  <data name="CardUpdated" xml:space="preserve"><value>Updated</value></data>
+  <data name="CardUploaded" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Cancel the upload: {0}</value></data>
+  <data name="UpdatesRunning" xml:space="preserve"><value>Updating books, left: {0}</value></data>
+  <data name="A11yCancelQueued" xml:space="preserve"><value>Cancel: {0}</value></data>
+  <data name="QueueTip" xml:space="preserve"><value>Show or hide the queue</value></data>
+  <data name="A11yDeleteBook" xml:space="preserve"><value>Delete from the pen: {0}</value></data>
+  <data name="CardRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="UploadRemoving" xml:space="preserve"><value>Being removed from the pen</value></data>
+  <data name="RestoreShort" xml:space="preserve"><value>Restore</value></data>
+  <data name="BackupsSummary" xml:space="preserve"><value>Backups: {0} · {1} on this computer</value></data>
+  <data name="TimeToday" xml:space="preserve"><value>today {0:t}</value></data>
+  <data name="TimeYesterday" xml:space="preserve"><value>yesterday {0:t}</value></data>
 </root>

@@ -3,12 +3,47 @@
                     xmlns:theme="using:PenShelf.App.Theming">
   <!-- The app's own colors, per theme. ContrastTests checks every text/background pair against WCAG 2.2:
        4.5:1 for text (1.4.3), 3:1 for chip outlines and the dialog border (1.4.11).
-       Badge.*: fill behind BadgeText (badges and selected filter labels), the same in light and dark.
-       ChipOutline.*: border of a filter label on the window background, lighter in the dark theme.
-       ChipTint.*: background of a filter label that is not selected, a light (or dark) shade of the state color.
+       Badge.*: fill behind BadgeText on the rows of the pen page, the same in light and dark.
+       Sidebar, NavSelected, Surface: the sidebar, the page picked in it and the card of the pen.
+       StackNear, StackFar, StackEdge: the waiting transfers peeking out behind the running one; no text on them.
+       Primary: the one action a card asks for (upload). Notice, UpdateButton: newer versions, nothing else is orange.
+       Chip, ChipSelected: filter labels; the count and the check mark carry the state, not a color.
        High contrast (ContrastTheme): one foreground color for everything; the state is in the text, not the color. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#DFE7E4" />
+      <SolidColorBrush x:Key="PenShelf.Danger" Color="#C62828" />
+      <SolidColorBrush x:Key="PenShelf.DangerHover" Color="#A31F1F" />
+      <SolidColorBrush x:Key="PenShelf.DangerText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.StackNear" Color="#F6F9F8" />
+      <SolidColorBrush x:Key="PenShelf.StackFar" Color="#EFF4F2" />
+      <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#BFCDC8" />
+      <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#E8EEEC" />
+      <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#CFDDD9" />
+      <SolidColorBrush x:Key="PenShelf.Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CardHover" Color="#F1F5F4" />
+      <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#E3EEEB" />
+      <SolidColorBrush x:Key="PenShelf.CoverBorder" Color="#DFE7E4" />
+      <SolidColorBrush x:Key="PenShelf.Primary" Color="#0B6E63" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryHover" Color="#095A51" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.AccentText" Color="#0B6E63" />
+      <SolidColorBrush x:Key="PenShelf.Notice" Color="#FDF0DC" />
+      <SolidColorBrush x:Key="PenShelf.NoticeText" Color="#5C3B0A" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButton" Color="#8A4B00" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonHover" Color="#713D00" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButton" Color="#FDF0DC" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonHover" Color="#F9E3BF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonText" Color="#7A4200" />
+      <SolidColorBrush x:Key="PenShelf.Quiet" Color="#EEF2F1" />
+      <SolidColorBrush x:Key="PenShelf.QuietHover" Color="#E0E8E5" />
+      <SolidColorBrush x:Key="PenShelf.Chip" Color="#EEF2F1" />
+      <SolidColorBrush x:Key="PenShelf.ChipText" Color="#17211F" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelected" Color="#17211F" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelectedText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Track" Color="#DCE5E2" />
       <SolidColorBrush x:Key="PenShelf.BadgeText" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Current" Color="#2E7D32" />
       <SolidColorBrush x:Key="PenShelf.Badge.Older" Color="#B84300" />
@@ -16,23 +51,44 @@
       <SolidColorBrush x:Key="PenShelf.Badge.Duplicate" Color="#C62828" />
       <SolidColorBrush x:Key="PenShelf.Badge.Missing" Color="#1565C0" />
       <SolidColorBrush x:Key="PenShelf.Badge.Queued" Color="#757575" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Current" Color="#2E7D32" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Older" Color="#B84300" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Unknown" Color="#757575" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Duplicate" Color="#C62828" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Missing" Color="#1565C0" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Queued" Color="#757575" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Current" Color="#2E7D32" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Older" Color="#B84300" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Unknown" Color="#757575" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Duplicate" Color="#C62828" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Missing" Color="#1565C0" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Queued" Color="#757575" Opacity="0.16" />
-      <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#5C5C5C" />
+      <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#52605C" />
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#C62828" />
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#858585" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="PenShelf.Dialog" Color="#1F2725" />
+      <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#33403C" />
+      <SolidColorBrush x:Key="PenShelf.Danger" Color="#C62828" />
+      <SolidColorBrush x:Key="PenShelf.DangerHover" Color="#A31F1F" />
+      <SolidColorBrush x:Key="PenShelf.DangerText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.StackNear" Color="#252E2B" />
+      <SolidColorBrush x:Key="PenShelf.StackFar" Color="#212826" />
+      <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#4A5853" />
+      <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#1E2523" />
+      <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#31403C" />
+      <SolidColorBrush x:Key="PenShelf.Surface" Color="#29322F" />
+      <SolidColorBrush x:Key="PenShelf.CardHover" Color="#1F2725" />
+      <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#263833" />
+      <SolidColorBrush x:Key="PenShelf.CoverBorder" Color="#33403C" />
+      <SolidColorBrush x:Key="PenShelf.Primary" Color="#17806F" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryHover" Color="#126B5D" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.AccentText" Color="#7FD3C6" />
+      <SolidColorBrush x:Key="PenShelf.Notice" Color="#3A2C14" />
+      <SolidColorBrush x:Key="PenShelf.NoticeText" Color="#F5DDB4" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButton" Color="#9A5608" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonHover" Color="#7F4706" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButton" Color="#3A2C14" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonHover" Color="#4A3819" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonText" Color="#F5C98A" />
+      <SolidColorBrush x:Key="PenShelf.Quiet" Color="#35413D" />
+      <SolidColorBrush x:Key="PenShelf.QuietHover" Color="#3B4844" />
+      <SolidColorBrush x:Key="PenShelf.Chip" Color="#29322F" />
+      <SolidColorBrush x:Key="PenShelf.ChipText" Color="#EAF0EE" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelected" Color="#EAF0EE" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelectedText" Color="#161B1A" />
+      <SolidColorBrush x:Key="PenShelf.Track" Color="#33403C" />
       <SolidColorBrush x:Key="PenShelf.BadgeText" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Current" Color="#2E7D32" />
       <SolidColorBrush x:Key="PenShelf.Badge.Older" Color="#B84300" />
@@ -40,23 +96,44 @@
       <SolidColorBrush x:Key="PenShelf.Badge.Duplicate" Color="#C62828" />
       <SolidColorBrush x:Key="PenShelf.Badge.Missing" Color="#1565C0" />
       <SolidColorBrush x:Key="PenShelf.Badge.Queued" Color="#757575" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Current" Color="#66BB6A" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Older" Color="#FFA040" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Unknown" Color="#9E9E9E" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Duplicate" Color="#EF5350" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Missing" Color="#64B5F6" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Queued" Color="#9E9E9E" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Current" Color="#66BB6A" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Older" Color="#FFA040" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Unknown" Color="#9E9E9E" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Duplicate" Color="#EF5350" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Missing" Color="#64B5F6" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Queued" Color="#9E9E9E" Opacity="0.28" />
-      <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#ABABAB" />
+      <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#B1BCB8" />
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#FF8A80" />
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#8A8A8A" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastDark}">
+      <SolidColorBrush x:Key="PenShelf.Dialog" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Danger" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.DangerHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.DangerText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.StackNear" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.StackFar" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Surface" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.CardHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.CoverBorder" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Primary" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.AccentText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Notice" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.NoticeText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButton" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButton" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Quiet" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.QuietHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Chip" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.ChipText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelected" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelectedText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Track" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.BadgeText" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Badge.Current" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Older" Color="#FFFFFF" />
@@ -64,23 +141,44 @@
       <SolidColorBrush x:Key="PenShelf.Badge.Duplicate" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Missing" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Queued" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Current" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Older" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Unknown" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Duplicate" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Missing" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Queued" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Current" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Older" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Unknown" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Duplicate" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Missing" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Queued" Color="Transparent" />
       <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#FFFF00" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastLight}">
+      <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Danger" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.DangerHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.DangerText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.StackNear" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.StackFar" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CardHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CoverBorder" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Primary" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.PrimaryText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.AccentText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Notice" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.NoticeText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButton" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonHover" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.NoticeButtonText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButton" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.UpdateButtonText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Quiet" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.QuietHover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Chip" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.ChipText" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelected" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.ChipSelectedText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Track" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.BadgeText" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Badge.Current" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Badge.Older" Color="#000000" />
@@ -88,18 +186,6 @@
       <SolidColorBrush x:Key="PenShelf.Badge.Duplicate" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Badge.Missing" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Badge.Queued" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Current" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Older" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Unknown" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Duplicate" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Missing" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipOutline.Queued" Color="#000000" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Current" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Older" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Unknown" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Duplicate" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Missing" Color="Transparent" />
-      <SolidColorBrush x:Key="PenShelf.ChipTint.Queued" Color="Transparent" />
       <SolidColorBrush x:Key="PenShelf.SecondaryText" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#8B0000" />

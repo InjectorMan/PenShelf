@@ -1,6 +1,8 @@
-using System.Security.Cryptography;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using PenShelf.Core.Backups;
+using System.Security.Cryptography;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
 using static PenShelf.App.UiTests.MainWindowTests;
 
@@ -141,15 +143,15 @@ public sealed class PenFileOpsTests
 
         var panel = await ui.OpenBackupsAsync();
         await ui.WaitUntil(() => ui.BackupRows().Count == 1, "one backup listed");
-        Assert.True(ui.ShowsTextStartingWith("Smazáno · "));
-        Assert.True(ui.ShowsText("Zálohy starší než 30 dní se mažou automaticky."));
+        Assert.True(ui.ShowsTextStartingWith("Smazáno · dnes "));
+        Assert.True(ui.ShowsText("Smazané a nahrazené knížky z tužky. Po 30 dnech se zálohy samy smažou."));
         ui.Screenshot("backups");
 
-        ui.Click(ui.ButtonWithText("Obnovit do tužky", panel));
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
         await WaitForMatchedPen(ui, Doprava, OnPen);
         Assert.True(File.Exists(second.PathOf("doprava_1001.bnl")));
 
-        ui.Click(ui.ButtonWithText("Smazat zálohu", panel));
+        ui.Click(panel.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("icon")));
         await ui.WaitUntil(() => ui.Dialog is not null, "delete backup confirmation");
         ui.ConfirmDialog(confirm: true);
         await ui.WaitUntil(() => ui.BackupRows().Count == 0, "backup removed");

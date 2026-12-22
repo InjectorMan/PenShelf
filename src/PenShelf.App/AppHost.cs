@@ -33,6 +33,7 @@ public sealed record AppHostOptions(
     {
         LoggerFactory = AppLog.Factory,
         Updater = new VelopackAppUpdater(AppLog.For("Updates")),
+        Ejector = OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
     };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
@@ -46,6 +47,9 @@ public sealed record AppHostOptions(
 
     /// <summary>Finds new versions of the app; none by default.</summary>
     public IAppUpdater Updater { get; init; } = new NoAppUpdater();
+
+    /// <summary>Unmounts a pen; null hides the eject button (the system offers its own way).</summary>
+    public IPenEjector? Ejector { get; init; }
 
     /// <summary>Closes the app, so that a downloaded new version can be installed.</summary>
     public Action Exit { get; init; } = () => { };
@@ -96,16 +100,21 @@ public sealed class AppHost : IAsyncDisposable
 
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
         var overlay = _overlay = new OverlayHost();
-        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
+        var canceled = new CanceledJobs();
+        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, canceled, options.Ejector);
         uploadTarget.Inner = Pen;
 
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
-        MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
-            language, new CatalogPickerViewModel(Catalog, settings), update,
-            ShowAbout);
-        Catalog.AboutCommand = MainViewModel.AboutCommand;
+        var transferBar = new TransferBarViewModel(_transfers, canceled);
+        transferBar.ProgressChanged += (job, percent, text) =>
+        {
+            Catalog.ShowProgress(Pen.BookKeysOf(job), percent, text);
+            Pen.ShowProgress(job, percent, text);
+        };
+        var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
+        MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout);
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();
