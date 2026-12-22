@@ -129,13 +129,21 @@ public sealed class BackupStore
         }
     }
 
-    public void Delete(string id)
+    public void Delete(string id) => Delete([id]);
+
+    /// <summary>Deletes several backups at once; ids that are not there any more are skipped.</summary>
+    public void Delete(IReadOnlyCollection<string> ids)
     {
         lock (_lock)
         {
             var entries = Entries();
-            if (entries.RemoveAll(e => e.Id == id) == 0) return;
-            FileHashing.TryDelete(Path.Combine(_dir, id + ".bnl"));
+            var known = entries.Where(e => ids.Contains(e.Id)).ToList();
+            if (known.Count == 0) return;
+            foreach (var entry in known)
+            {
+                entries.Remove(entry);
+                FileHashing.TryDelete(PathOf(entry));
+            }
             Save();
         }
         Changed?.Invoke(this, EventArgs.Empty);

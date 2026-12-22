@@ -487,6 +487,54 @@ public sealed class SoundsTests
     }
 
     [AvaloniaFact]
+    public async Task AllBackups_AreDeletedAtOnce_AfterAWarningAboutOwnSounds()
+    {
+        await using var ui = await StartAsync(nameof(AllBackups_AreDeletedAtOnce_AfterAWarningAboutOwnSounds));
+        var root = ui.Host.Pen.SelectedPen!.Root;
+        foreach (var file in new[] { "neznama.bnl", "Rec/Rec301.wav", "Rec/Rec302.wav" })
+            await ui.Host.Backups.CreateAsync(root, file, new BackupInfo(file, "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 3, "backups listed");
+        ui.Screenshot("backups");
+
+        ui.Click(Named<Button>(ui, "DeleteAllButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        Assert.True(ui.ShowsTextStartingWith("Trvale se smažou všechny zálohy z tohoto počítače. Je jich 3, celkem "));
+        Assert.Contains("vaše vlastní zvuky (2)", ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).Text);
+        ui.Screenshot("asks");
+        ui.PressKey(Key.Enter, PhysicalKey.Enter); // Enter alone is the safe answer
+        await ui.WaitUntil(() => ui.Dialog is null, "dialog closed");
+        Assert.Equal(3, ui.Host.Backups.List().Count);
+
+        ui.Click(Named<Button>(ui, "DeleteAllButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
+        // One that appears meanwhile was not in the question.
+        var later = await ui.Host.Backups.CreateAsync(root, "neznama.bnl", new BackupInfo("later", "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "deleted");
+        Assert.Equal(later, Assert.Single(ui.Host.Backups.List()));
+        Assert.Single(Directory.GetFiles(ui.Paths.BackupsDirectory, "*.bnl"));
+    }
+
+    [AvaloniaFact]
+    public async Task AllBackups_CannotBeDeleted_WhileATransferMayNeedThem()
+    {
+        await using var ui = await StartAsync(nameof(AllBackups_CannotBeDeleted_WhileATransferMayNeedThem));
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Není v tužce", "pen matched");
+        await ui.Host.Backups.CreateAsync(ui.Host.Pen.SelectedPen!.Root, "neznama.bnl", new BackupInfo("x", "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasActive, "transfer runs");
+
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "backup listed");
+        Assert.False(Named<Button>(ui, "DeleteAllButton").IsEffectivelyEnabled);
+
+        ui.Host.MainViewModel.Transfers.CancelCurrentCommand.Execute(null);
+        await ui.WaitUntil(() => Named<Button>(ui, "DeleteAllButton").IsEffectivelyEnabled, "possible again");
+    }
+
+    [AvaloniaFact]
     public async Task LongQueue_ScrollsWithoutCoveringItsButtons()
     {
         await using var ui = await UiSession.StartAsync(nameof(LongQueue_ScrollsWithoutCoveringItsButtons));

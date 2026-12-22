@@ -189,6 +189,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _transfers.Enqueue(book, pen, replaces);
     }
 
+    /// <summary>No transfer waits or runs, so nothing needs the backups right now.</summary>
+    public bool IsIdle => _transfers.Pending.All(_canceled.Contains);
+
     /// <summary>A pen is selected, so a backup can be written to it.</summary>
     public bool CanRestore => SelectedPen is not null;
 

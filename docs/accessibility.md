@@ -32,6 +32,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Any list | Context menu key, Shift+F10 | Open the row's menu |
 | | Esc | Hide the tooltip with the full title |
 | Backups | Delete | Delete the selected backup |
+| | Tab to **Delete all** | Delete all backups (asks first; not while a transfer runs) |
 | | Ctrl+R | Restore the selected backup to the pen |
 | Catalog picker | Alt+Down, then Up, Down, Enter | Choose the catalog to show; it is kept after a restart and does not depend on the language |
 | **?** button in the sidebar (on a Mac in the app menu) | Enter, Space | Open the About panel: version, update check, data folder, problem report |

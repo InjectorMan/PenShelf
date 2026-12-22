@@ -60,6 +60,28 @@ public sealed class BackupTests : IDisposable
     // --- BackupStore ---------------------------------------------------------------------------
 
     [Fact]
+    public async Task DeletingSeveral_RemovesExactlyThose_AndTellsOnce()
+    {
+        var store = Store();
+        var entries = new List<BackupEntry>();
+        foreach (var name in new[] { "a.bnl", "b.bnl", "c.bnl" })
+        {
+            OnPen(name, Data(entries.Count, 1_000));
+            entries.Add(await store.CreateAsync(_pen, name, Deleted, null, CancellationToken.None));
+        }
+        var changes = 0;
+        store.Changed += (_, _) => changes++;
+
+        store.Delete([entries[0].Id, entries[2].Id, "gone already"]);
+
+        Assert.Equal(1, changes);
+        Assert.Equal(entries[1], Assert.Single(Store().List())); // also after a restart
+        Assert.Equal([false, true, false], entries.Select(e => File.Exists(store.PathOf(e))));
+        store.Delete([]);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
     public async Task Create_CopiesAndVerifies_KeepsOriginal()
     {
         var data = Data(1);

@@ -6,8 +6,9 @@
              x:Class="PenShelf.App.Views.BackupsView"
              x:DataType="vm:BackupsViewModel">
   <Border Classes="dialog" Width="620" MaxHeight="620" Padding="0" AutomationProperties.Name="{loc:Tr BackupsTitle}">
-    <DockPanel Margin="0,22,0,14">
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="24,0,18,12">
+    <!-- What is at the bottom comes last, so that Tab follows what is on screen. -->
+    <Grid RowDefinitions="Auto,*,Auto" Margin="0,22,0,14">
+      <Grid ColumnDefinitions="*,Auto" Margin="24,0,18,12">
         <StackPanel Spacing="4">
           <TextBlock Text="{loc:Tr BackupsTitle}" Classes="h2" AutomationProperties.HeadingLevel="2" />
           <TextBlock Text="{loc:Tr BackupsRetention}" Classes="secondary small" TextWrapping="Wrap" />
@@ -18,16 +19,7 @@
                 AutomationProperties.Name="{loc:Tr CloseButton}" ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
       </Grid>
 
-      <DockPanel DockPanel.Dock="Bottom" Margin="24,10,24,0" IsVisible="{Binding HasItems}">
-        <TextBlock DockPanel.Dock="Top" Text="{Binding SummaryText}" Classes="secondary caption" />
-        <!-- Tooltips only show on hover, so the keys are listed where keyboard users can see them. On a Mac they are
-             different, and ⌘R belongs to the menu bar. -->
-        <Panel IsVisible="{OnPlatform True, macOS=False}">
-          <TextBlock Text="{loc:Tr BackupsKeysHint}" Classes="secondary caption" Margin="0,3,0,0" TextWrapping="Wrap" />
-        </Panel>
-      </DockPanel>
-
-      <Panel>
+      <Panel Grid.Row="1">
         <!-- Tab goes through the row buttons too (a list is a single tab stop by default). -->
         <ListBox Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
                  IsVisible="{Binding HasItems}" Margin="16,0"
@@ -78,6 +70,19 @@
         <TextBlock Text="{loc:Tr BackupsEmpty}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" TextAlignment="Center"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Classes="secondary" Margin="24,28,24,36" />
       </Panel>
-    </DockPanel>
+
+      <StackPanel Grid.Row="2" Margin="24,10,24,0" IsVisible="{Binding HasItems}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding SummaryText}" Classes="secondary caption" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button Grid.Column="1" Name="DeleteAllButton" Classes="quiet compact" Margin="8,0,0,0" Content="{loc:Tr BackupsDeleteAll}"
+                  Command="{Binding DeleteAllCommand}" ToolTip.Tip="{Binding DeleteAllTip}" ToolTip.ShowOnDisabled="True" />
+        </Grid>
+        <!-- Tooltips only show on hover, so the keys are listed where keyboard users can see them. On a Mac they are
+             different, and ⌘R belongs to the menu bar. -->
+        <Panel IsVisible="{OnPlatform True, macOS=False}">
+          <TextBlock Text="{loc:Tr BackupsKeysHint}" Classes="secondary caption" Margin="0,3,0,0" TextWrapping="Wrap" />
+        </Panel>
+      </StackPanel>
+    </Grid>
   </Border>
 </UserControl>

@@ -31,6 +31,7 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasItems), nameof(IsEmpty), nameof(SummaryText))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteAllCommand))]
     public partial IReadOnlyList<BackupItemViewModel> Items { get; private set; } = [];
 
     /// <summary>The row selected in the list; target of the Delete and Ctrl+R keys.</summary>
@@ -46,6 +47,25 @@ public sealed partial class BackupsViewModel : ObservableObject
     [RelayCommand]
     private Task DeleteSelectedAsync() =>
         SelectedItem?.DeleteCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
+
+    /// <summary>
+    /// Deletes everything in the list; asks first and says when recordings of the user are among it, because those cannot
+    /// be downloaded again. Not during a transfer, which may need its backup to put the old file back.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteAll))]
+    private async Task DeleteAllAsync()
+    {
+        var all = Items.Select(i => i.Entry).ToList();
+        var text = Loc.Format("BackupsDeleteAllText", all.Count, SizeFormat.Auto(all.Sum(e => e.Size), Loc.Culture));
+        if (Items.Count(i => i.IsSound) is > 0 and var sounds) text += " " + Loc.Format("BackupsDeleteAllSounds", sounds);
+        if (await _overlay.ConfirmAsync(Loc.Get("BackupsDeleteAllTitle"), text, Loc.Get("BackupsDeleteAllConfirm"), destructive: true)
+            && CanDeleteAll())
+            _store.Delete(all.Select(e => e.Id).ToList());
+    }
+
+    private bool CanDeleteAll() => HasItems && _pen.IsIdle;
+
+    public string DeleteAllTip => Loc.Get(_pen.IsIdle ? "BackupsDeleteAll" : "BackupsBusy");
 
     public bool HasItems => Items.Count > 0;
     public bool IsEmpty => Items.Count == 0;
@@ -82,6 +102,7 @@ public sealed partial class BackupsViewModel : ObservableObject
         OnPropertyChanged(nameof(RestoreHint));
         OnPropertyChanged(nameof(HasRestoreHint));
         OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(DeleteAllTip));
         foreach (var item in Items) item.RefreshTexts();
     }
 
@@ -94,6 +115,8 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     private void RefreshRestore()
     {
+        DeleteAllCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(DeleteAllTip));
         OnPropertyChanged(nameof(RestoreHint));
         OnPropertyChanged(nameof(HasRestoreHint));
         foreach (var item in Items) item.RestoreCommand.NotifyCanExecuteChanged();
