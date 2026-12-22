@@ -5,6 +5,9 @@
        4.5:1 for text (1.4.3), 3:1 for chip outlines and the dialog border (1.4.11).
        Badge.*: fill behind BadgeText on the rows of the pen page, the same in light and dark.
        Sidebar, NavSelected, Surface: the sidebar, the page picked in it and the card of the pen.
+       CoverFill, CoverMark: the white tile behind the photo of a book, and the note on it where there is no photo.
+       PenTip: the tip of the pen in the icon on its card, on Primary.
+       DialogShadow, FloatShadow: under the dialogs and under the result of a transfer; none in high contrast.
        RecordRing: around the button of the microphone while it is on.
        StickerFree: the place of a sticker without a sound; the used ones are on Surface.
        StackNear, StackFar, StackEdge: the waiting transfers peeking out behind the running one; no text on them.
@@ -13,6 +16,11 @@
        High contrast (ContrastTheme): one foreground color for everything; the state is in the text, not the color. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="PenShelf.CoverFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CoverMark" Color="#52605C" />
+      <SolidColorBrush x:Key="PenShelf.PenTip" Color="#F2C14E" />
+      <BoxShadows x:Key="PenShelf.DialogShadow">0 18 60 0 #55000000</BoxShadows>
+      <BoxShadows x:Key="PenShelf.FloatShadow">0 6 24 0 #33000000</BoxShadows>
       <SolidColorBrush x:Key="PenShelf.RecordRing" Color="#F2B8B5" />
       <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#F3F6F5" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />
@@ -60,6 +68,11 @@
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#858585" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="PenShelf.CoverFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CoverMark" Color="#52605C" />
+      <SolidColorBrush x:Key="PenShelf.PenTip" Color="#F7D070" />
+      <BoxShadows x:Key="PenShelf.DialogShadow">0 18 60 0 #55000000</BoxShadows>
+      <BoxShadows x:Key="PenShelf.FloatShadow">0 6 24 0 #33000000</BoxShadows>
       <SolidColorBrush x:Key="PenShelf.RecordRing" Color="#F2B8B5" />
       <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#1C2321" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#1F2725" />
@@ -107,6 +120,11 @@
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#8A8A8A" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastDark}">
+      <SolidColorBrush x:Key="PenShelf.CoverFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CoverMark" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.PenTip" Color="#000000" />
+      <BoxShadows x:Key="PenShelf.DialogShadow">none</BoxShadows>
+      <BoxShadows x:Key="PenShelf.FloatShadow">none</BoxShadows>
       <SolidColorBrush x:Key="PenShelf.RecordRing" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#000000" />
@@ -154,6 +172,11 @@
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#FFFF00" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastLight}">
+      <SolidColorBrush x:Key="PenShelf.CoverFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.CoverMark" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.PenTip" Color="#FFFFFF" />
+      <BoxShadows x:Key="PenShelf.DialogShadow">none</BoxShadows>
+      <BoxShadows x:Key="PenShelf.FloatShadow">none</BoxShadows>
       <SolidColorBrush x:Key="PenShelf.RecordRing" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />

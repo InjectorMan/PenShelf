@@ -19,7 +19,7 @@
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="8,6,8,8">
         <TextBlock Text="{Binding StatusText}" Classes="secondary caption live" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" />
-        <Button Grid.Column="1" Classes="quiet" MinHeight="26" Padding="10,0" FontSize="12"
+        <Button Grid.Column="1" Classes="quiet compact"
                 Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
                 ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
       </Grid>
@@ -38,7 +38,7 @@
                 <TextBlock Text="{Binding MusicTab}" />
               </RadioButton>
             </WrapPanel>
-            <TextBlock Text="{Binding Hint}" Classes="secondary" FontSize="13" TextWrapping="Wrap"
+            <TextBlock Text="{Binding Hint}" Classes="secondary small" TextWrapping="Wrap"
                        Margin="8,2,8,10" IsVisible="{Binding HasPen}" />
 
             <ListBox Name="StickerSheet" Classes="cards sheet" Margin="4,0,4,8" ItemsSource="{Binding Stickers}" SelectedItem="{Binding Selected}"
@@ -82,7 +82,7 @@
                       <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="600">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Top"
                                    TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSound}" />
-                        <TextBlock Text="{Binding Title}" Classes="secondary" FontSize="13" IsVisible="{Binding IsFree}" />
+                        <TextBlock Text="{Binding Title}" Classes="secondary small" IsVisible="{Binding IsFree}" />
                       </Panel>
                     </DockPanel>
                   </Border>

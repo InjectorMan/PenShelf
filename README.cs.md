@@ -4,19 +4,21 @@
 
 [English](README.md) | **Čeština** | [Polski](README.pl.md)
 
-Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně ve stylu Total Commanderu ukazuje vlevo katalog dostupných knížek a vpravo obsah připojené tužky.
+Desktopová aplikace pro správu knížek v Albi tužce. Ukazuje dostupné knížky jako knihovnu s obálkami, obsah připojené tužky a na macOS i vaše vlastní zvuky pro nahrávací samolepky.
 
-![PenShelf s katalogem knížek vlevo a připojenou tužkou vpravo](docs/images/screenshot-cs.png)
+![Knihovna v PenShelfu s připojenou tužkou](docs/images/screenshot-cs.png)
 
 > Neoficiální projekt, nemá nic společného se společností Albi.
 
 ## Co umí
 
-- **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (české, polské a anglické vydání) s obálkami, vyhledáváním a štítkem, jestli je knížka ve vybrané tužce (není v tužce, starší verze, v tužce, ve frontě).
+- **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (české, polské a anglické vydání) s obálkami, vyhledáváním a na každé kartě s jedním tlačítkem podle toho, co jde s knížkou udělat: nahrát, aktualizovat nebo smazat z tužky. Karta ukazuje i průběh.
 - **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s knížkami ze všech katalogů, ať je zobrazený kterýkoli (aktuální, starší verze, neznámá, duplicita).
-- **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu.
-- **Aktualizace a mazání**: aktualizace nahradí starší verzi knížky v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
-- **Filtry**: vyhledávání a klikací štítky v obou panelech.
+- **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu, která vypadá jako balíček karet a rozloží se na seznam.
+- **Aktualizace a mazání**: aktualizace jedné knížky nebo všech najednou nahradí starší verzi v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
+- **Moje zvuky** (jen macOS): zvuk namluvíte mikrofonem nebo vyberete ze souboru a dáte ho na jednu ze samolepek REC301–REC408 nebo mezi MP3. Aplikace ho zesílí, převede a název uloží přímo do souboru. Převod do MP3 potřebuje [ffmpeg](https://ffmpeg.org/). Na Windows a Linuxu je stránka skrytá.
+- **Filtry**: vyhledávání a klikací filtry na stránkách s knížkami.
+- **Klávesnice**: všechno jde ovládat z klávesnice. Na macOS jsou obvyklé zkratky s ⌘ v horní liště, odkud jde tužku i vysunout.
 - Rozhraní česky, anglicky a polsky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
 
 ## Instalace
@@ -48,7 +50,7 @@ Katalogy, obálky, stažené knížky a zálohy se ukládají do uživatelské s
 
 ## Diagnostika
 
-Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic z logu se nikam neodesílá. Tlačítko **Nahlásit problém** v panelu O aplikaci (otevře ho **?** vedle nadpisu katalogu) nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
+Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic z logu se nikam neodesílá. Tlačítko **Nahlásit problém** v panelu O aplikaci (otevře ho **?** v postranním panelu, na macOS nabídka aplikace) nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
 
 Nainstalovaná aplikace se při spuštění zeptá GitHubu, jestli neexistuje novější verze. Stáhne a nainstaluje ji, až když kliknete na **Aktualizovat** a potvrdíte to. Panel O aplikaci ukazuje nainstalovanou verzi a umí aktualizace kdykoli zkontrolovat znovu.
 

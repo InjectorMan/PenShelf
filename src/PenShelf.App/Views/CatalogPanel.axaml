@@ -48,7 +48,7 @@
       <!-- Announced by the narrator when it changes (WCAG 4.1.3), e.g. "Showing 1 of 4" while searching. -->
       <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary caption live"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <Button Grid.Column="2" Classes="quiet" MinHeight="26" Padding="10,0" FontSize="12"
+      <Button Grid.Column="2" Classes="quiet compact"
               Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
               ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
     </Grid>
@@ -166,7 +166,7 @@
                               Command="{Binding CancelCommand}" AutomationProperties.Name="{Binding CancelName}"
                               ToolTip.Tip="{loc:Tr TransferCancel}" />
                       <StackPanel Spacing="5" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding ProgressText}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="small" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
                         <ProgressBar Classes="smooth" Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
                                      MinWidth="0" AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
                       </StackPanel>

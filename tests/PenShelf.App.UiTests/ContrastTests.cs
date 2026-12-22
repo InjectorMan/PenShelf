@@ -94,6 +94,8 @@ public sealed class ContrastTests
         // The free space bar and the icons in the sidebar.
         Check("progress bar", Palette("AccentText"), Palette("Track"), NonText);
         Check("sidebar icon", Palette("AccentText"), Palette("NavSelected"), NonText);
+        Check("note instead of a cover", Palette("CoverMark"), Palette("CoverFill"), NonText);
+        Check("tip of the pen", Palette("PenTip"), Palette("Primary"), NonText);
         // Selected rows switch secondary text to the main text color (Badges.axaml).
         Check("text in a selected row", foreground,
             Resolve(window, "SystemControlHighlightListAccentLowBrush", windowBg), Text);

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech, English and Polish; on the first start it follows the OS language, else English.
+PenShelf is a desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. A sidebar switches between its pages. The library is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. The pen page shows the content of a connected pen, and on macOS another one the user's own sounds. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech, English and Polish; on the first start it follows the OS language, else English.
 
 ## Commands
 
@@ -56,7 +56,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - Reads are strictly sequential, because the pen hardware (ZC3306 controller) copes badly with parallel I/O and is slow (~5 MB/s).
 - `PenViewModel` keeps the matched sets per `_matchedRoot`. Until the shown pen is matched (also after switching the catalog), `Check()` answers `Checking`, which stops the catalog badges from flickering.
 
-**Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. There are three job kinds:
+**Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. The job kinds:
 
 | Kind | Steps |
 | --- | --- |
@@ -64,6 +64,8 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | `Upload` with `Replaces` (an update) | New version first, then back up and remove the old file. When the name is the same or there is no room for both, the old file goes first and is restored automatically if the write fails. |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
 | `Restore` | Writes a backup back to the pen. |
+| `Sound` | Writes a prepared sound to its place; the one it replaces is backed up first and restored if the write fails. |
+| `Name` | Writes a name into a recording on the pen, with a verified copy made before and dropped after. |
 
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
@@ -80,7 +82,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 **UI patterns:**
 - Dialogs are overlays inside `MainWindow` (`OverlayHost`: a panel such as `BackupsViewModel`, with an optional `ConfirmDialogViewModel` on top). There are no extra OS windows, so they behave the same on every OS and in headless tests.
   The one exception is `ProblemReportWindow` after a crash (`CrashHandler`), because the main window may be what is broken; it hosts the same `ProblemReportView` that **Report a problem** in the About panel (`AboutView`, the **?** button) shows as a panel.
-- Colors live in `Styles/Palette.axaml` per theme variant (light, dark and the high contrast variants from `Theming/ContrastTheme`); `Styles/Badges.axaml` applies them to badges, filter chips and the `secondary`/`error` text classes. Use these instead of hard-coded colors or `Opacity`: `ContrastTests` checks every pair against WCAG contrast. Text sizes use the `h1`/`h2`/`caption` classes; a status text the narrator should read out when it changes gets the `live` class (`error` makes it interrupt).
+- Colors live in `Styles/Palette.axaml` per theme variant (light, dark and the high contrast variants from `Theming/ContrastTheme`); `Styles/Badges.axaml` applies them to badges, filter chips and the `secondary`/`error` text classes. Use these instead of hard-coded colors or `Opacity`: `ContrastTests` checks every pair against WCAG contrast. Text sizes use the `h1`/`h2`/`small`/`caption` classes; a status text the narrator should read out when it changes gets the `live` class (`error` makes it interrupt).
 - `MainWindowViewModel.Zoom` scales the whole window (Ctrl+plus/minus/0, Ctrl+wheel, up to 200 %) and starts at the Windows text size (`SystemTextScale`), which Avalonia does not apply itself. Controls stay at least 24×24 px and text is not cut off without an ellipsis at 200 % (`StatusAndScaleTests`). `FilterChips.Apply` combines search with label filtering. Labels are suspended while no row has one, so a disconnect never leaves an empty list.
 
 **Releases** (`docs/releasing.md`). A tag `vX.Y.Z` is the only source of the version; `release.yml` packages the app with Velopack into a draft GitHub release. The package id is `TomOndrej.PenShelf` and must never change or become `PenShelf`: the installer replaces and removes its whole `%LOCALAPPDATA%\<id>` folder, and `%LOCALAPPDATA%\PenShelf` holds the user's backups. `VelopackApp.Build().Run()` stays the first line of `Main`.
@@ -90,7 +92,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 **Diagnostics.** Core classes take an optional `ILogger` (default `NullLogger`), and `AppHost` passes them `AppHostOptions.LoggerFactory`. `AppLog` writes daily files to `AppPaths.LogsDirectory`. `CrashHandler` logs unhandled errors and saves `crash-*.txt`. `AvaloniaLogSink` adds Avalonia's own warnings and errors (e.g. broken bindings) to the same log. Nothing is sent anywhere: `ProblemReport` builds the text the user copies, with the profile folder redacted, and a pre-filled GitHub issue link. Log messages must not contain personal data.
 
 **Localization.** All texts live in `Resources/Strings.resx` (Czech, the neutral language) and `Strings.<code>.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into every file; `LocTests` checks that each language has all keys with the same `{n}` placeholders.
-- The language switches while the app runs (picker in its own row at the top right of `MainWindow`, `LanguageViewModel`) and is saved in `settings.json` (`UserSettingsStore`); `--lang` overrides it for one run. Without a saved choice the app starts in the OS UI language when it has it (any region), otherwise in English. Tests start in Czech (`Loc.Default`, the neutral resources).
+- The language switches while the app runs (picker at the bottom of the sidebar, on macOS in the menu bar; `LanguageViewModel`) and is saved in `settings.json` (`UserSettingsStore`); `--lang` overrides it for one run. Without a saved choice the app starts in the OS UI language when it has it (any region), otherwise in English. Tests start in Czech (`Loc.Default`, the neutral resources).
 - `{loc:Tr}` is a binding that follows `Loc.LanguageChanged`. Texts a view model composes must be rebuildable: `AppHost` calls `MainWindowViewModel.RefreshTexts()`, which passes it on to the panels and their rows. Keep the inputs (a key, a match, a job), not only the finished string.
 - Format with `Loc.Culture`, never `CultureInfo.CurrentCulture`: the thread culture flows with async calls, so code resuming after an `await` would still format in the old language.
 - Adding a language: `Strings.<code>.resx`, a flag rendered by `tools/render-flags.py` into `Assets/Flags`, the code in `SatelliteResourceLanguages` (PenShelf.App.csproj) and one entry in `Loc.Languages`.

@@ -33,9 +33,8 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Esc | Hide the tooltip with the full title |
 | Backups | Delete | Delete the selected backup |
 | | Ctrl+R | Restore the selected backup to the pen |
-| Panel splitter | Left, Right | Change the width of the panels |
 | Catalog picker | Alt+Down, then Up, Down, Enter | Choose the catalog to show; it is kept after a restart and does not depend on the language |
-| **?** button next to the catalog header | Enter, Space | Open the About panel: version, update check, data folder, problem report |
+| **?** button in the sidebar (on a Mac in the app menu) | Enter, Space | Open the About panel: version, update check, data folder, problem report |
 | Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
@@ -57,7 +56,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - The app follows the Windows high contrast setting while it runs.
 - The window zooms from 100 % to 200 %. It starts at the Windows text size (Settings › Accessibility › Text size). Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
 - Buttons and filter chips are at least 24×24 px.
-- A panel header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
+- A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
 
 ### Known limitations
 
@@ -69,7 +68,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 
 - **Names.** Every new control gets `AutomationProperties.Name` from the resx files (`{loc:Tr ...}`), in every UI language. A list row binds its name to an `AccessibleName` property of its view model. `AccessibilityTests` fails for a control without a name.
 - **Colors.** Only from `Styles/Palette.axaml`, never hard-coded and never `Opacity` for meaning. Add a new color to all four theme variants; `ContrastTests` checks the pairs.
-- **Text.** Use the `h1`, `h2`, `caption` and `secondary` classes instead of font sizes. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
+- **Text.** Use the `h1`, `h2`, `small`, `caption` and `secondary` classes instead of font sizes, and `compact` for a small button. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
 - **Status.** A text that reports the result of something gets the `live` class (`error` for failures).
 - **Keyboard.** A new action needs a key or a reachable button, a new dialog goes through `OverlayHost`, and a new list attaches `views:ListKeyboard.IsEnabled="True"`.
 - **Size.** Buttons are at least 24×24 px (`StatusAndScaleTests`).

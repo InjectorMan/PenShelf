@@ -9,7 +9,7 @@
        stay until dismissed. The narrator reads it without moving the focus (WCAG 4.1.3): politely, errors at once
        (TextBlock.error). The progress is not announced. -->
   <Border Background="{DynamicResource PenShelf.Surface}" BorderBrush="{DynamicResource PenShelf.CoverBorder}"
-          BorderThickness="1" CornerRadius="14" Padding="16,8,10,8" BoxShadow="0 6 24 0 #33000000">
+          BorderThickness="1" CornerRadius="14" Padding="16,8,10,8" BoxShadow="{DynamicResource PenShelf.FloatShadow}">
     <Grid ColumnDefinitions="*,Auto,Auto">
       <TextBlock Text="{Binding Message}" Classes="live" Classes.error="{Binding IsError}"
                  TextWrapping="Wrap" VerticalAlignment="Center" />

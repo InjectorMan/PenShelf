@@ -4,19 +4,21 @@
 
 [English](README.md) | [Čeština](README.cs.md) | **Polski**
 
-Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Dwupanelowe okno w stylu Total Commandera pokazuje po lewej katalog dostępnych książek, a po prawej zawartość podłączonego pióra.
+Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Pokazuje dostępne książki jako bibliotekę z okładkami, zawartość podłączonego pióra, a w systemie macOS także własne dźwięki do naklejek z nagraniami.
 
-![PenShelf z katalogiem książek po lewej i podłączonym piórem po prawej](docs/images/screenshot-pl.png)
+![Biblioteka PenShelf z podłączonym piórem](docs/images/screenshot-pl.png)
 
 > Projekt nieoficjalny, niezwiązany z firmą Albi.
 
 ## Funkcje
 
-- **Katalog**: książki z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (wydania czeskie, polskie i angielskie) z okładkami, wyszukiwaniem i etykietą informującą, czy książka jest w wybranym piórze (brak w piórze, starsza wersja, w piórze, w kolejce).
+- **Katalog**: książki z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (wydania czeskie, polskie i angielskie) z okładkami, wyszukiwaniem i jednym przyciskiem na każdej karcie, zależnie od tego, co można zrobić z książką: wgrać, zaktualizować albo usunąć z pióra. Karta pokazuje też postęp.
 - **Pióro**: wykrywa podłączone pióra (także kilka naraz), pokazuje wolne miejsce i książki w piórze oraz dopasowuje każdy plik do książek ze wszystkich katalogów, niezależnie od tego, który jest wyświetlany (aktualny, starsza wersja, nieznany, duplikat).
-- **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i zapisywaną na komputerze) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej.
-- **Aktualizacja i usuwanie**: aktualizacja zastępuje starszą wersję książki w piórze, a usunięcie wymaga potwierdzenia. Każdy plik usuwany z pióra jest najpierw zapisywany na komputerze jako sprawdzona kopia zapasowa. Operację można od razu cofnąć albo przez 30 dni przywrócić plik w oknie Kopie zapasowe.
-- **Filtry**: wyszukiwanie i klikalne etykiety w obu panelach.
+- **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i zapisywaną na komputerze) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej; kolejka wygląda jak stos kart, który rozwija się w listę.
+- **Aktualizacja i usuwanie**: aktualizacja jednej książki lub wszystkich naraz zastępuje starszą wersję w piórze, a usunięcie wymaga potwierdzenia. Każdy plik usuwany z pióra jest najpierw zapisywany na komputerze jako sprawdzona kopia zapasowa. Operację można od razu cofnąć albo przez 30 dni przywrócić plik w oknie Kopie zapasowe.
+- **Moje dźwięki** (tylko macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku. Konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/). W systemach Windows i Linux strona jest ukryta.
+- **Filtry**: wyszukiwanie i klikalne filtry na stronach z książkami.
+- **Klawiatura**: wszystko można obsłużyć z klawiatury. W systemie macOS typowe skróty z ⌘ są na pasku menu, skąd można też wysunąć pióro.
 - Interfejs po czesku, angielsku i polsku oraz wybór katalogu: jedno i drugie można niezależnie przełączać w trakcie działania, a aplikacja zapamiętuje wybór. Dzięki zapisanym katalogom działa też offline.
 
 ## Instalacja
@@ -48,7 +50,7 @@ Katalogi, okładki, pobrane książki i kopie zapasowe są przechowywane w folde
 
 ## Diagnostyka
 
-Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** obok nagłówka katalogu) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
+Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** w panelu bocznym, w systemie macOS menu aplikacji) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
 
 Po uruchomieniu zainstalowana aplikacja sprawdza na GitHubie, czy jest nowsza wersja. Pobiera ją i instaluje dopiero po kliknięciu **Zaktualizuj** i potwierdzeniu. Panel O aplikacji pokazuje zainstalowaną wersję i pozwala w każdej chwili ponownie sprawdzić aktualizacje.
 

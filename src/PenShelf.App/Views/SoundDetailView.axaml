@@ -17,13 +17,13 @@
         </Button>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
           <TextBlock Text="{Binding Item.Label}" Classes="h2" AutomationProperties.HeadingLevel="2" />
-          <TextBlock Text="{Binding Item.Details}" Classes="secondary" FontSize="13" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Item.Details}" Classes="secondary small" TextWrapping="Wrap" />
         </StackPanel>
         <Button Grid.Column="2" Name="CloseButton" Classes="quiet round" Content="×" Command="{Binding CloseCommand}" VerticalAlignment="Top"
                 AutomationProperties.Name="{loc:Tr CloseButton}" ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
       </Grid>
       <StackPanel Spacing="6">
-        <TextBlock Text="{loc:Tr SoundName}" FontWeight="SemiBold" FontSize="13" />
+        <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
                    AutomationProperties.Name="{loc:Tr SoundName}" />

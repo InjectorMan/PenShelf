@@ -26,9 +26,9 @@
                        AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
           <DockPanel>
             <Panel DockPanel.Dock="Right">
-              <Button Classes="quiet" MinHeight="28" Padding="10,0" FontSize="12" IsVisible="{Binding !HasQueue}"
+              <Button Classes="quiet compact" MinHeight="28" IsVisible="{Binding !HasQueue}"
                       Content="{loc:Tr TransferCancel}" Command="{Binding CancelCurrentCommand}" />
-              <Button Classes="quiet" MinHeight="28" Padding="10,0" FontSize="12" IsVisible="{Binding HasQueue}"
+              <Button Classes="quiet compact" MinHeight="28" IsVisible="{Binding HasQueue}"
                       Content="{loc:Tr TransferCancelAll}" Command="{Binding CancelAllCommand}" />
             </Panel>
             <ToggleButton Name="QueueToggle" Classes="queue" IsVisible="{Binding HasQueue}" HorizontalAlignment="Left"
@@ -54,7 +54,7 @@
               <DockPanel>
                 <Button Classes="quiet cancel" DockPanel.Dock="Right" Content="×" Command="{Binding CancelCommand}"
                         AutomationProperties.Name="{Binding CancelName}" ToolTip.Tip="{loc:Tr TransferCancel}" />
-                <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center"
+                <TextBlock Classes="small" Text="{Binding Title}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
               </DockPanel>
             </Border>

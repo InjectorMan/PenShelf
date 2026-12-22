@@ -13,7 +13,7 @@
                 VerticalAlignment="Top">
           <Panel Width="34" Height="34">
             <Path Data="M11,25 L10,19 L20,8 A3,3 0 0 1 25,12 L15,24 Z" Fill="{DynamicResource PenShelf.PrimaryText}" />
-            <Path Data="M11,25 L10,19 L15,24 Z" Fill="#F2C14E" />
+            <Path Data="M11,25 L10,19 L15,24 Z" Fill="{DynamicResource PenShelf.PenTip}" />
           </Panel>
         </Border>
         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">

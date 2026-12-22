@@ -115,6 +115,12 @@
     <Setter Property="Background" Value="{DynamicResource PenShelf.DangerHover}" />
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.DangerText}" />
   </Style>
+  <!-- In a status line and on the small cards of the sidebar. -->
+  <Style Selector="Button.compact">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
   <!-- A shortcut written on a button. The fill is the one the button gets under the mouse, so its text stays readable. -->
   <Style Selector="Border.key">
     <Setter Property="CornerRadius" Value="5" />
@@ -457,9 +463,9 @@
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.AccentText}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <!-- The photos of the books have a white background, so the tile is white in every theme. -->
+  <!-- The photos of the books have a white background, so the tile is white in every theme (CoverFill). -->
   <Style Selector="Border.cover">
-    <Setter Property="Background" Value="#FFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.CoverFill}" />
     <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.CoverBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="12" />
@@ -471,7 +477,7 @@
     <Setter Property="CornerRadius" Value="3" />
   </Style>
 
-  <!-- Font sizes in one place: panel titles, dialog titles, small print. Titles wrap rather than being cut
+  <!-- Font sizes in one place: panel titles, dialog titles, hints and names of fields, small print. Titles wrap rather than being cut
        off when zoomed in (WCAG 1.4.4). -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontSize" Value="26" />
@@ -482,6 +488,9 @@
     <Setter Property="FontSize" Value="18" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.small">
+    <Setter Property="FontSize" Value="13" />
   </Style>
   <Style Selector="TextBlock.caption">
     <Setter Property="FontSize" Value="12" />
