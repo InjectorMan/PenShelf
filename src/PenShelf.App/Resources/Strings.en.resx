@@ -243,4 +243,5 @@
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Sound from a file…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Play the selected sound (space bar)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Cancel the transfer</value></data>
+  <data name="SoundsBusyHint" xml:space="preserve"><value>The pen is busy. Sounds can be played as soon as it is done.</value></data>
 </root>

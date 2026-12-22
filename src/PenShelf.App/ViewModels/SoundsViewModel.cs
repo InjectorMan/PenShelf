@@ -132,7 +132,11 @@ public sealed partial class SoundsViewModel : ObservableObject
     public bool HasNoMusic => HasPen && IsMusicTab && Music.Count == 0;
     public bool HasMessage => !HasPen;
     public string Message => _pen.Message ?? Loc.Get("PenLoading");
-    public string Hint => Loc.Get(IsMusicTab ? "SoundsMusicHint" : "SoundsStickersHint");
+
+    /// <summary>The pen writes or reads something else, so nothing can be played for the moment.</summary>
+    public bool IsPenBusy => HasPen && !_transfers.Pending.All(_canceled.Contains);
+
+    public string Hint => Loc.Get(IsPenBusy ? "SoundsBusyHint" : IsMusicTab ? "SoundsMusicHint" : "SoundsStickersHint");
 
     private int UsedStickers => Stickers.Count(s => s.HasSound);
     public string StickersTab => HasPen ? $"{Loc.Get("SoundsStickers")} {UsedStickers.ToString(Loc.Culture)}" : Loc.Get("SoundsStickers");
@@ -229,6 +233,8 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     private void RefreshActions()
     {
+        OnPropertyChanged(nameof(IsPenBusy));
+        OnPropertyChanged(nameof(Hint));
         foreach (var item in Stickers.Concat(Music)) item.RefreshActions();
     }
 

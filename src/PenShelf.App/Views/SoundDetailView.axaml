@@ -9,7 +9,7 @@
     <StackPanel Spacing="16">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button Name="PlayButton" Classes="play large" Command="{Binding Item.PlayCommand}" Margin="0,0,14,0"
-                AutomationProperties.Name="{Binding Item.PlayName}" ToolTip.Tip="{Binding Item.PlayTip}">
+                AutomationProperties.Name="{Binding Item.PlayName}" ToolTip.Tip="{Binding Item.PlayTip}" ToolTip.ShowOnDisabled="True">
           <Panel>
             <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="3,0,0,0" IsVisible="{Binding !Item.IsPlaying}" />
             <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding Item.IsPlaying}" />

@@ -67,7 +67,7 @@
                       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Height="30">
                         <TextBlock Text="{Binding Label}" Classes="secondary caption" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Classes="play" Grid.Column="1" Focusable="False" IsVisible="{Binding ShowsPlay}" Command="{Binding PlayCommand}"
-                                AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}">
+                                AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}" ToolTip.ShowOnDisabled="True">
                           <Panel>
                             <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}" />
                             <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding IsPlaying}" />
@@ -107,7 +107,7 @@
                 <DataTemplate x:DataType="vm:SoundItemViewModel">
                   <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="44" Background="Transparent">
                     <Button Classes="play" Margin="2,0,0,0" Focusable="False" IsVisible="{Binding ShowsPlay}" Command="{Binding PlayCommand}"
-                            AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}">
+                            AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}" ToolTip.ShowOnDisabled="True">
                       <Panel>
                         <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}" />
                         <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding IsPlaying}" />

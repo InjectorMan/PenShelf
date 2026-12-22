@@ -49,7 +49,7 @@
       <ItemsControl ItemsSource="{Binding Queue}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:QueuedTransferViewModel">
-            <Border Background="{DynamicResource PenShelf.Surface}" CornerRadius="10" Padding="14,5,6,5"
+            <Border Background="{DynamicResource PenShelf.Surface}" CornerRadius="10" Padding="14,5,12,5"
                     Margin="0,0,0,4">
               <DockPanel>
                 <Button Classes="quiet cancel" DockPanel.Dock="Right" Content="×" Command="{Binding CancelCommand}"

@@ -243,4 +243,5 @@
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Dźwięk z pliku…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Odtwórz wybrany dźwięk (spacja)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Anuluj wgrywanie</value></data>
+  <data name="SoundsBusyHint" xml:space="preserve"><value>Pióro teraz pracuje. Dźwięki będzie można odtworzyć, gdy skończy.</value></data>
 </root>

@@ -264,7 +264,8 @@
   </Style>
   <Style Selector="ListBox.rows ListBoxItem">
     <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="8,6" />
+    <!-- On the right there is room for the scroll bar next to the buttons. -->
+    <Setter Property="Padding" Value="8,6,12,6" />
   </Style>
   <Style Selector="ListBox.cards ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.CardHover}" />
@@ -285,6 +286,46 @@
   <Style Selector="DockPanel.card.leaving">
     <Setter Property="Opacity" Value="0" />
     <Setter Property="RenderTransform" Value="scale(0.88)" />
+  </Style>
+  <!-- A slim scroll bar without the arrows. The one of the theme grows to 16 px under the mouse and covers whatever is at
+       the right edge of a list, such as its buttons. -->
+  <Style Selector="ScrollBar:vertical">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="MinWidth" Value="10" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Track Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+               Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}"
+               Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+          <Track.DecreaseButton>
+            <RepeatButton Name="PART_PageUpButton" Classes="track" Focusable="False" />
+          </Track.DecreaseButton>
+          <Track.IncreaseButton>
+            <RepeatButton Name="PART_PageDownButton" Classes="track" Focusable="False" />
+          </Track.IncreaseButton>
+          <Thumb MinHeight="28">
+            <Thumb.Template>
+              <ControlTemplate>
+                <Border Background="Transparent">
+                  <Border Name="PART_Bar" Width="3" CornerRadius="3" HorizontalAlignment="Center"
+                          Background="{DynamicResource PenShelf.DialogBorder}" />
+                </Border>
+              </ControlTemplate>
+            </Thumb.Template>
+          </Thumb>
+        </Track>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb /template/ Border#PART_Bar">
+    <Setter Property="Width" Value="7" />
+  </Style>
+  <Style Selector="RepeatButton.track">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" />
+      </ControlTemplate>
+    </Setter>
   </Style>
   <Style Selector="ProgressBar.smooth">
     <Setter Property="Transitions">

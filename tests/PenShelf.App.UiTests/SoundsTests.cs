@@ -479,8 +479,53 @@ public sealed class SoundsTests
 
         await ui.WaitUntil(() => ui.SoundTools.Playing is null, "quiet");
         await ui.WaitUntil(() => !Item(ui, 301).PlayCommand.CanExecute(null), "waits for the transfer");
+        ui.Show(AppPage.Sounds);
+        Assert.True(ui.ShowsText("Tužka teď pracuje. Přehrát zvuky půjde, jakmile skončí."), "and says why");
         ui.Host.MainViewModel.Transfers.CancelCurrentCommand.Execute(null);
         await ui.WaitUntil(() => Item(ui, 301).PlayCommand.CanExecute(null), "can be played again");
+        Assert.True(ui.ShowsTextStartingWith("Klikněte na samolepku"));
+    }
+
+    [AvaloniaFact]
+    public async Task LongQueue_ScrollsWithoutCoveringItsButtons()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(LongQueue_ScrollsWithoutCoveringItsButtons));
+        var pen = PenWithSounds(ui);
+        for (var i = 303; i < 311; i++) pen.WithFile($"Rec/Rec{i}.wav", FakeSoundTools.Tone(TimeSpan.FromSeconds(1), 0.1));
+        await ui.ConnectAsync(pen);
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Není v tužce", "pen matched");
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Doprava)));
+        ui.Show(AppPage.Sounds);
+        for (var i = 301; i < 311; i++)
+        {
+            Item(ui, i).DeleteCommand.Execute(null);
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => ui.Dialog is null, "confirmed");
+        }
+        ui.Host.MainViewModel.Transfers.IsQueueOpen = true;
+        await ui.SettleAsync();
+
+        var list = Named<ScrollViewer>(ui, "QueueList");
+        var bar = list.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .Single(b => b.Orientation == Avalonia.Layout.Orientation.Vertical);
+        ui.Hover(bar); // it gets wider under the mouse
+        await ui.SettleAsync();
+        ui.Screenshot("queue");
+        Rect Place(Control c) => new(c.TranslatePoint(default, ui.Window)!.Value, c.Bounds.Size);
+        var buttons = list.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("cancel")).ToList();
+        Assert.Equal(10, buttons.Count);
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.All(buttons, b => Assert.True(Place(b).Right <= Place(bar).Left, $"{Place(b)} under {Place(bar)}"));
+
+        // It still scrolls, by dragging and by a click below the thumb.
+        ui.Click(bar);
+        list.Offset = new Vector(0, 1000);
+        await ui.SettleAsync();
+        Assert.True(list.Offset.Y > 0);
+        ui.Host.MainViewModel.Transfers.CancelAllCommand.Execute(null);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Transfers.HasActive, "queue empty");
     }
 
     [AvaloniaFact]

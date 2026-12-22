@@ -72,7 +72,7 @@ public sealed partial class SoundItemViewModel(SoundsViewModel owner, int? numbe
     public partial bool IsPlaying { get; set; }
 
     public bool ShowsPlay => HasSound && !IsBusy;
-    public string PlayTip => Loc.Get(IsPlaying ? "SoundStop" : "SoundPlay");
+    public string PlayTip => Loc.Get(IsPlaying ? "SoundStop" : owner.IsPenBusy ? "SoundsBusyHint" : "SoundPlay");
     public string PlayName => Loc.Format(IsPlaying ? "A11ySoundStop" : "A11ySoundPlay", FullTitle);
     public string DeleteName => Loc.Format("A11yDeleteBook", FullTitle);
     public string AccessibleName => AccessibleText.Join(Number is null ? "" : Label, Title, BusyText ?? LengthText);
@@ -90,6 +90,7 @@ public sealed partial class SoundItemViewModel(SoundsViewModel owner, int? numbe
 
     public void RefreshActions()
     {
+        OnPropertyChanged(nameof(PlayTip));
         OpenCommand.NotifyCanExecuteChanged();
         PlayCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();

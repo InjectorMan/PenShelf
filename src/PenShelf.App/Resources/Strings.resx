@@ -243,4 +243,5 @@
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Zvuk ze souboru…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Přehrát vybraný zvuk (mezerník)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Zrušit nahrávání</value></data>
+  <data name="SoundsBusyHint" xml:space="preserve"><value>Tužka teď pracuje. Přehrát zvuky půjde, jakmile skončí.</value></data>
 </root>
