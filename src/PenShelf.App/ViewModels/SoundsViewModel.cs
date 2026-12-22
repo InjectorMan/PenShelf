@@ -71,6 +71,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         {
             if (job.State == TransferState.Queued) Dispatcher.UIThread.Post(StopPlayingFromPen);
             if (job is { IsFinished: true, Sound: { } sound }) FileHashing.TryDelete(sound.LocalPath);
+            if (job is { Kind: TransferKind.Name, State: TransferState.Done }) Dispatcher.UIThread.Post(() => ShowNewName(job));
         };
         Player.PropertyChanged += (_, _) =>
         {
@@ -166,7 +167,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         foreach (var item in Stickers)
         {
             var sound = stickers.GetValueOrDefault(item.Number!.Value);
-            item.Apply(sound, sound is null ? null : _notes.Find(sound));
+            item.Apply(sound, null);
         }
 
         var known = Music.ToDictionary(m => m.Sound!.Path, StringComparer.OrdinalIgnoreCase);
@@ -216,7 +217,11 @@ public sealed partial class SoundsViewModel : ObservableObject
         var paths = PendingHere().Select(PathOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in Stickers.Concat(Music))
         {
-            if (!paths.Contains(PathOf(item))) item.BusyText = null;
+            if (!paths.Contains(PathOf(item)))
+            {
+                item.BusyText = null;
+                item.ExpectTitle(null);
+            }
             else item.BusyText ??= Loc.Get("BadgeQueued");
         }
         RefreshActions();
@@ -233,6 +238,14 @@ public sealed partial class SoundsViewModel : ObservableObject
         if (job is null || PathOf(job) is not { } path || job.Pen.Root != _pen.SelectedPen?.Root) return;
         var item = Stickers.Concat(Music).FirstOrDefault(i => string.Equals(PathOf(i), path, StringComparison.OrdinalIgnoreCase));
         if (item is not null) item.BusyText = text;
+    }
+
+    /// <summary>The name is on the pen; the old one must not come back for the moment before the pen is read again.</summary>
+    private void ShowNewName(TransferJob job)
+    {
+        if (job.Pen.Root != _pen.SelectedPen?.Root) return;
+        var item = Stickers.FirstOrDefault(i => string.Equals(i.Sound?.Path, job.Target!.FileName, StringComparison.OrdinalIgnoreCase));
+        item?.Apply(item.Sound! with { Title = job.NewName!.Length > 0 ? job.NewName : null }, null);
     }
 
     private void StopPlayingFromPen()
@@ -267,9 +280,17 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     internal void Rename(SoundItemViewModel item, string title)
     {
-        if (item.Sound is not { } sound) return;
-        _notes.Save(new SoundNote(sound.Path, sound.Size, title, _notes.Find(sound)?.Duration));
-        item.Apply(sound, _notes.Find(sound));
+        if (item.Sound is not { } sound || _pen.SelectedPen is not { } pen) return;
+        if (item.Number is null)
+        {
+            _notes.Save(new SoundNote(sound.Path, sound.Size, title, _notes.Find(sound)?.Duration));
+            item.Apply(sound, _notes.Find(sound));
+            return;
+        }
+        var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
+        var job = _transfers.EnqueueName(pen, new PenFileRef(sound.Path, item.FullTitle), title,
+            SoundItemViewModel.TitleOf(item.Number, name), sound.Size);
+        if (job is not null) item.ExpectTitle(title);
     }
 
     /// <returns>False when the user changed their mind.</returns>
@@ -412,7 +433,18 @@ public sealed partial class SoundsViewModel : ObservableObject
         {
             // Out of reach of the panel, which deletes its file when it closes.
             file = WorkFile(".wav");
-            File.Move(prepared.File, file);
+            try
+            {
+                File.Move(prepared.File, file);
+                WavFile.SetTitle(file, title);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                FileHashing.TryDelete(file);
+                _log.LogWarning(ex, "A sound could not be named");
+                editor.Error = Loc.Get("SoundUnreadable");
+                return;
+            }
             path = PenSounds.StickerPath(number);
         }
         else
@@ -446,7 +478,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             SoundItemViewModel.TitleOf(target.Number, name),
             there?.Sound is { } old ? new PenFileRef(old.Path, there.FullTitle) : null);
         if (job is null) FileHashing.TryDelete(file);
-        else _notes.Save(new SoundNote(path, job.TotalBytes, title, prepared.Duration));
+        else if (target.Number is null) _notes.Save(new SoundNote(path, job.TotalBytes, title, prepared.Duration));
 
         if (_waitingFiles.Count > 0) OpenEditor(null);
         else _overlay.ClosePanel();

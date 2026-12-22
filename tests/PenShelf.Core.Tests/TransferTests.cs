@@ -272,6 +272,8 @@ public sealed class TransferTests : IDisposable
             return r;
         }
 
+        public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => Task.CompletedTask;
+
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) =>
             throw new NotSupportedException();
     }

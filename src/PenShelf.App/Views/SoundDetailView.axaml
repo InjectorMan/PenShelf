@@ -24,8 +24,12 @@
       </Grid>
       <StackPanel Spacing="6">
         <TextBlock Text="{loc:Tr SoundName}" FontWeight="SemiBold" FontSize="13" />
-        <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
-                 AutomationProperties.Name="{loc:Tr SoundName}" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
+                   AutomationProperties.Name="{loc:Tr SoundName}" />
+          <Button Grid.Column="1" Name="SaveButton" Classes="primary" MinHeight="36" Margin="8,0,0,0" IsDefault="True"
+                  Content="{loc:Tr SoundSave}" Command="{Binding SaveCommand}" AutomationProperties.Name="{loc:Tr SoundSaveName}" />
+        </Grid>
       </StackPanel>
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button Name="ReplaceButton" Classes="quiet" Content="{loc:Tr SoundReplace}" Command="{Binding ReplaceCommand}"

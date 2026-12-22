@@ -179,6 +179,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         Percent = percent;
         var (phase, withSpeed) = job.State switch
         {
+            _ when job.Kind == TransferKind.Name => (Loc.Get("SoundNaming"), false),
             TransferState.Downloading => (Loc.Format("TransferDownloading", (int)percent), true),
             TransferState.Copying when job.Kind == TransferKind.Restore =>
                 (Loc.Format("TransferRestoring", (int)percent), true),
@@ -195,6 +196,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     /// <summary>The phase in one or two words, for the narrow card of a book.</summary>
     private static string ShortPhase(TransferJob job, int percent) => job.State switch
     {
+        _ when job.Kind == TransferKind.Name => Loc.Get("SoundNaming"),
         TransferState.Downloading => Loc.Format("CardDownloading", percent),
         TransferState.Copying => Loc.Format("CardCopying", percent),
         TransferState.BackingUp => Loc.Format("CardBackingUp", percent),
@@ -236,10 +238,12 @@ public sealed partial class TransferBarViewModel : ObservableObject
             (TransferState.Done, _) when job.AlreadyPresent => Loc.Format("TransferAlreadyPresent", title),
             (TransferState.Done, TransferKind.Delete) => Loc.Format("TransferDeleted", title),
             (TransferState.Done, TransferKind.Restore) => Loc.Format("TransferRestored", title),
+            (TransferState.Done, TransferKind.Name) => Loc.Format("SoundNamed", title),
             (TransferState.Done, TransferKind.Sound) => Loc.Format("TransferDone", title),
             (TransferState.Done, _) when job.Backups.Count > 0 => Loc.Format("TransferUpdated", title),
             (TransferState.Done, _) => Loc.Format("TransferDone", title),
             (TransferState.Canceled, _) => Loc.Format("TransferCanceled", title),
+            (_, TransferKind.Name) => Loc.Format("SoundNamingFailed", title, ErrorText(job)),
             (_, TransferKind.Delete) => Loc.Format("TransferDeleteFailed", title, ErrorText(job)),
             (_, TransferKind.Restore) => Loc.Format("TransferRestoreFailed", title, ErrorText(job)),
             _ => Loc.Format("TransferFailed", title, ErrorText(job)),

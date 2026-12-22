@@ -9,11 +9,19 @@ public sealed partial class SoundDetailViewModel(SoundItemViewModel item, Sounds
 {
     public SoundItemViewModel Item { get; } = item;
 
-    /// <summary>Saved as it is typed.</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string Title { get; set; } = item.GivenTitle ?? "";
 
-    partial void OnTitleChanged(string value) => owner.Rename(Item, value);
+    /// <summary>Saves the name; for a recording that means writing to the pen.</summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private void Save()
+    {
+        owner.Rename(Item, Title.Trim());
+        close();
+    }
+
+    private bool CanSave() => Title.Trim() != (Item.GivenTitle ?? "") && !Item.IsBusy;
 
     public bool CanReplace => Item.Number is not null;
 

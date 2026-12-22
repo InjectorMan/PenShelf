@@ -274,7 +274,114 @@ public sealed class SoundTests : IDisposable
         Assert.All(Samples(target), s => Assert.Equal(0, s));
     }
 
-    // --- names ------------------------------------------------------------------------------------
+    // --- names in the recordings -------------------------------------------------------------------
+
+    private static byte[] AudioOf(string path)
+    {
+        var info = WavFile.TryReadInfo(path)!;
+        return File.ReadAllBytes(path).AsSpan((int)info.DataStart, (int)info.DataLength).ToArray();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Name_IsWrittenBehindTheSound_WhichStaysTheSame(bool madeByThePen)
+    {
+        var path = madeByThePen ? Local("rec.wav", Convert.FromBase64String(PenRecording)) : Tone("in.wav", 0.1, channels: 2);
+        var (audio, info) = (AudioOf(path), WavFile.TryReadInfo(path)!);
+        Assert.Null(info.Title);
+
+        // Longer, shorter and of an odd length: nothing of the one before may stay.
+        foreach (var title in new[] { "Příšerka z ledničky, která nerada vstává", "Děda", "Žluťoučký kůň", "abc" })
+        {
+            WavFile.SetTitle(path, $" {title} ");
+            Assert.Equal(info with { Title = title }, WavFile.TryReadInfo(path));
+            Assert.Equal(audio, AudioOf(path));
+            var bytes = File.ReadAllBytes(path);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(4)) + 8;
+            // The pen fills its files up to whole sectors; the header does not count that.
+            Assert.Equal(madeByThePen ? (size + 511) / 512 * 512 : size, bytes.Length);
+        }
+
+        WavFile.SetTitle(path, "");
+        Assert.Equal(info, WavFile.TryReadInfo(path));
+        Assert.Equal(audio, AudioOf(path));
+        Assert.Equal(madeByThePen, WavFile.IsPenRecording(path));
+    }
+
+    [Fact]
+    public void Name_CountsOnlyWhenTheHeaderKnowsAboutIt()
+    {
+        var path = Tone("in.wav", 0.1);
+        var size = File.ReadAllBytes(path).AsSpan(4, 4).ToArray();
+        WavFile.SetTitle(path, "Lednice");
+        using (var file = File.OpenWrite(path)) // interrupted before the last step
+        {
+            file.Position = 4;
+            file.Write(size);
+        }
+        Assert.Null(WavFile.TryReadInfo(path)!.Title);
+        Assert.Equal(1, WavFile.TryReadInfo(path)!.Duration.TotalSeconds, 3);
+    }
+
+    [Fact]
+    public void Name_WrittenByAnotherProgramBeforeTheSound_IsReadToo()
+    {
+        var bytes = File.ReadAllBytes(Tone("in.wav", 0.1)).ToList();
+        bytes.InsertRange(36, [.. "LIST"u8, 24, 0, 0, 0, .. "INFOISFT"u8, 4, 0, 0, 0, 1, 2, 3, 0, .. "INAM"u8, 0, 0, 0, 0]);
+        Assert.Null(WavFile.TryReadInfo(Local("empty.wav", [.. bytes]))!.Title);
+
+        bytes = File.ReadAllBytes(Tone("in.wav", 0.1)).ToList();
+        bytes.InsertRange(36, [.. "LIST"u8, 16, 0, 0, 0, .. "INFOINAM"u8, 4, 0, 0, 0, .. "Pes\0"u8]);
+        var path = Local("named.wav", [.. bytes]);
+        Assert.Equal("Pes", WavFile.TryReadInfo(path)!.Title);
+        WavFile.SetTitle(path, "Kočka");
+        Assert.Equal("Kočka", WavFile.TryReadInfo(path)!.Title);
+    }
+
+    [Fact]
+    public void Name_CannotBeWrittenIntoSomethingElse() =>
+        Assert.Throws<InvalidDataException>(() => WavFile.SetTitle(Local("x.wav", [1, 2, 3]), "Lednice"));
+
+    [Fact]
+    public async Task NamingOnThePen_ChangesOnlyTheName_AndLeavesNoBackup()
+    {
+        var backups = new BackupStore(_paths);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), backups);
+        var file = OnPen("Rec/Rec301.wav", Convert.FromBase64String(PenRecording));
+        var audio = AudioOf(file);
+        var recording = new PenFileRef("Rec/Rec301.wav", "REC301");
+
+        var job = await FinishAsync(queue.EnqueueName(Pen, recording, "Babička", "REC301 · Babička", 252));
+
+        Assert.Equal((TransferState.Done, false), (job.State, job.CanUndo));
+        Assert.Equal("Babička", Assert.Single(PenContentReader.Read(Pen).Sounds).Title);
+        Assert.Equal(audio, AudioOf(file));
+        Assert.Empty(backups.List());
+        Assert.Empty(Directory.GetFiles(_paths.BackupsDirectory, "*.bnl"));
+    }
+
+    [Fact]
+    public async Task WhenNamingFails_TheCopyStaysInTheBackups()
+    {
+        var backups = new BackupStore(_paths);
+        await using var queue = new TransferQueue(new NoDownloads(), new BrokenWriter(new PenWriter(), ""), backups);
+        OnPen("Rec/Rec301.wav", [9, 9]);
+
+        var job = await FinishAsync(queue.EnqueueName(Pen, new PenFileRef("Rec/Rec301.wav", "REC301"), "Babička", "REC301 · Babička", 2));
+
+        Assert.Equal(TransferState.Failed, job.State);
+        Assert.Equal([9, 9], File.ReadAllBytes(backups.PathOf(Assert.Single(backups.List()))));
+    }
+
+    [Theory]
+    [InlineData("song.mp3")]
+    [InlineData("atlas_1978.bnl")]
+    [InlineData("Rec/../x.wav")]
+    public async Task OnlyRecordingsAreNamed(string path) =>
+        await Assert.ThrowsAsync<InvalidDataException>(() => new PenWriter().NameSoundAsync(_pen, path, "x", CancellationToken.None));
+
+    // --- names of the songs -------------------------------------------------------------------------
 
     [Fact]
     public void Names_SurviveARestart_AndBelongToOneRecording()
@@ -317,6 +424,9 @@ public sealed class SoundTests : IDisposable
             sourcePath == failsFor
                 ? throw new ChecksumMismatchException("broken")
                 : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+
+        public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) =>
+            throw new ChecksumMismatchException("broken");
 
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => inner.DeleteAsync(penRoot, fileName, ct);
     }

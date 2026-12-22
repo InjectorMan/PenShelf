@@ -318,6 +318,10 @@ public sealed class SoundsTests
         await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
         ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Babička");
         ui.Screenshot("detail");
+        ui.Click(Named<Button>(ui, "SaveButton"));
+        await ui.WaitUntil(() => Item(ui, 301) is { Title: "Babička", IsBusy: false, Sound.Title: "Babička" }, "name on the pen");
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open again");
         ui.Shell.FilesToPick = [Source(ui, "Děda.m4a")];
 
         ui.Click(Named<Button>(ui, "ReplaceButton"));
@@ -334,7 +338,80 @@ public sealed class SoundsTests
 
         ui.Click(ui.ButtonWithText("Vrátit zpět"));
         await ui.WaitUntil(() => Item(ui, 301) is { Title: "Babička", IsBusy: false }, "old sound with its name");
-        Assert.True(Contains(ui, "Rec/Rec301.wav", b => b.SequenceEqual(Old)));
+        Assert.True(Contains(ui, "Rec/Rec301.wav", b => b.AsSpan(8, Old.Length - 8).SequenceEqual(Old.AsSpan(8))), "the same sound");
+    }
+
+    [AvaloniaFact]
+    public async Task Name_TravelsWithThePen_AndEndsWithTheRecording()
+    {
+        await using var ui = await StartAsync(nameof(Name_TravelsWithThePen_AndEndsWithTheRecording));
+        ui.Click(Sticker(ui, 302));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        Assert.False(Named<Button>(ui, "SaveButton").IsEffectivelyEnabled, "nothing to save yet");
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Zrcadlo");
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+
+        await ui.WaitUntil(() => ui.ShowsText("Název uložený: REC302 · Zrcadlo"), "saved");
+        await ui.WaitUntil(() => Item(ui, 302) is { Sound.Title: "Zrcadlo", IsBusy: false }, "on the pen");
+        Assert.False(ui.Host.MainViewModel.Overlay.IsOpen);
+        Assert.Empty(ui.Host.Backups.List());
+        Assert.False(File.Exists(ui.Paths.SoundNotesFile), "nothing about it is kept on this computer");
+        ui.Screenshot("named");
+
+        // The pen records something new for the same sticker while it is away.
+        var pen = ui.Host.Pen.SelectedPen!.Root;
+        File.WriteAllBytes(Path.Combine(pen, "Rec/Rec302.wav"), FakeSoundTools.Tone(TimeSpan.FromSeconds(2), 0.1));
+        ui.Host.Pen.RefreshCommand.Execute(null);
+        await ui.WaitUntil(() => Item(ui, 302) is { Title: "Bez názvu", HasSound: true }, "the old name is gone");
+    }
+
+    [AvaloniaFact]
+    public async Task ANameThatIsNotSaved_IsForgotten()
+    {
+        await using var ui = await StartAsync(nameof(ANameThatIsNotSaved_IsForgotten));
+        ui.Click(Sticker(ui, 302));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Zrcadlo");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "closed");
+        Assert.Equal("Bez názvu", Item(ui, 302).Title);
+    }
+
+    [AvaloniaFact]
+    public async Task ANameWaitsForTheQueue_AndCancelingItBringsTheOldOneBack()
+    {
+        await using var ui = await StartAsync(nameof(ANameWaitsForTheQueue_AndCancelingItBringsTheOldOneBack));
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Není v tužce", "pen matched");
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Doprava)));
+        ui.Show(AppPage.Sounds);
+        ui.Click(Sticker(ui, 302));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Zrcadlo");
+        ui.Click(Named<Button>(ui, "SaveButton"));
+        await ui.WaitUntil(() => Item(ui, 302) is { Title: "Zrcadlo", BusyText: "Ve frontě" }, "waits with the new name");
+
+        ui.Host.MainViewModel.Transfers.Queue.Single().CancelCommand.Execute(null);
+
+        await ui.WaitUntil(() => Item(ui, 302) is { Title: "Bez názvu", IsBusy: false }, "old name");
+        ui.Host.MainViewModel.Transfers.CancelCurrentCommand.Execute(null);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Transfers.HasActive, "queue empty");
+        Assert.Null(Item(ui, 302).Sound!.Title);
+    }
+
+    [AvaloniaFact]
+    public async Task NameOfASong_StaysOnThisComputer()
+    {
+        await using var ui = await StartAsync(nameof(NameOfASong_StaysOnThisComputer));
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        ui.Click(Row(ui, i => i.Title == "pisnicka"));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Skákal pes");
+        ui.Click(Named<Button>(ui, "SaveButton"));
+
+        await ui.WaitUntil(() => Sounds(ui).Music.Single().Title == "Skákal pes", "renamed");
+        Assert.True(Contains(ui, "pisnicka.mp3", b => b.SequenceEqual(Bytes("song", 5_000))), "the file is not touched");
+        Assert.True(File.Exists(ui.Paths.SoundNotesFile));
     }
 
     [AvaloniaFact]

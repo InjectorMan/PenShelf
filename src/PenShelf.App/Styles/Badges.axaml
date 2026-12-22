@@ -103,6 +103,10 @@
     <Setter Property="Background" Value="{DynamicResource PenShelf.PrimaryHover}" />
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.PrimaryText}" />
   </Style>
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.SecondaryText}" />
+  </Style>
   <Style Selector="Button.primary.danger /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.Danger}" />
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.DangerText}" />

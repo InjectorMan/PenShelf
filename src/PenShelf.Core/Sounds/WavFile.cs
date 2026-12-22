@@ -4,12 +4,17 @@ using System.Text;
 namespace PenShelf.Core.Sounds;
 
 /// <summary>What the header of a WAV file says.</summary>
+/// <param name="Title">Name of the sound (INAM), if somebody gave it one.</param>
 public sealed record WavInfo(
-    int Format, int Channels, int SampleRate, int BitsPerSample, int BlockAlign, long DataStart, long DataLength)
+    int Format, int Channels, int SampleRate, int BitsPerSample, int BlockAlign, long DataStart, long DataLength,
+    string? Title = null)
 {
     public const int Pcm = 1;
     /// <summary>4 bits per sample; the format the pen records in.</summary>
     public const int ImaAdpcm = 0x11;
+
+    /// <summary>Where the next chunk begins; chunks start at even positions.</summary>
+    internal long DataEnd => DataStart + DataLength + (DataLength & 1);
 
     /// <summary>Samples of one channel in an IMA ADPCM block: one in its header, then two in each byte.</summary>
     internal int SamplesPerBlock => (BlockAlign - 4 * Channels) * 2 / Channels + 1;
@@ -25,12 +30,17 @@ public sealed record WavInfo(
 }
 
 /// <summary>
-/// The little of the WAV format the app needs: reading headers, writing 16-bit PCM, and decoding what the pen records.
+/// The little of the WAV format the app needs: headers, names, writing 16-bit PCM, and decoding what the pen records.
 /// macOS cannot open those recordings, because their blocks are unusually small.
 /// </summary>
 public static class WavFile
 {
     private const int Extensible = 0xFFFE;
+
+    /// <summary>The pen fills its recordings up to whole sectors.</summary>
+    private const int Sector = 512;
+    /// <summary>A longer list of texts does not come from here and is not worth reading from the pen.</summary>
+    private const int LongestList = 4096;
 
     private static readonly int[] IndexSteps = [-1, -1, -1, -1, 2, 4, 6, 8];
 
@@ -64,6 +74,8 @@ public static class WavFile
         if (stream.ReadAtLeast(head, 12, throwOnEndOfStream: false) < 12
             || !head[..4].SequenceEqual("RIFF"u8) || !head[8..].SequenceEqual("WAVE"u8)) return null;
 
+        var end = Math.Min(8L + BinaryPrimitives.ReadUInt32LittleEndian(head[4..]), stream.Length);
+        string? title = null;
         (int Format, int Channels, int Rate, int Bits, int Align)? format = null;
         Span<byte> chunk = stackalloc byte[8];
         Span<byte> body = stackalloc byte[40];
@@ -75,7 +87,8 @@ public static class WavFile
             {
                 if (format is not var (kind, channels, rate, bits, align)) return null;
                 // A recorder that was cut off leaves a wrong length behind.
-                return new WavInfo(kind, channels, rate, bits, align, start, Math.Min(length, stream.Length - start));
+                var info = new WavInfo(kind, channels, rate, bits, align, start, Math.Min(length, stream.Length - start));
+                return info with { Title = FindTitle(stream, info.DataEnd, end) ?? title };
             }
             if (chunk[..4].SequenceEqual("fmt "u8))
             {
@@ -90,9 +103,89 @@ public static class WavFile
                     || read.Format == WavInfo.ImaAdpcm && read.Align <= 4 * read.Channels) return null;
                 format = read;
             }
+            if (chunk[..4].SequenceEqual("LIST"u8)) title = ReadTitle(stream, length);
             stream.Position = start + length + (length & 1);
         }
         return null;
+    }
+
+    /// <summary>Looks for the name among the chunks after the sound.</summary>
+    private static string? FindTitle(Stream stream, long position, long end)
+    {
+        Span<byte> chunk = stackalloc byte[8];
+        while (position + 8 <= end)
+        {
+            stream.Position = position;
+            if (stream.ReadAtLeast(chunk, 8, throwOnEndOfStream: false) < 8) return null;
+            long length = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+            if (chunk[..4].SequenceEqual("LIST"u8) && ReadTitle(stream, length) is { } title) return title;
+            position += 8 + length + (length & 1);
+        }
+        return null;
+    }
+
+    /// <summary>The name in a list of texts about the sound ("INFO"); null when there is none.</summary>
+    private static string? ReadTitle(Stream stream, long length)
+    {
+        if (length is < 4 or > LongestList) return null;
+        var list = new byte[length];
+        if (stream.ReadAtLeast(list, list.Length, throwOnEndOfStream: false) < list.Length || !list.AsSpan(0, 4).SequenceEqual("INFO"u8))
+            return null;
+        for (var at = 4; at + 8 <= list.Length;)
+        {
+            var size = BinaryPrimitives.ReadInt32LittleEndian(list.AsSpan(at + 4));
+            if (size < 0 || size > list.Length - at - 8) return null;
+            if (list.AsSpan(at, 4).SequenceEqual("INAM"u8))
+            {
+                var text = new string(Encoding.UTF8.GetString(list, at + 8, size).TakeWhile(c => c != '\0').Where(c => !char.IsControl(c)).ToArray());
+                return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+            }
+            at += 8 + size + (size & 1);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Writes the name into the file, behind the sound; an empty one only removes the old. The sound itself is not
+    /// touched, and the file stays valid even when the work is interrupted.
+    /// </summary>
+    public static void SetTitle(string path, string title)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var info = ReadInfo(stream) ?? throw new InvalidDataException("Not a WAV file.");
+        var list = string.IsNullOrWhiteSpace(title) ? [] : TitleList(title.Trim());
+        var end = info.DataEnd + list.Length;
+        if (end - 8 > uint.MaxValue) throw new InvalidDataException("The sound is too long for a WAV file.");
+        var length = info.Format == WavInfo.ImaAdpcm ? (end + Sector - 1) / Sector * Sector : end;
+
+        stream.SetLength(Math.Max(stream.Length, length));
+        stream.Position = info.DataEnd;
+        stream.Write(list);
+        stream.Write(new byte[length - end]);
+        stream.SetLength(length);
+        stream.Flush(flushToDisk: true);
+
+        // Only now does the file say that there is something behind the sound.
+        Span<byte> size = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)(end - 8));
+        stream.Position = 4;
+        stream.Write(size);
+        stream.Flush(flushToDisk: true);
+    }
+
+    private static byte[] TitleList(string title)
+    {
+        var text = Encoding.UTF8.GetBytes(title + "\0");
+        using var list = new MemoryStream();
+        using var writer = new BinaryWriter(list);
+        var padding = text.Length & 1;
+        writer.Write("LIST"u8);
+        writer.Write(4 + 8 + text.Length + padding);
+        writer.Write("INFOINAM"u8);
+        writer.Write(text.Length);
+        writer.Write(text);
+        if (padding == 1) writer.Write((byte)0);
+        return list.ToArray();
     }
 
     /// <summary>True for recordings made by the pen, which only <see cref="DecodeAdpcm"/> can read.</summary>

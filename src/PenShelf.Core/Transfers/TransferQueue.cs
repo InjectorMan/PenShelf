@@ -18,6 +18,8 @@ public enum TransferKind
     Restore,
     /// <summary>Writes a sound of the user's own; the one it replaces is backed up.</summary>
     Sound,
+    /// <summary>Writes a name into a recording that is on the pen.</summary>
+    Name,
 }
 
 public enum TransferState
@@ -74,12 +76,14 @@ public sealed class TransferJob
     public Book? Book { get; private init; }
     /// <summary>Older files of the book that the upload removes once the new version is on the pen.</summary>
     public IReadOnlyList<PenFileRef> Replaces { get; private init; } = [];
-    /// <summary>The file to delete (<see cref="TransferKind.Delete"/> only).</summary>
+    /// <summary>The file to delete, or the recording to name.</summary>
     public PenFileRef? Target { get; private init; }
     /// <summary>The backup to write back (<see cref="TransferKind.Restore"/> only).</summary>
     public BackupEntry? Source { get; private init; }
     /// <summary>The sound to write (<see cref="TransferKind.Sound"/> only).</summary>
     public SoundFile? Sound { get; private init; }
+    /// <summary>The new name (<see cref="TransferKind.Name"/> only); empty to remove the old one.</summary>
+    public string? NewName { get; private init; }
 
     /// <summary>Backups taken by this job, in order; restoring them undoes the job.</summary>
     public IReadOnlyList<BackupEntry> Backups
@@ -120,6 +124,9 @@ public sealed class TransferJob
 
     internal static TransferJob ForSound(PenDrive pen, SoundFile sound, string title, IReadOnlyList<PenFileRef> replaces) =>
         new(TransferKind.Sound, pen, title, SizeOf(sound.LocalPath)) { Sound = sound, Replaces = replaces };
+
+    internal static TransferJob ForName(PenDrive pen, PenFileRef file, string name, string title, long size) =>
+        new(TransferKind.Name, pen, title, size) { Target = file, NewName = name };
 
     private static long SizeOf(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : 0;
 
@@ -177,7 +184,7 @@ public sealed class TransferQueue : IAsyncDisposable
 
     private static IEnumerable<string> TouchedFiles(TransferJob job) => job.Kind switch
     {
-        TransferKind.Delete => [job.Target!.FileName],
+        TransferKind.Delete or TransferKind.Name => [job.Target!.FileName],
         TransferKind.Restore => [job.Source!.FileName],
         TransferKind.Sound => [job.Sound!.PenPath, .. job.Replaces.Select(r => r.FileName)],
         _ => job.Replaces.Select(r => r.FileName),
@@ -211,6 +218,18 @@ public sealed class TransferQueue : IAsyncDisposable
         if (replaces is not null) RequireBackups();
         return Add(TransferJob.ForSound(pen, sound, title, replaces is null ? [] : [replaces]),
             j => j.Pen.Root == pen.Root && TouchedFiles(j).Contains(sound.PenPath, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Writes a name into a recording on the pen; null when something already waits to be done with it.
+    /// </summary>
+    /// <param name="file">The recording and what it was called until now.</param>
+    /// <param name="title">What the transfer is called, with the number of the sticker.</param>
+    public TransferJob? EnqueueName(PenDrive pen, PenFileRef file, string name, string title, long size)
+    {
+        RequireBackups();
+        return Add(TransferJob.ForName(pen, file, name, title, size),
+            j => j.Pen.Root == pen.Root && TouchedFiles(j).Contains(file.FileName, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>Writes a backup back to the pen under its original name; null when it is already waiting.</summary>
@@ -270,6 +289,9 @@ public sealed class TransferQueue : IAsyncDisposable
                     break;
                 case TransferKind.Restore:
                     await RestoreAsync(job, ct).ConfigureAwait(false);
+                    break;
+                case TransferKind.Name:
+                    await NameAsync(job, ct).ConfigureAwait(false);
                     break;
                 case TransferKind.Sound when job.Replaces.Count > 0:
                     await ReplaceOldFirstAsync(job, WriteSoundAsync, ct).ConfigureAwait(false);
@@ -362,6 +384,22 @@ public sealed class TransferQueue : IAsyncDisposable
             }
             throw;
         }
+    }
+
+    /// <summary>
+    /// The name goes into the file in its place, so there is a copy for that moment. It stays among the backups only when
+    /// something goes wrong, e.g. the pen is unplugged; otherwise there would be one for every changed name.
+    /// </summary>
+    private async Task NameAsync(TransferJob job, CancellationToken ct)
+    {
+        var file = job.Target!;
+        Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
+        var backup = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
+            new BackupInfo(file.Title, job.Pen.Label, BackupReason.Replaced), Progress(job), ct).ConfigureAwait(false);
+
+        Set(job, TransferState.Verifying, 0);
+        await _writer.NameSoundAsync(job.Pen.Root, file.FileName, job.NewName!, CancellationToken.None).ConfigureAwait(false);
+        _backups.Delete(backup.Id);
     }
 
     private async Task WriteSoundAsync(TransferJob job, CancellationToken ct)

@@ -232,4 +232,9 @@
   <data name="SoundNotAllowed" xml:space="preserve"><value>Aplikacja nie ma dostępu do mikrofonu. Zezwól na niego w Ustawieniach systemowych → Prywatność i ochrona → Mikrofon.</value></data>
   <data name="SoundOpenSettings" xml:space="preserve"><value>Otwórz Ustawienia</value></data>
   <data name="SoundNoMicrophone" xml:space="preserve"><value>Nie udało się rozpocząć nagrywania. Czy mikrofon jest podłączony?</value></data>
+  <data name="SoundSave" xml:space="preserve"><value>Zapisz</value></data>
+  <data name="SoundSaveName" xml:space="preserve"><value>Zapisz nazwę</value></data>
+  <data name="SoundNaming" xml:space="preserve"><value>Zapisywanie nazwy…</value></data>
+  <data name="SoundNamed" xml:space="preserve"><value>Nazwa zapisana: {0}</value></data>
+  <data name="SoundNamingFailed" xml:space="preserve"><value>Nie udało się zapisać nazwy {0}: {1}</value></data>
 </root>

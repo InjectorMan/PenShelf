@@ -4,11 +4,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace PenShelf.Core.Sounds;
 
-/// <summary>What the user calls a sound; the pen only knows the number of its sticker.</summary>
-/// <param name="Size">Tells a recording from another one made later for the same sticker.</param>
+/// <summary>What the user calls a song. Recordings for the stickers carry their name inside (<see cref="WavFile"/>).</summary>
+/// <param name="Size">Tells a song from another one saved later under the same name.</param>
 public sealed record SoundNote(string Path, long Size, string Title, TimeSpan? Duration = null);
 
-/// <summary>Names of the sounds, kept on this computer in <see cref="AppPaths.SoundNotesFile"/>.</summary>
+/// <summary>Names of the songs, kept on this computer in <see cref="AppPaths.SoundNotesFile"/>.</summary>
 public sealed class SoundNotes(AppPaths paths, ILogger? logger = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };

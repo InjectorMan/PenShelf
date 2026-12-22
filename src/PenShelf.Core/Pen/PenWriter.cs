@@ -18,6 +18,12 @@ public interface IPenFileWriter
     Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct);
 
+    /// <summary>
+    /// Writes a name into a recording on the pen (see <see cref="WavFile.SetTitle"/>). The file is changed in its place,
+    /// so the caller makes a verified copy of it first.
+    /// </summary>
+    Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct);
+
     /// <summary>Removes such a file from the pen; one that is already gone is not an error.</summary>
     Task DeleteAsync(string penRoot, string fileName, CancellationToken ct);
 }
@@ -97,6 +103,31 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         {
             FileHashing.TryDelete(part);
         }
+    }
+
+    public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct)
+    {
+        if (PenSounds.StickerOf(path) is null)
+            throw new InvalidDataException($"Refusing to name unexpected file '{path}'.");
+        ct.ThrowIfCancellationRequested();
+        if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
+        try
+        {
+            var target = Path.Combine(penRoot, path);
+            var before = WavFile.TryReadInfo(target);
+            WavFile.SetTitle(target, name);
+            RemoveMacSidecar(target);
+            var expected = before! with { Title = string.IsNullOrWhiteSpace(name) ? null : name.Trim() };
+            if (WavFile.TryReadInfo(target) != expected)
+                throw new ChecksumMismatchException($"The name was not written correctly to '{path}'.");
+        }
+        catch (Exception ex) when (ex is IOException and not ChecksumMismatchException or UnauthorizedAccessException)
+        {
+            if (!Directory.Exists(penRoot))
+                throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
+            throw;
+        }
+        return Task.CompletedTask;
     }
 
     public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)

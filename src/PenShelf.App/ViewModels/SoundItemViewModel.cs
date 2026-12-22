@@ -25,8 +25,19 @@ public sealed partial class SoundItemViewModel(SoundsViewModel owner, int? numbe
     public bool IsFree => Sound is null;
     public bool HasSound => Sound is not null;
 
-    /// <summary>The name the user gave it, if any.</summary>
-    public string? GivenTitle => _note?.Title;
+    /// <summary>A name that waits to be written to the pen.</summary>
+    private string? _newTitle;
+
+    /// <summary>The name the user gave it, if any. A recording has it inside, a song in the notes on this computer.</summary>
+    public string? GivenTitle => _newTitle is not null ? (_newTitle.Length > 0 ? _newTitle : null) : Sound?.Title ?? _note?.Title;
+
+    /// <summary>Shows the name before it is on the pen; null when it got there, or did not.</summary>
+    public void ExpectTitle(string? title)
+    {
+        if (_newTitle == title) return;
+        _newTitle = title;
+        RefreshTexts();
+    }
 
     public string Title =>
         Sound is null ? Loc.Get("SoundFree")

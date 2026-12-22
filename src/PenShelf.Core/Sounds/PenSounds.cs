@@ -8,7 +8,9 @@ namespace PenShelf.Core.Sounds;
 /// <summary>The user's own sound on the pen: a recording for a sticker, or a song.</summary>
 /// <param name="Path">Relative to the pen's root, always with '/': "Rec/Rec306.wav" or "song.mp3".</param>
 /// <param name="Duration">Known for WAV files only.</param>
-public sealed record PenSound(string Path, long Size, DateTimeOffset LastWriteTime, TimeSpan? Duration = null)
+/// <param name="Title">Name written in the WAV file itself, so it travels with the pen and ends with the sound.</param>
+public sealed record PenSound(string Path, long Size, DateTimeOffset LastWriteTime, TimeSpan? Duration = null,
+    string? Title = null)
 {
     /// <summary>Number of the sticker that plays the sound; null for a song.</summary>
     public int? Sticker => PenSounds.StickerOf(Path);
@@ -55,7 +57,7 @@ public static partial class PenSounds
     private static bool IsMusicName(string name) =>
         name.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.') && PenWriter.IsFatName(name);
 
-    /// <summary>Lists the sounds; of a WAV file only the header is read, for its length.</summary>
+    /// <summary>Lists the sounds; of a WAV file only the beginning and the end are read, for its length and name.</summary>
     public static IReadOnlyList<PenSound> Read(string penRoot)
     {
         var sounds = new List<PenSound>();
@@ -63,7 +65,7 @@ public static partial class PenSounds
         if (folder.Exists)
             sounds.AddRange(folder.EnumerateFiles("*.wav", FilesOnly)
                 .Where(f => StickerOf($"{StickerFolder}/{f.Name}") is not null)
-                .Select(f => Describe(f, $"{StickerFolder}/{f.Name}", WavFile.TryReadInfo(f.FullName)?.Duration))
+                .Select(f => Describe(f, $"{StickerFolder}/{f.Name}", WavFile.TryReadInfo(f.FullName)))
                 .OrderBy(s => s.Sticker));
         // The pen plays songs in the order they were copied.
         sounds.AddRange(new DirectoryInfo(penRoot).EnumerateFiles("*.mp3", FilesOnly)
@@ -73,8 +75,8 @@ public static partial class PenSounds
         return sounds;
     }
 
-    private static PenSound Describe(FileInfo file, string path, TimeSpan? duration) =>
-        new(path, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), duration);
+    private static PenSound Describe(FileInfo file, string path, WavInfo? info) =>
+        new(path, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), info?.Duration, info?.Title);
 
     /// <summary>A short name without diacritics for a song, different from all <paramref name="taken"/> paths.</summary>
     public static string MusicName(string title, IEnumerable<string> taken)

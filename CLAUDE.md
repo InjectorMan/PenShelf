@@ -73,7 +73,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - The pen records IMA ADPCM with 64-byte blocks, which macOS cannot open: `WavFile.DecodeAdpcm` does it. New sounds go through `ISoundTools` (afconvert, for MP3 ffmpeg) and `SoundLevel`, always as 44.1 kHz 16-bit stereo.
 - `ISoundRecorder` records with the microphone (`MacSoundRecorder`: Audio Queue Services over P/Invoke, nothing to install). It is on only between the two clicks in `SoundRecorderViewModel`; the app bundle needs `NSMicrophoneUsageDescription`. Only recordings get their silence cut off.
 - Playing reads the pen, so it is only possible while nothing else does and stops when a transfer starts or the pen is ejected.
-- Names are the app's own (`SoundNotes`, by path and size); the pen knows only numbers.
+- The name of a recording is inside its file (`WavFile.SetTitle`: a LIST/INFO chunk behind the sound), so it travels with the pen and ends when the pen records over it. Naming (`TransferKind.Name`) changes the file in place; the verified copy made before is dropped once it succeeds. Names of MP3 songs stay on this computer (`SoundNotes`), because some pens stumble over ID3 tags.
 
 **Pen file names are validated FAT32 names** (`PenWriter.IsSafePenFileName`), independent of the host OS. On Linux and macOS `\` is a legal character, and that once let `..\x.bnl` through on CI.
 
