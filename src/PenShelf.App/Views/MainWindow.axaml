@@ -68,6 +68,17 @@
                                VerticalAlignment="Center" />
                   </Grid>
                 </RadioButton>
+                <RadioButton Name="SoundsNav" Classes="nav" GroupName="Page" IsChecked="{Binding IsSoundsPage}"
+                             IsVisible="{Binding HasSounds}" AutomationProperties.Name="{loc:Tr SoundsTitle}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Data="M6,12.6 A2.3,1.9 0 1 1 1.4,12.6 A2.3,1.9 0 1 1 6,12.6 Z M15,10.8 A2.3,1.9 0 1 1 10.4,10.8 A2.3,1.9 0 1 1 15,10.8 Z M6,12.6 V3.2 L15,1.2 V10.8 M6,6.2 L15,4.2"
+                          Width="17" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{loc:Tr SoundsTitle}" FontWeight="SemiBold" Margin="10,0,6,0"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding Sounds.CountText}" Classes="secondary"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </RadioButton>
               </StackPanel>
 
               <!-- At the bottom; scrolls when the window is too low for all of it (WCAG 1.4.4). -->
@@ -127,6 +138,9 @@
             <Panel IsVisible="{Binding IsPenPage}">
               <views:PenPanel DataContext="{Binding Pen}" />
             </Panel>
+            <Panel IsVisible="{Binding IsSoundsPage}">
+              <views:SoundsPanel DataContext="{Binding Sounds}" />
+            </Panel>
           </Panel>
         </DockPanel>
 
@@ -138,6 +152,12 @@
             <ContentControl.DataTemplates>
               <DataTemplate DataType="vm:BackupsViewModel">
                 <views:BackupsView />
+              </DataTemplate>
+              <DataTemplate DataType="vm:SoundDetailViewModel">
+                <views:SoundDetailView />
+              </DataTemplate>
+              <DataTemplate DataType="vm:SoundEditorViewModel">
+                <views:SoundEditorView />
               </DataTemplate>
               <DataTemplate DataType="vm:AboutViewModel">
                 <views:AboutView />

@@ -189,4 +189,35 @@
   <data name="BackupsSummary" xml:space="preserve"><value>Backups: {0} · {1} on this computer</value></data>
   <data name="TimeToday" xml:space="preserve"><value>today {0:t}</value></data>
   <data name="TimeYesterday" xml:space="preserve"><value>yesterday {0:t}</value></data>
+  <data name="SoundsTitle" xml:space="preserve"><value>My sounds</value></data>
+  <data name="SoundsStickers" xml:space="preserve"><value>Stickers</value></data>
+  <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Click a sticker, or drop a recording on it. The pen plays it when you tap the green part of the sticker.</value></data>
+  <data name="SoundsMusicHint" xml:space="preserve"><value>Start them with a short press of the power button on the pen. They play in the order you added them.</value></data>
+  <data name="SoundsMusicEmpty" xml:space="preserve"><value>There is no MP3 yet. Drop a song or a recording here.</value></data>
+  <data name="SoundsSummary" xml:space="preserve"><value>Stickers: {0} of {1} · MP3: {2} · {3}</value></data>
+  <data name="SoundAdd" xml:space="preserve"><value>Add a sound…</value></data>
+  <data name="SoundFree" xml:space="preserve"><value>Free</value></data>
+  <data name="SoundUnnamed" xml:space="preserve"><value>Unnamed</value></data>
+  <data name="SoundPlay" xml:space="preserve"><value>Play</value></data>
+  <data name="SoundStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="A11ySoundPlay" xml:space="preserve"><value>Play: {0}</value></data>
+  <data name="A11ySoundStop" xml:space="preserve"><value>Stop: {0}</value></data>
+  <data name="SoundName" xml:space="preserve"><value>Name</value></data>
+  <data name="SoundNameExample" xml:space="preserve"><value>For example Fridge</value></data>
+  <data name="SoundReplace" xml:space="preserve"><value>Replace…</value></data>
+  <data name="SoundNew" xml:space="preserve"><value>New sound</value></data>
+  <data name="SoundNewOfMany" xml:space="preserve"><value>New sound {0} of {1}</value></data>
+  <data name="SoundTarget" xml:space="preserve"><value>Where to</value></data>
+  <data name="SoundTargetFree" xml:space="preserve"><value>{0} · free</value></data>
+  <data name="SoundTargetUsed" xml:space="preserve"><value>{0} · now {1}</value></data>
+  <data name="SoundTargetMusic" xml:space="preserve"><value>MP3 on the pen</value></data>
+  <data name="SoundPreparing" xml:space="preserve"><value>Preparing the sound…</value></data>
+  <data name="SoundLouder" xml:space="preserve"><value>{0} dB louder</value></data>
+  <data name="SoundQuieter" xml:space="preserve"><value>{0} dB quieter</value></data>
+  <data name="SoundReplaces" xml:space="preserve"><value>{0} already has “{1}”. The new sound replaces it; the old one stays in Backups for 30 days.</value></data>
+  <data name="SoundUpload" xml:space="preserve"><value>Upload to the pen</value></data>
+  <data name="SoundUnreadable" xml:space="preserve"><value>This file cannot be read. Try a recording from Voice Memos, MP3, M4A or WAV.</value></data>
+  <data name="SoundNoEncoder" xml:space="preserve"><value>Any sound can go on a sticker, but it cannot be converted to MP3 without the program ffmpeg. Choose a sticker, or a file that already is an MP3.</value></data>
+  <data name="SoundFiles" xml:space="preserve"><value>Sound files</value></data>
 </root>

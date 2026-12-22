@@ -105,6 +105,9 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
     public BackupEntry Entry { get; } = entry;
     public string Title => Entry.Title;
 
+    /// <summary>A sound of the user's own has no cover.</summary>
+    public bool IsSound => Core.Sounds.PenSounds.IsSafePath(Entry.FileName);
+
     private bool _coverRequested;
     private Bitmap? _cover;
 

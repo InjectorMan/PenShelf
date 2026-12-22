@@ -12,6 +12,7 @@ using PenShelf.Core.Images;
 using PenShelf.Core.Library;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Settings;
+using PenShelf.Core.Sounds;
 using PenShelf.Core.Transfers;
 
 namespace PenShelf.App;
@@ -33,6 +34,7 @@ public sealed record AppHostOptions(
     {
         LoggerFactory = AppLog.Factory,
         Updater = new VelopackAppUpdater(AppLog.For("Updates")),
+        Sounds = OperatingSystem.IsMacOS() ? new MacSoundTools() : null,
         Ejector = OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
     };
 
@@ -50,6 +52,9 @@ public sealed record AppHostOptions(
 
     /// <summary>Unmounts a pen; null hides the eject button (the system offers its own way).</summary>
     public IPenEjector? Ejector { get; init; }
+
+    /// <summary>Converts and plays sounds; null hides the page with the user's own sounds.</summary>
+    public ISoundTools? Sounds { get; init; }
 
     /// <summary>Closes the app, so that a downloaded new version can be installed.</summary>
     public Action Exit { get; init; } = () => { };
@@ -103,6 +108,10 @@ public sealed class AppHost : IAsyncDisposable
         var canceled = new CanceledJobs();
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, canceled, options.Ejector);
         uploadTarget.Inner = Pen;
+        if (options.Sounds is { } tools)
+            Sounds = new SoundsViewModel(Pen, _transfers, canceled, overlay,
+                new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, _shell,
+                options.Paths.SoundsDirectory, logs.CreateLogger<SoundsViewModel>());
 
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
@@ -112,9 +121,11 @@ public sealed class AppHost : IAsyncDisposable
         {
             Catalog.ShowProgress(Pen.BookKeysOf(job), percent, text);
             Pen.ShowProgress(job, percent, text);
+            Sounds?.ShowProgress(job, text);
         };
         var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
-        MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout);
+        MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout,
+            Sounds);
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();
@@ -123,6 +134,7 @@ public sealed class AppHost : IAsyncDisposable
 
     public CatalogViewModel Catalog { get; }
     public PenViewModel Pen { get; }
+    public SoundsViewModel? Sounds { get; }
     public PenWatcher Watcher { get; }
     public BackupStore Backups { get; }
     public MainWindowViewModel MainViewModel { get; }
@@ -188,6 +200,7 @@ public sealed class AppHost : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         Loc.LanguageChanged -= _languageChanged;
         MainViewModel.Update.Dispose();
+        Sounds?.Player.Dispose();
         // Cancels a running upload; the writer removes its partial file from the pen.
         await _transfers.DisposeAsync().ConfigureAwait(false);
         await Watcher.DisposeAsync().ConfigureAwait(false);

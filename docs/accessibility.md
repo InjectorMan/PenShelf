@@ -18,6 +18,8 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Enter | Open the book's page on the web |
 | Pen list | Delete | Delete the selected file (asks first, keeps a backup) |
 | | Ctrl+U | Update the selected file to the catalog version |
+| My sounds (macOS) | Enter | Open the sound; on a free sticker choose a file for it |
+| | Delete | Delete the selected sound (asks first, keeps a backup) |
 | Any list | Context menu key, Shift+F10 | Open the row's menu |
 | | Esc | Hide the tooltip with the full title |
 | Backups | Delete | Delete the selected backup |

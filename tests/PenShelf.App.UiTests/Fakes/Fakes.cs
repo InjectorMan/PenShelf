@@ -134,6 +134,16 @@ public sealed class RecordingShell : IDesktopShell
         Folders.Add(path);
         return Task.CompletedTask;
     }
+
+    /// <summary>What the user is going to choose in the file picker.</summary>
+    public IReadOnlyList<string> FilesToPick { get; set; } = [];
+    public int Picks { get; private set; }
+
+    public Task<IReadOnlyList<string>> PickFilesAsync(string typeName, IReadOnlyList<string> extensions, bool several)
+    {
+        Picks++;
+        return Task.FromResult(FilesToPick);
+    }
 }
 
 /// <summary>Offers a new version of the app without any network or installer.</summary>

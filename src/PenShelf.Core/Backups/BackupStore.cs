@@ -78,7 +78,7 @@ public sealed class BackupStore
     public async Task<BackupEntry> CreateAsync(string penRoot, string fileName, BackupInfo info,
         IProgress<long>? progress, CancellationToken ct)
     {
-        if (!PenWriter.IsSafePenFileName(fileName))
+        if (!PenWriter.IsSafePenPath(fileName))
             throw new InvalidDataException($"Refusing to back up unexpected file name '{fileName}'.");
         var source = Path.Combine(penRoot, fileName);
         Directory.CreateDirectory(_dir);

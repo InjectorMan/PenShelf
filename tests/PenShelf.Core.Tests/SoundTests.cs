@@ -1,0 +1,342 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using PenShelf.Core.Backups;
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Library;
+using PenShelf.Core.Pen;
+using PenShelf.Core.Sounds;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.Core.Tests;
+
+public sealed class SoundTests : IDisposable
+{
+    /// <summary>A short tone in the format the pen records in, made by ffmpeg.</summary>
+    private const string PenRecording =
+        "UklGRvQAAABXQVZFZm10IBQAAAARAAEAgD4AAA4hAABAAAQAAgB5AGZhY3QEAAAAQAEAAGRhdGHAAAAAAAAAAHd3dzeAiKm6vKy7upqIIjVFQzMk" +
+        "IxKBqevby7usq6qIIEQ0RDM0MhIBqNvM27qsq5qJEENUMyVDIhIBmCMOKgDbvLy8u6yZiCE0RUMzJCMSgajMvL3Lu6uqiSFjNDVDMyMjAZnMzMus" +
+        "u6ypiRBDYzMlQyISEZjKvL28y7rF8i8AmgggU0RDMyQjIgCp28y8y7urm4kgRERDJDMkIQCYyszLrLusqYlwJ4CAgICAgICAgICAgIAIgAgIgAiA";
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "penshelf-sound-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
+    private readonly string _pen;
+
+    public SoundTests()
+    {
+        _paths = new AppPaths(Path.Combine(_dir, "app"));
+        _pen = Path.Combine(_dir, "pen");
+        Directory.CreateDirectory(_pen);
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private PenDrive Pen => new(_pen, "ALBI", 1_000_000_000, 500_000_000);
+
+    private string Local(string name, byte[] data)
+    {
+        var path = Path.Combine(_dir, name);
+        File.WriteAllBytes(path, data);
+        return path;
+    }
+
+    private string OnPen(string path, byte[] data)
+    {
+        var file = Path.Combine(_pen, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, data);
+        return file;
+    }
+
+    /// <summary>A 16-bit PCM file with a tone, optionally followed by silence.</summary>
+    private string Tone(string name, double amplitude, int channels = 1, double seconds = 1, double silence = 0, int rate = 44100)
+    {
+        var frames = (int)(seconds * rate);
+        var data = new byte[(frames + (int)(silence * rate)) * channels * 2];
+        for (var i = 0; i < frames; i++)
+            for (var c = 0; c < channels; c++)
+                BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan((i * channels + c) * 2),
+                    (short)(Math.Sin(i * 2 * Math.PI * 440 / rate) * amplitude * 32767));
+        var path = Path.Combine(_dir, name);
+        using var file = File.Create(path);
+        using var writer = new BinaryWriter(file);
+        writer.Write("RIFF"u8); writer.Write(36 + data.Length); writer.Write("WAVEfmt "u8); writer.Write(16);
+        writer.Write((short)1); writer.Write((short)channels); writer.Write(rate); writer.Write(rate * channels * 2);
+        writer.Write((short)(channels * 2)); writer.Write((short)16); writer.Write("data"u8); writer.Write(data.Length);
+        writer.Write(data);
+        return path;
+    }
+
+    private static short[] Samples(string path)
+    {
+        var info = WavFile.TryReadInfo(path)!;
+        var bytes = File.ReadAllBytes(path).AsSpan((int)info.DataStart, (int)info.DataLength);
+        var samples = new short[bytes.Length / 2];
+        for (var i = 0; i < samples.Length; i++) samples[i] = BinaryPrimitives.ReadInt16LittleEndian(bytes[(i * 2)..]);
+        return samples;
+    }
+
+    // --- places on the pen -----------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("Rec/Rec306.wav", true)]
+    [InlineData("REC/REC306.WAV", true)]
+    [InlineData("song.mp3", true)]
+    [InlineData("Rec/Rec30.wav", false)]
+    [InlineData("Rec/Rec3061.wav", false)]
+    [InlineData("Rec/song.wav", false)]
+    [InlineData("Rec/../Rec306.wav", false)]
+    [InlineData("Rec\\Rec306.wav", false)]
+    [InlineData("Rec306.wav", false)]
+    [InlineData("Rec/song.mp3", false)]
+    [InlineData("..\\song.mp3", false)]
+    [InlineData("../song.mp3", false)]
+    [InlineData("._song.mp3", false)]
+    [InlineData("UpdateA.chp", false)]
+    public void OnlyPlacesOfSounds_AreSafe(string path, bool safe)
+    {
+        Assert.Equal(safe, PenSounds.IsSafePath(path));
+        Assert.Equal(safe, PenWriter.IsSafePenPath(path));
+        Assert.False(PenWriter.IsSafePenFileName(path)); // the catalog must still offer books only
+    }
+
+    [Fact]
+    public void StickerPath_AndItsNumber_BelongTogether()
+    {
+        Assert.Equal("Rec/Rec306.wav", PenSounds.StickerPath(306));
+        Assert.Equal(306, PenSounds.StickerOf("Rec/Rec306.wav"));
+        Assert.Equal(7, PenSounds.StickerOf(PenSounds.StickerPath(7)));
+        Assert.Null(PenSounds.StickerOf("song.mp3"));
+    }
+
+    [Theory]
+    [InlineData("Žluťoučký kůň", "Zlutoucky.mp3")]
+    [InlineData("Dobrou noc", "Dobrou_noc.mp3")]
+    [InlineData("Żółw", "Zolw.mp3")]
+    [InlineData("a/b:c?", "abc.mp3")]
+    [InlineData("🎵", "sound.mp3")]
+    [InlineData("  ", "sound.mp3")]
+    public void MusicName_IsShortAndPlain(string title, string expected)
+    {
+        Assert.Equal(expected, PenSounds.MusicName(title, []));
+        Assert.True(PenSounds.IsSafePath(expected));
+    }
+
+    [Fact]
+    public void MusicName_AvoidsTheTakenOnes()
+    {
+        Assert.Equal("Kouzelnic2.mp3", PenSounds.MusicName("Kouzelníci", ["kouzelnici.mp3"]));
+        Assert.Equal("sound3.mp3", PenSounds.MusicName("", ["sound.mp3", "sound2.mp3"]));
+    }
+
+    [Fact]
+    public void Reading_ListsStickersByNumber_AndSongsInTheOrderOfPlaying()
+    {
+        OnPen("Rec/Rec302.wav", Convert.FromBase64String(PenRecording));
+        OnPen("Rec/Rec301.wav", [1, 2, 3]); // damaged: still listed, only without its length
+        OnPen("Rec/note.wav", [1]);
+        File.SetLastWriteTimeUtc(OnPen("a.mp3", [1, 2]), new DateTime(2026, 12, 22));
+        File.SetLastWriteTimeUtc(OnPen("b.mp3", [1]), new DateTime(2026, 12, 21));
+        OnPen("._b.mp3", [1]);
+        OnPen("atlas_1978.bnl", [1]);
+
+        var content = PenContentReader.Read(Pen);
+
+        Assert.Equal(["Rec/Rec301.wav", "Rec/Rec302.wav", "b.mp3", "a.mp3"], content.Sounds.Select(s => s.Path));
+        Assert.Equal([301, 302, null, null], content.Sounds.Select(s => s.Sticker));
+        Assert.Null(content.Sounds[0].Duration);
+        Assert.Equal(363 / 16000.0, content.Sounds[1].Duration!.Value.TotalSeconds, 4);
+        Assert.Single(content.Files);
+    }
+
+    [Fact]
+    public void Reading_APenWithoutTheFolder_IsFine() => Assert.Empty(PenContentReader.Read(Pen).Sounds);
+
+    // --- recordings of the pen and loudness ----------------------------------------------------------
+
+    [Fact]
+    public void RecordingOfThePen_IsDecodedLikeFfmpegDoes()
+    {
+        var source = Local("rec.wav", Convert.FromBase64String(PenRecording));
+        var target = Path.Combine(_dir, "pcm.wav");
+        Assert.True(WavFile.IsPenRecording(source));
+
+        WavFile.DecodeAdpcm(source, target);
+
+        Assert.False(WavFile.IsPenRecording(target));
+        var info = WavFile.TryReadInfo(target)!;
+        Assert.Equal((WavInfo.Pcm, 1, 16000, 16), (info.Format, info.Channels, info.SampleRate, info.BitsPerSample));
+        Assert.Equal("12ea155ad69e5f4efecdb29554fb5c2626a4616311646ab93110b1c5ed8dff56",
+            Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(target).AsSpan((int)info.DataStart))));
+    }
+
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { 82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69 })] // RIFF....WAVE and nothing else
+    public void NonsenseIsNotAWavFile(byte[] data)
+    {
+        var path = Local("x.wav", data);
+        Assert.Null(WavFile.TryReadInfo(path));
+        Assert.False(WavFile.IsPenRecording(path));
+        Assert.Throws<InvalidDataException>(() => WavFile.DecodeAdpcm(path, path + ".out"));
+        Assert.Throws<InvalidDataException>(() => SoundLevel.Normalize(path, path + ".out"));
+    }
+
+    [Theory]
+    [InlineData(0.02)]
+    [InlineData(0.1)]
+    [InlineData(0.6)]
+    public void QuietAndLoudSounds_EndUpEquallyLoud(double amplitude)
+    {
+        var target = Path.Combine(_dir, "out.wav");
+        // The silence at the end must not make it seem quieter than it is.
+        var gain = SoundLevel.Normalize(Tone("in.wav", amplitude, seconds: 2, silence: 2), target);
+
+        var info = WavFile.TryReadInfo(target)!;
+        Assert.Equal((2, 44100), (info.Channels, info.SampleRate));
+        Assert.Equal(4, info.Duration.TotalSeconds, 2);
+        var samples = Samples(target).Take(2 * 44100 * 2).ToList();
+        var loudness = 10 * Math.Log10(2 * samples.Average(s => s / 32768.0 * s / 32768.0)) - 0.691;
+        Assert.InRange(loudness, SoundLevel.Target - 0.5, SoundLevel.Target + 0.5);
+        Assert.Equal(amplitude < 0.3, gain > 0);
+    }
+
+    [Fact]
+    public void Peaks_AreNeverCut()
+    {
+        // One loud knock in a quiet recording: the voice gets louder, the knock stays below the limit.
+        var source = Tone("in.wav", 0.01, seconds: 5);
+        var info = WavFile.TryReadInfo(source)!;
+        using (var file = File.OpenWrite(source))
+        {
+            file.Position = info.DataStart + 1000;
+            for (var i = 0; i < 20; i++) file.Write([0xFF, 0x7F]);
+        }
+        var target = Path.Combine(_dir, "out.wav");
+
+        SoundLevel.Normalize(source, target);
+
+        Assert.InRange(Samples(target).Max(s => Math.Abs((int)s)), 30000, 32200);
+    }
+
+    [Fact]
+    public void Silence_StaysSilence()
+    {
+        var target = Path.Combine(_dir, "out.wav");
+        Assert.Equal(0, SoundLevel.Normalize(Tone("in.wav", 0, channels: 2), target));
+        Assert.All(Samples(target), s => Assert.Equal(0, s));
+    }
+
+    // --- names ------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Names_SurviveARestart_AndBelongToOneRecording()
+    {
+        var sound = new PenSound("Rec/Rec306.wav", 1000, default);
+        new SoundNotes(_paths).Save(new SoundNote(sound.Path, sound.Size, " Lednice ", TimeSpan.FromSeconds(3)));
+
+        var notes = new SoundNotes(_paths);
+        Assert.Equal(("Lednice", TimeSpan.FromSeconds(3)), (notes.Find(sound)!.Title, notes.Find(sound)!.Duration));
+        // The pen recorded something else for the same sticker.
+        Assert.Null(notes.Find(sound with { Size = 2000 }));
+
+        notes.Save(new SoundNote(sound.Path, sound.Size, ""));
+        Assert.Null(new SoundNotes(_paths).Find(sound));
+    }
+
+    [Fact]
+    public void DamagedNames_AreForgotten_NotFatal()
+    {
+        Directory.CreateDirectory(_paths.Root);
+        File.WriteAllText(_paths.SoundNotesFile, "{ nonsense");
+        var notes = new SoundNotes(_paths);
+        Assert.Null(notes.Find(new PenSound("song.mp3", 1, default)));
+        notes.Save(new SoundNote("song.mp3", 1, "Song"));
+        Assert.NotNull(new SoundNotes(_paths).Find(new PenSound("song.mp3", 1, default)));
+    }
+
+    // --- transfers ----------------------------------------------------------------------------------
+
+    private sealed class NoDownloads : IBookDownloader
+    {
+        public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct) =>
+            throw new InvalidOperationException("A sound must not download anything.");
+    }
+
+    private sealed class BrokenWriter(PenWriter inner, string failsFor) : IPenFileWriter
+    {
+        public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+            Action? onVerifying, CancellationToken ct) =>
+            sourcePath == failsFor
+                ? throw new ChecksumMismatchException("broken")
+                : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+
+        public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => inner.DeleteAsync(penRoot, fileName, ct);
+    }
+
+    private static async Task<TransferJob> FinishAsync(TransferJob? job)
+    {
+        Assert.NotNull(job);
+        for (var i = 0; !job.IsFinished && i < 500; i++) await Task.Delay(10);
+        Assert.True(job.IsFinished);
+        return job;
+    }
+
+    [Fact]
+    public async Task Sound_IsWrittenToItsPlace_EvenWithoutTheFolder()
+    {
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), new BackupStore(_paths));
+        var local = Local("a.wav", [1, 2, 3]);
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(local, "Rec/Rec306.wav"), "Lednice"));
+
+        Assert.Equal((TransferState.Done, false), (job.State, job.CanUndo));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(_pen, "Rec/Rec306.wav")));
+        Assert.Equal(["Rec306.wav"], Directory.GetFiles(Path.Combine(_pen, "Rec")).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task ReplacedSound_IsBackedUp_AndCanBePutBack()
+    {
+        var backups = new BackupStore(_paths);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), backups);
+        var file = OnPen("Rec/Rec306.wav", [9, 9]);
+        var old = new PenFileRef("Rec/Rec306.wav", "Stará");
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(Local("a.wav", [1, 2, 3]), old.FileName), "Nová", old));
+
+        Assert.Equal((TransferState.Done, true), (job.State, job.CanUndo));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(file));
+        var backup = Assert.Single(backups.List());
+        Assert.Equal(("Stará", "Rec/Rec306.wav", BackupReason.Replaced), (backup.Title, backup.FileName, backup.Reason));
+
+        await FinishAsync(queue.EnqueueDelete(Pen, new PenFileRef("Rec/Rec306.wav", "Nová"), 3));
+        await FinishAsync(queue.EnqueueRestore(Pen, backup));
+        Assert.Equal([9, 9], File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public async Task WhenTheNewSoundFails_TheOldOneComesBack()
+    {
+        var local = Local("a.wav", [1, 2, 3]);
+        await using var queue = new TransferQueue(new NoDownloads(), new BrokenWriter(new PenWriter(), local), new BackupStore(_paths));
+        var file = OnPen("Rec/Rec306.wav", [9, 9]);
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(local, "Rec/Rec306.wav"), "Nová",
+            new PenFileRef("Rec/Rec306.wav", "Stará")));
+
+        Assert.Equal(TransferState.Failed, job.State);
+        Assert.Equal([9, 9], File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public async Task AnUnexpectedSound_IsNeverOverwritten()
+    {
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), new BackupStore(_paths));
+        var file = OnPen("Rec/Rec306.wav", [9, 9]); // recorded since the app last looked
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(Local("a.wav", [1, 2, 3]), "Rec/Rec306.wav"), "Nová"));
+
+        Assert.Equal(TransferError.NameConflict, job.Error);
+        Assert.Equal([9, 9], File.ReadAllBytes(file));
+    }
+}

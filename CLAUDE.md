@@ -68,6 +68,12 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
 
+**Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, macOS only: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
+- `PenSounds.IsSafePath` is the only door for these paths; `PenWriter`, `BackupStore` and the queue (`TransferKind.Sound`) accept nothing else besides books.
+- The pen records IMA ADPCM with 64-byte blocks, which macOS cannot open: `WavFile.DecodeAdpcm` does it. New sounds go through `ISoundTools` (afconvert, for MP3 ffmpeg) and `SoundLevel`, always as 44.1 kHz 16-bit stereo.
+- Playing reads the pen, so it is only possible while nothing else does and stops when a transfer starts or the pen is ejected.
+- Names are the app's own (`SoundNotes`, by path and size); the pen knows only numbers.
+
 **Pen file names are validated FAT32 names** (`PenWriter.IsSafePenFileName`), independent of the host OS. On Linux and macOS `\` is a legal character, and that once let `..\x.bnl` through on CI.
 
 **UI patterns:**

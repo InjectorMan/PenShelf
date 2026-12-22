@@ -21,7 +21,7 @@
 
   <!-- Filter label above a list: a quiet pill, inverted and with a check mark in the text when selected
        (the state is never carried by color alone, WCAG 1.4.1). -->
-  <Style Selector="ToggleButton.chip">
+  <Style Selector=":is(ToggleButton).chip">
     <Setter Property="Margin" Value="0,0,4,4" />
     <!-- The outer 2px border is the keyboard focus ring, so the chip does not change size when focused. -->
     <Setter Property="Padding" Value="13,5" />
@@ -44,21 +44,21 @@
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector="ToggleButton.chip TextBlock">
+  <Style Selector=":is(ToggleButton).chip TextBlock">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipText}" />
   </Style>
-  <Style Selector="ToggleButton.chip:pointerover /template/ Border#PART_Chip">
+  <Style Selector=":is(ToggleButton).chip:pointerover /template/ Border#PART_Chip">
     <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
   </Style>
-  <Style Selector="ToggleButton.chip:checked /template/ Border#PART_Chip">
+  <Style Selector=":is(ToggleButton).chip:checked /template/ Border#PART_Chip">
     <Setter Property="Background" Value="{DynamicResource PenShelf.ChipSelected}" />
   </Style>
-  <Style Selector="ToggleButton.chip:checked TextBlock">
+  <Style Selector=":is(ToggleButton).chip:checked TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.ChipSelectedText}" />
   </Style>
   <!-- Keyboard focus (WCAG 2.4.7): a ring in the text color around the chip. -->
-  <Style Selector="ToggleButton.chip:focus-visible">
+  <Style Selector=":is(ToggleButton).chip:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
   </Style>
 
@@ -347,6 +347,61 @@
   <Style Selector="Button.icon:pointerover Path">
     <Setter Property="Stroke" Value="{DynamicResource PenShelf.ErrorText}" />
   </Style>
+  <!-- Plays and stops a sound. -->
+  <Style Selector="Button.play">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.play.large">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="CornerRadius" Value="22" />
+  </Style>
+  <Style Selector="Button.play /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
+  </Style>
+  <Style Selector="Button.play:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+  </Style>
+  <Style Selector="Button.play Path">
+    <Setter Property="Fill" Value="{DynamicResource PenShelf.AccentText}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.play:disabled Path">
+    <Setter Property="Fill" Value="{DynamicResource PenShelf.SecondaryText}" />
+  </Style>
+
+  <!-- The sheet of stickers: a used one looks like a card, a free one like an empty place. -->
+  <Style Selector="ListBox.sheet ListBoxItem">
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.sticker">
+    <Setter Property="Height" Value="104" />
+    <Setter Property="Padding" Value="12,6,8,9" />
+    <Setter Property="CornerRadius" Value="13" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.StickerFree}" />
+  </Style>
+  <Style Selector="Border.sticker.used">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.StackEdge}" />
+  </Style>
+  <Style Selector="Border.sticker.playing, ListBoxItem.drop Border.sticker">
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.AccentText}" />
+  </Style>
+  <Style Selector="TextBlock.busy">
+    <Setter Property="Foreground" Value="{DynamicResource PenShelf.AccentText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
   <!-- The photos of the books have a white background, so the tile is white in every theme. -->
   <Style Selector="Border.cover">
     <Setter Property="Background" Value="#FFFFFF" />
@@ -389,6 +444,8 @@
        Theming/PlaceholderContrast, which removes the template's Opacity). -->
   <Style Selector="TextBox">
     <Setter Property="PlaceholderForeground" Value="{DynamicResource PenShelf.SecondaryText}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource PenShelf.Primary}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource PenShelf.PrimaryText}" />
   </Style>
   <!-- Status text the narrator reads out when it changes, without moving the focus (WCAG 4.1.3). -->
   <Style Selector="TextBlock.live">

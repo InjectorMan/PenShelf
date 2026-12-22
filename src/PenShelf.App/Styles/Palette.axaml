@@ -5,12 +5,14 @@
        4.5:1 for text (1.4.3), 3:1 for chip outlines and the dialog border (1.4.11).
        Badge.*: fill behind BadgeText on the rows of the pen page, the same in light and dark.
        Sidebar, NavSelected, Surface: the sidebar, the page picked in it and the card of the pen.
+       StickerFree: the place of a sticker without a sound; the used ones are on Surface.
        StackNear, StackFar, StackEdge: the waiting transfers peeking out behind the running one; no text on them.
        Primary: the one action a card asks for (upload). Notice, UpdateButton: newer versions, nothing else is orange.
        Chip, ChipSelected: filter labels; the count and the check mark carry the state, not a color.
        High contrast (ContrastTheme): one foreground color for everything; the state is in the text, not the color. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#F3F6F5" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#DFE7E4" />
       <SolidColorBrush x:Key="PenShelf.Danger" Color="#C62828" />
@@ -56,6 +58,7 @@
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#858585" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#1C2321" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#1F2725" />
       <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#33403C" />
       <SolidColorBrush x:Key="PenShelf.Danger" Color="#C62828" />
@@ -101,6 +104,7 @@
       <SolidColorBrush x:Key="PenShelf.DialogBorder" Color="#8A8A8A" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastDark}">
+      <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Danger" Color="#FFFFFF" />
@@ -146,6 +150,7 @@
       <SolidColorBrush x:Key="PenShelf.ErrorText" Color="#FFFF00" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="{x:Static theme:ContrastTheme.HighContrastLight}">
+      <SolidColorBrush x:Key="PenShelf.StickerFree" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Dialog" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.DialogEdge" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Danger" Color="#000000" />

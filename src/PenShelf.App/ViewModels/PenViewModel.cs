@@ -93,6 +93,18 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     public string? TargetName => SelectedPen?.DisplayName;
 
+    /// <summary>The shown pen was read again, or is gone.</summary>
+    public event EventHandler? ContentChanged;
+
+    /// <summary>The content of the selected pen is known; stays so while the same pen is read again.</summary>
+    public bool HasContent => _content is not null && _filesRoot == SelectedPen?.Root;
+
+    /// <summary>The user's own sounds on the pen.</summary>
+    public IReadOnlyList<Core.Sounds.PenSound> Sounds => HasContent ? _content!.Sounds : [];
+
+    /// <summary>Lets go of the files on the pen (a sound may be playing).</summary>
+    public Func<Task>? BeforeEject { get; set; }
+
     public UploadAvailability Check(Core.Catalog.Book book)
     {
         if (SelectedPen is not { } pen) return UploadAvailability.NoPen;
@@ -287,6 +299,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         CancelMatching(); // an open file would keep the pen busy
         _ejectFailed = false;
         IsEjecting = true;
+        if (BeforeEject is { } release) await release();
         var ejected = await _ejector.EjectAsync(pen.Root);
         _ejected = ejected;
         _ejectFailed = !ejected;
@@ -486,6 +499,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     {
         if (oldValue?.Root != newValue?.Root) ForgetMatches();
         RaiseChanged();
+        if (oldValue?.Root != newValue?.Root && newValue is not null) ContentChanged?.Invoke(this, EventArgs.Empty);
         if (newValue is null)
         {
             ShowNoPen();
@@ -522,6 +536,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             _allFiles = content.Files.OrderBy(f => f.Name, comparer)
                 .Select(f => known.GetValueOrDefault(f) ?? new PenFileViewModel(f, _covers, this)).ToList();
             _filesRoot = pen.Root;
+            ContentChanged?.Invoke(this, EventArgs.Empty);
 
             UpdateCapacity(content);
             SetMessage(_allFiles.Count == 0 ? "PenNoBooks" : null);
@@ -622,6 +637,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         ApplyFilter();
         SetMessage("PenDisconnected");
         State = PenPanelState.Error;
+        ContentChanged?.Invoke(this, EventArgs.Empty);
         // The pen most likely vanished; let the watcher notice without waiting for the next tick.
         _ = _watcher.CheckNowAsync();
     }
@@ -639,5 +655,6 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         ApplyFilter();
         SetMessage(_ejected ? "PenEjected" : "PenNotConnected");
         State = PenPanelState.NoPen;
+        ContentChanged?.Invoke(this, EventArgs.Empty);
     }
 }

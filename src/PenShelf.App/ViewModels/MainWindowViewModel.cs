@@ -8,11 +8,13 @@ public enum AppPage
 {
     Library,
     Pen,
+    Sounds,
 }
 
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
-    LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout)
+    LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout,
+    SoundsViewModel? sounds = null)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
@@ -20,11 +22,14 @@ public sealed partial class MainWindowViewModel(
     public CatalogPickerViewModel CatalogPicker { get; } = catalogPicker;
     public UpdateViewModel Update { get; } = update;
     public PenViewModel Pen { get; } = pen;
+    /// <summary>The user's own sounds; null where the system has no tools for them.</summary>
+    public SoundsViewModel? Sounds { get; } = sounds;
+    public bool HasSounds => Sounds is not null;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLibrary), nameof(IsPenPage))]
+    [NotifyPropertyChangedFor(nameof(IsLibrary), nameof(IsPenPage), nameof(IsSoundsPage))]
     public partial AppPage Page { get; set; } = AppPage.Library;
 
     // Two-way for the radio buttons of the sidebar: the one being unchecked must not clear the page.
@@ -39,6 +44,15 @@ public sealed partial class MainWindowViewModel(
         get => Page == AppPage.Pen;
         set { if (value) Page = AppPage.Pen; }
     }
+
+    public bool IsSoundsPage
+    {
+        get => Page == AppPage.Sounds;
+        set { if (value) Page = AppPage.Sounds; }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSounds))]
+    private void ShowSounds() => Page = AppPage.Sounds;
 
     [RelayCommand]
     private void ShowLibrary() => Page = AppPage.Library;
@@ -84,6 +98,7 @@ public sealed partial class MainWindowViewModel(
         Catalog.RefreshTexts();
         CatalogPicker.RefreshTexts();
         Pen.RefreshTexts();
+        Sounds?.RefreshTexts();
         Transfers.RefreshTexts();
         Update.RefreshTexts();
         if (Language.Selected != Localization.Loc.Current) Language.Selected = Localization.Loc.Current;

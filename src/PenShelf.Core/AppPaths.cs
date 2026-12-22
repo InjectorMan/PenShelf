@@ -25,6 +25,10 @@ public sealed class AppPaths(string root)
     public string BooksDirectory => Path.Combine(Root, "books");
     /// <summary>Verified copies of files deleted from or replaced on a pen (see <c>BackupStore</c>).</summary>
     public string BackupsDirectory => Path.Combine(Root, "backups");
+    /// <summary>Sounds being prepared for the pen; emptied on every start.</summary>
+    public string SoundsDirectory => Path.Combine(Root, "sounds");
+    /// <summary>What the user calls the sounds on the pen (see <c>SoundNotes</c>).</summary>
+    public string SoundNotesFile => Path.Combine(Root, "sounds.json");
     /// <summary>Diagnostic logs and crash reports; they stay on this computer unless the user sends them.</summary>
     public string LogsDirectory => Path.Combine(Root, "logs");
     /// <summary>User choices that survive a restart, such as the UI language and the catalog (see <c>UserSettingsStore</c>).</summary>

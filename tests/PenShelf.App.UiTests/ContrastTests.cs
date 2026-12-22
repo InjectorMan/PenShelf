@@ -84,7 +84,7 @@ public sealed class ContrastTests
             ("ChipText", ["Chip", "Quiet", "QuietHover"]),
             ("ChipSelectedText", ["ChipSelected"]),
             ("DangerText", ["Danger", "DangerHover"]),
-            ("SecondaryText", ["Sidebar", "NavSelected", "Surface", "CardHover"]),
+            ("SecondaryText", ["Sidebar", "NavSelected", "Surface", "CardHover", "StickerFree", "Quiet"]),
         ];
         foreach (var (text, backgrounds) in pairs)
             foreach (var on in backgrounds) Check($"{text} on {on}", Palette(text), Palette(on), Text);

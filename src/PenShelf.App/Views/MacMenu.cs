@@ -52,6 +52,7 @@ public static class MacMenu
             Group("MenuView",
                 Entry("CatalogHeader", vm.ShowLibraryCommand, Key.D1),
                 Entry("PenPanelTitle", vm.ShowPenCommand, Key.D2),
+                Entry("SoundsTitle", vm.ShowSoundsCommand, Key.D3),
                 new NativeMenuItemSeparator(),
                 Entry("RefreshButton", vm.RefreshAllCommand, Key.R),
                 new NativeMenuItemSeparator(),

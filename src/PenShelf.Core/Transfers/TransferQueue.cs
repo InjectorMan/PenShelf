@@ -16,6 +16,8 @@ public enum TransferKind
     Delete,
     /// <summary>Writes a backup back to the pen.</summary>
     Restore,
+    /// <summary>Writes a sound of the user's own; the one it replaces is backed up.</summary>
+    Sound,
 }
 
 public enum TransferState
@@ -46,7 +48,10 @@ public enum TransferError
 /// <summary>A file on the pen together with the name it is shown under (the matched book title or the file name).</summary>
 public sealed record PenFileRef(string FileName, string Title);
 
-/// <summary>One request for the pen: upload or update a book, delete a file, or restore a backup.</summary>
+/// <summary>A prepared sound on this computer and where it belongs on the pen (see <c>PenSounds</c>).</summary>
+public sealed record SoundFile(string LocalPath, string PenPath);
+
+/// <summary>One request for the pen: upload or update a book or a sound, delete a file, or restore a backup.</summary>
 public sealed class TransferJob
 {
     private readonly CancellationTokenSource _cts = new();
@@ -73,6 +78,8 @@ public sealed class TransferJob
     public PenFileRef? Target { get; private init; }
     /// <summary>The backup to write back (<see cref="TransferKind.Restore"/> only).</summary>
     public BackupEntry? Source { get; private init; }
+    /// <summary>The sound to write (<see cref="TransferKind.Sound"/> only).</summary>
+    public SoundFile? Sound { get; private init; }
 
     /// <summary>Backups taken by this job, in order; restoring them undoes the job.</summary>
     public IReadOnlyList<BackupEntry> Backups
@@ -110,6 +117,11 @@ public sealed class TransferJob
 
     internal static TransferJob ForDelete(PenDrive pen, PenFileRef file, long size) =>
         new(TransferKind.Delete, pen, file.Title, size) { Target = file };
+
+    internal static TransferJob ForSound(PenDrive pen, SoundFile sound, string title, IReadOnlyList<PenFileRef> replaces) =>
+        new(TransferKind.Sound, pen, title, SizeOf(sound.LocalPath)) { Sound = sound, Replaces = replaces };
+
+    private static long SizeOf(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : 0;
 
     internal static TransferJob ForRestore(PenDrive pen, BackupEntry backup) =>
         new(TransferKind.Restore, pen, backup.Title, backup.Size) { Source = backup };
@@ -167,6 +179,7 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         TransferKind.Delete => [job.Target!.FileName],
         TransferKind.Restore => [job.Source!.FileName],
+        TransferKind.Sound => [job.Sound!.PenPath, .. job.Replaces.Select(r => r.FileName)],
         _ => job.Replaces.Select(r => r.FileName),
     };
 
@@ -187,6 +200,17 @@ public sealed class TransferQueue : IAsyncDisposable
         RequireBackups();
         return Add(TransferJob.ForDelete(pen, file, size), j => j.Kind == TransferKind.Delete &&
             j.Pen.Root == pen.Root && string.Equals(j.Target!.FileName, file.FileName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Writes a prepared sound to the pen; null when something already waits to be done with the file. What was there
+    /// (<paramref name="replaces"/>) is backed up first. The local file must stay until the job is finished.
+    /// </summary>
+    public TransferJob? EnqueueSound(PenDrive pen, SoundFile sound, string title, PenFileRef? replaces = null)
+    {
+        if (replaces is not null) RequireBackups();
+        return Add(TransferJob.ForSound(pen, sound, title, replaces is null ? [] : [replaces]),
+            j => j.Pen.Root == pen.Root && TouchedFiles(j).Contains(sound.PenPath, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>Writes a backup back to the pen under its original name; null when it is already waiting.</summary>
@@ -247,6 +271,12 @@ public sealed class TransferQueue : IAsyncDisposable
                 case TransferKind.Restore:
                     await RestoreAsync(job, ct).ConfigureAwait(false);
                     break;
+                case TransferKind.Sound when job.Replaces.Count > 0:
+                    await ReplaceOldFirstAsync(job, WriteSoundAsync, ct).ConfigureAwait(false);
+                    break;
+                case TransferKind.Sound:
+                    await WriteSoundAsync(job, ct).ConfigureAwait(false);
+                    break;
             }
             job.State = TransferState.Done;
             _log.LogInformation("{Kind} of {Title} on {Pen} done", job.Kind, job.Title, job.Pen.Root);
@@ -285,7 +315,7 @@ public sealed class TransferQueue : IAsyncDisposable
         var newNames = job.Book!.Files.Select(f => f.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (job.Replaces.Any(r => newNames.Contains(r.FileName)))
         {
-            await ReplaceOldFirstAsync(job, ct).ConfigureAwait(false);
+            await ReplaceOldFirstAsync(job, WriteBookAsync, ct).ConfigureAwait(false);
             return;
         }
 
@@ -295,7 +325,7 @@ public sealed class TransferQueue : IAsyncDisposable
         }
         catch (InsufficientSpaceException e) when (e.OnPen && job.Replaces.Count > 0)
         {
-            await ReplaceOldFirstAsync(job, ct).ConfigureAwait(false);
+            await ReplaceOldFirstAsync(job, WriteBookAsync, ct).ConfigureAwait(false);
             return;
         }
 
@@ -304,14 +334,15 @@ public sealed class TransferQueue : IAsyncDisposable
             await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, CancellationToken.None).ConfigureAwait(false);
     }
 
-    private async Task ReplaceOldFirstAsync(TransferJob job, CancellationToken ct)
+    private async Task ReplaceOldFirstAsync(TransferJob job, Func<TransferJob, CancellationToken, Task> write,
+        CancellationToken ct)
     {
         var removed = new List<BackupEntry>();
         try
         {
             foreach (var old in job.Replaces)
                 removed.Add(await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, ct).ConfigureAwait(false));
-            await WriteBookAsync(job, ct).ConfigureAwait(false);
+            await write(job, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -331,6 +362,14 @@ public sealed class TransferQueue : IAsyncDisposable
             }
             throw;
         }
+    }
+
+    private async Task WriteSoundAsync(TransferJob job, CancellationToken ct)
+    {
+        Set(job, TransferState.Copying, 0, new FileInfo(job.Sound!.LocalPath).Length);
+        var outcome = await _writer.WriteAsync(job.Pen.Root, job.Sound.LocalPath, job.Sound.PenPath, Progress(job),
+            () => Set(job, TransferState.Verifying, job.PhaseBytes), ct).ConfigureAwait(false);
+        job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
     }
 
     private async Task WriteBookAsync(TransferJob job, CancellationToken ct)

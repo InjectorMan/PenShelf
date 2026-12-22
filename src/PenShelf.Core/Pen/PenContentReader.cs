@@ -1,3 +1,5 @@
+using PenShelf.Core.Sounds;
+
 namespace PenShelf.Core.Pen;
 
 public sealed record PenFile(string Name, long Size, DateTimeOffset LastWriteTime);
@@ -8,6 +10,9 @@ public sealed record PenContent(
     long FreeBytes,
     bool UpdateFilePresent)
 {
+    /// <summary>The user's own recordings and songs.</summary>
+    public IReadOnlyList<PenSound> Sounds { get; init; } = [];
+
     public long BooksBytes => Files.Sum(f => f.Size);
     public long UsedBytes => Math.Max(0, TotalBytes - FreeBytes);
 }
@@ -32,7 +37,10 @@ public static class PenContentReader
     public static Task<PenContent> ReadAsync(PenDrive pen, CancellationToken ct = default) =>
         Task.Run(() => Read(pen), ct);
 
-    /// <summary>Lists the books in the pen's root. Only directory metadata is read, never file contents.</summary>
+    /// <summary>
+    /// Lists the books in the pen's root and the user's own sounds. Only directory metadata and the headers of the
+    /// recordings are read, never whole files.
+    /// </summary>
     public static PenContent Read(PenDrive pen)
     {
         try
@@ -50,7 +58,7 @@ public static class PenContentReader
                 .Any(f => f.Name.Equals(UpdateFileName, StringComparison.OrdinalIgnoreCase));
 
             var (total, free) = ReadSpace(pen);
-            return new PenContent(files, total, free, updatePending);
+            return new PenContent(files, total, free, updatePending) { Sounds = PenSounds.Read(pen.Root) };
         }
         catch (Exception ex) when (ex is IOException and not PenUnavailableException or UnauthorizedAccessException)
         {

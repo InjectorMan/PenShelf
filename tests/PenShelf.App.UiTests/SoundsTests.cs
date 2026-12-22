@@ -1,0 +1,456 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using PenShelf.App.UiTests.Fakes;
+using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
+using PenShelf.Core.Backups;
+using PenShelf.Core.Sounds;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
+
+namespace PenShelf.App.UiTests;
+
+/// <summary>The page with the user's own sounds: stickers, songs, and the panels for a new and an existing sound.</summary>
+public sealed class SoundsTests
+{
+    private static readonly byte[] Old = FakeSoundTools.Tone(TimeSpan.FromSeconds(65), 0.1);
+
+    /// <summary>A pen with sounds on the stickers 301 and 302, one song and a book.</summary>
+    private static FakePen PenWithSounds(UiSession ui)
+    {
+        var pen = ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234)).WithFile("pisnicka.mp3", Bytes("song", 5_000));
+        Directory.CreateDirectory(pen.PathOf("Rec"));
+        return pen.WithFile("Rec/Rec301.wav", Old).WithFile("Rec/Rec302.wav", FakeSoundTools.Tone(TimeSpan.FromSeconds(2), 0.1));
+    }
+
+    private static async Task<UiSession> StartAsync(string name, bool connect = true, string language = "cs")
+    {
+        var ui = await UiSession.StartAsync(name, language);
+        if (connect) await ui.ConnectAsync(PenWithSounds(ui));
+        ui.Show(AppPage.Sounds);
+        if (connect) await ui.WaitUntil(() => Sounds(ui).CanReadPen, "sounds read");
+        return ui;
+    }
+
+    private static SoundsViewModel Sounds(UiSession ui) => ui.Host.Sounds!;
+
+    private static string Source(UiSession ui, string name, string content = "a voice")
+    {
+        var path = Path.Combine(ui.Paths.Root, "..", name);
+        File.WriteAllText(path, content);
+        return Path.GetFullPath(path);
+    }
+
+    private static ListBoxItem Row(UiSession ui, Func<SoundItemViewModel, bool> which) =>
+        ui.PageOf<SoundsPanel>().GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(i => i.IsEffectivelyVisible && i.DataContext is SoundItemViewModel item && which(item));
+
+    private static ListBoxItem Sticker(UiSession ui, int number) => Row(ui, i => i.Number == number);
+
+    private static SoundItemViewModel Item(UiSession ui, int number) => Sounds(ui).Stickers.Single(s => s.Number == number);
+
+    private static T Named<T>(UiSession ui, string name) where T : Control =>
+        ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+
+    private static Button WithClass(Control row, string name) =>
+        row.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(name) && b.IsEffectivelyVisible);
+
+    private static async Task<SoundEditorViewModel> EditorAsync(UiSession ui)
+    {
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "sound prepared");
+        return (SoundEditorViewModel)ui.Host.MainViewModel.Overlay.Panel!;
+    }
+
+    private static string[] WorkFiles(UiSession ui) =>
+        Directory.Exists(ui.Paths.SoundsDirectory) ? Directory.GetFiles(ui.Paths.SoundsDirectory) : [];
+
+    private static bool Contains(UiSession ui, string path, Func<byte[], bool> content) =>
+        File.Exists(Path.Combine(ui.Host.Pen.SelectedPen!.Root, path)) && content(File.ReadAllBytes(Path.Combine(ui.Host.Pen.SelectedPen!.Root, path)));
+
+    [AvaloniaFact]
+    public async Task Sheet_ShowsWhichStickersAreFree_AndHowLongTheSoundsAre()
+    {
+        await using var ui = await StartAsync(nameof(Sheet_ShowsWhichStickersAreFree_AndHowLongTheSoundsAre));
+
+        Assert.Equal(108, Sounds(ui).Stickers.Count);
+        Assert.Equal([301, 302], Sounds(ui).Stickers.Where(s => s.HasSound).Select(s => s.Number!.Value));
+        Assert.True(ui.ShowsText("1:05"));
+        Assert.True(ui.ShowsText("Samolepky 2"));
+        Assert.True(ui.ShowsText("MP3 1"));
+        Assert.True(ui.ShowsTextStartingWith("Samolepky: 2 z 108 · MP3: 1 · "));
+        Assert.Equal("REC301, Bez názvu, 1:05", ControlAutomationPeer.CreatePeerForElement(Sticker(ui, 301)).GetName());
+        Assert.Equal("REC303, Volná", ControlAutomationPeer.CreatePeerForElement(Sticker(ui, 303)).GetName());
+        ui.Screenshot("stickers");
+
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        await ui.WaitUntil(() => ui.ShowsText("pisnicka"), "songs shown");
+        ui.Screenshot("songs");
+    }
+
+    [AvaloniaFact]
+    public async Task ClickOnAFreeSticker_PicksAFile_AndPutsItThere()
+    {
+        await using var ui = await StartAsync(nameof(ClickOnAFreeSticker_PicksAFile_AndPutsItThere));
+        ui.Shell.FilesToPick = [Source(ui, "Lednice.m4a")];
+
+        ui.Click(Sticker(ui, 304));
+        var editor = await EditorAsync(ui);
+        Assert.Equal(("Lednice", 304), (editor.Title, editor.Target!.Number));
+        Assert.StartsWith("0:04 · zesíleno o ", Named<TextBlock>(ui, "InfoText").Text);
+        Assert.False(editor.HasNotice);
+        ui.Screenshot("editor");
+        ui.Type("Lednička"); // the suggested name is selected
+        Assert.Equal("Lednička", editor.Title);
+
+        ui.Click(Named<Button>(ui, "UploadButton"));
+        await ui.WaitUntil(() => Item(ui, 304) is { HasSound: true, IsBusy: false }, "sound on the sticker");
+
+        Assert.Equal(("Lednička", "0:04"), (Item(ui, 304).Title, Item(ui, 304).LengthText));
+        var written = WavFile.TryReadInfo(Path.Combine(ui.Host.Pen.SelectedPen!.Root, "Rec", "Rec304.wav"))!;
+        Assert.Equal(2, written.Channels);
+        Assert.False(ui.Host.MainViewModel.Overlay.IsOpen);
+        Assert.True(ui.ShowsText("Nahráno: REC304 · Lednička"));
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "no files left behind");
+    }
+
+    [AvaloniaFact]
+    public async Task AddButton_OffersTheFirstFreeSticker_AndGoesThroughAllFiles()
+    {
+        await using var ui = await StartAsync(nameof(AddButton_OffersTheFirstFreeSticker_AndGoesThroughAllFiles));
+        ui.Shell.FilesToPick = [Source(ui, "Zrcadlo.m4a"), Source(ui, "Dveře.wav")];
+
+        ui.Click(Named<Button>(ui, "AddSoundButton"));
+        var first = await EditorAsync(ui);
+        Assert.Equal(("Nový zvuk 1 z 2", 303), (first.Heading, first.Target!.Number));
+        ui.Click(Named<Button>(ui, "UploadButton"));
+
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel e && e != first, "second file");
+        var second = await EditorAsync(ui);
+        // Not the one the first sound is just being written to.
+        Assert.Equal(("Nový zvuk 2 z 2", "Dveře", 304), (second.Heading, second.Title, second.Target!.Number));
+        ui.Click(Named<Button>(ui, "UploadButton"));
+
+        await ui.WaitUntil(() => Item(ui, 303).HasSound && Item(ui, 304).HasSound, "both on the pen");
+        Assert.Equal(["Zrcadlo", "Dveře"], new[] { 303, 304 }.Select(n => Item(ui, n).Title));
+    }
+
+    [AvaloniaFact]
+    public async Task DroppedFile_LandsOnTheStickerUnderTheMouse()
+    {
+        await using var ui = await StartAsync(nameof(DroppedFile_LandsOnTheStickerUnderTheMouse));
+        var file = await ui.Window.StorageProvider.TryGetFileFromPathAsync(Source(ui, "Lednice.m4a"));
+        Assert.NotNull(file);
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.CreateFile(file));
+        var row = Sticker(ui, 305);
+        var over = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value;
+
+        ui.Window.DragDrop(over, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
+        ui.Window.DragDrop(over, RawDragEventType.DragOver, data, DragDropEffects.Copy);
+        Assert.Contains("drop", row.Classes);
+        ui.Screenshot("drop");
+        ui.Window.DragDrop(over, RawDragEventType.Drop, data, DragDropEffects.Copy);
+
+        var editor = await EditorAsync(ui);
+        Assert.Equal(("Lednice", 305), (editor.Title, editor.Target!.Number));
+        Assert.DoesNotContain("drop", row.Classes);
+    }
+
+    [AvaloniaFact]
+    public async Task UsedSticker_IsReplacedOnlyWithAWarning_AndUndoBringsTheOldSoundBack()
+    {
+        await using var ui = await StartAsync(nameof(UsedSticker_IsReplacedOnlyWithAWarning_AndUndoBringsTheOldSoundBack));
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Babička");
+        ui.Screenshot("detail");
+        ui.Shell.FilesToPick = [Source(ui, "Děda.m4a")];
+
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        var editor = await EditorAsync(ui);
+        Assert.Equal(301, editor.Target!.Number);
+        Assert.True(ui.ShowsTextStartingWith("Na REC301 už je „Babička“."));
+        ui.Screenshot("replaces");
+        ui.Click(Named<Button>(ui, "UploadButton"));
+
+        await ui.WaitUntil(() => Item(ui, 301) is { Title: "Děda", IsBusy: false }, "replaced");
+        var backup = Assert.Single(ui.Host.Backups.List());
+        Assert.Equal(("REC301 · Babička", BackupReason.Replaced), (backup.Title, backup.Reason));
+
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await ui.WaitUntil(() => Item(ui, 301) is { Title: "Babička", IsBusy: false }, "old sound with its name");
+        Assert.True(Contains(ui, "Rec/Rec301.wav", b => b.SequenceEqual(Old)));
+    }
+
+    [AvaloniaFact]
+    public async Task Deleting_AsksFirst_AndTheStickerIsFreeAgain()
+    {
+        await using var ui = await StartAsync(nameof(Deleting_AsksFirst_AndTheStickerIsFreeAgain));
+
+        ui.Click(Sticker(ui, 302));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.Click(Named<Button>(ui, "DeleteButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is null, "dialog closed");
+        Assert.True(Item(ui, 302).HasSound);
+        Assert.True(ui.Visible<SoundDetailView>().Any(), "back at the sound");
+
+        ui.Click(Named<Button>(ui, "DeleteButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
+        ui.ConfirmDialog(confirm: true);
+
+        await ui.WaitUntil(() => Item(ui, 302).IsFree, "sticker is free");
+        Assert.False(ui.Host.MainViewModel.Overlay.IsOpen);
+        Assert.Single(ui.Host.Backups.List());
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "in the backups");
+        Assert.True(((BackupItemViewModel)ui.BackupRows()[0].DataContext!).IsSound);
+        ui.Screenshot("backup");
+    }
+
+    [AvaloniaFact]
+    public async Task Playing_CanBeStopped_AndEndsByItself()
+    {
+        await using var ui = await StartAsync(nameof(Playing_CanBeStopped_AndEndsByItself));
+        var file = Path.Combine(ui.Host.Pen.SelectedPen!.Root, "Rec/Rec301.wav");
+
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing == file, "plays");
+        Assert.True(Item(ui, 301).IsPlaying);
+        Assert.False(ui.Host.MainViewModel.Overlay.IsOpen, "the button does not open the sticker");
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is null, "stopped");
+        Assert.False(Item(ui, 301).IsPlaying);
+
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays again");
+        ui.Click(WithClass(Sticker(ui, 302), "play")); // another one takes over
+        await ui.WaitUntil(() => ui.SoundTools.Playing?.EndsWith("Rec302.wav", StringComparison.Ordinal) == true, "the other plays");
+        Assert.Equal((false, true), (Item(ui, 301).IsPlaying, Item(ui, 302).IsPlaying));
+        ui.SoundTools.EndOfSound();
+        await ui.WaitUntil(() => !Item(ui, 302).IsPlaying, "ended");
+    }
+
+    [AvaloniaFact]
+    public async Task ATransfer_StopsPlayingFromThePen_WhichCannotDoBoth()
+    {
+        await using var ui = await StartAsync(nameof(ATransfer_StopsPlayingFromThePen_WhichCannotDoBoth));
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Není v tužce", "pen matched");
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => Sounds(ui).CanReadPen, "pen idle");
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays");
+        ui.Server.HoldBooks = true;
+
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Doprava)));
+
+        await ui.WaitUntil(() => ui.SoundTools.Playing is null, "quiet");
+        await ui.WaitUntil(() => !Item(ui, 301).PlayCommand.CanExecute(null), "waits for the transfer");
+        ui.Host.MainViewModel.Transfers.CancelCurrentCommand.Execute(null);
+        await ui.WaitUntil(() => Item(ui, 301).PlayCommand.CanExecute(null), "can be played again");
+    }
+
+    [AvaloniaFact]
+    public async Task Ejecting_StopsTheSoundFirst()
+    {
+        var ejector = new FakeEjector();
+        await using var ui = await UiSession.StartAsync(nameof(Ejecting_StopsTheSoundFirst), ejector: ejector);
+        await ui.ConnectAsync(PenWithSounds(ui));
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => Sounds(ui).CanReadPen, "sounds read");
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays");
+
+        ui.Host.Pen.EjectCommand.Execute(null);
+
+        await ui.WaitUntil(() => ui.SoundTools.Playing is null && !ui.Host.Pen.IsEjecting, "ejected quietly");
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheApp_WhileASoundPlays_IsQuickAndQuiet()
+    {
+        await using var ui = await StartAsync(nameof(ClosingTheApp_WhileASoundPlays_IsQuickAndQuiet));
+        ui.Click(WithClass(Sticker(ui, 301), "play"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays");
+
+        Assert.True(ui.Host.Shutdown(TimeSpan.FromSeconds(5)), "nothing waits for the blocked UI thread");
+        Assert.True(ui.SoundTools.WasSilenced);
+    }
+
+    [AvaloniaFact]
+    public async Task Songs_KeepAnMp3AsItIs_AndConvertTheRest()
+    {
+        await using var ui = await StartAsync(nameof(Songs_KeepAnMp3AsItIs_AndConvertTheRest));
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        ui.Shell.FilesToPick = [Source(ui, "Skákal pes.mp3", "original mp3"), Source(ui, "Nahrávka.m4a")];
+
+        ui.Click(Named<Button>(ui, "AddSoundButton"));
+        var editor = await EditorAsync(ui);
+        Assert.Equal((null, "MP3 v tužce", "0:04"), (editor.Target!.Number, editor.Target.Text, editor.Info));
+        ui.Click(Named<Button>(ui, "UploadButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel e && e != editor, "second file");
+        Assert.Contains("zesíleno", (await EditorAsync(ui)).Info);
+        ui.Click(Named<Button>(ui, "UploadButton"));
+
+        await ui.WaitUntil(() => Sounds(ui).Music.Count == 3, "both on the pen");
+        Assert.True(Contains(ui, "Skakal_pes.mp3", b => b.SequenceEqual("original mp3"u8)));
+        Assert.True(Contains(ui, "Nahravka.mp3", b => b.SequenceEqual("encoded mp3"u8)));
+        Assert.Equal(["Nahrávka", "Skákal pes", "pisnicka"], Sounds(ui).Music.Select(m => m.Title).Order(StringComparer.Ordinal));
+
+        ui.Click(WithClass(Row(ui, i => i.Title == "Skákal pes"), "icon"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => Sounds(ui).Music.Count == 2, "song deleted");
+    }
+
+    [AvaloniaFact]
+    public async Task WithoutTheEncoder_ItSaysWhatStillWorks()
+    {
+        await using var ui = await StartAsync(nameof(WithoutTheEncoder_ItSaysWhatStillWorks));
+        ui.SoundTools.CanEncodeMp3 = false;
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        ui.Shell.FilesToPick = [Source(ui, "Nahrávka.m4a")];
+
+        ui.Click(Named<Button>(ui, "AddSoundButton"));
+        var editor = await EditorAsync(ui);
+
+        Assert.StartsWith("Na samolepku jde každý zvuk", Named<TextBlock>(ui, "ProblemText").Text);
+        Assert.False(Named<Button>(ui, "UploadButton").IsEffectivelyEnabled);
+        editor.Target = editor.Targets.First(t => t.Number == 303);
+        await ui.WaitUntil(() => Named<Button>(ui, "UploadButton").IsEffectivelyEnabled, "a sticker is fine");
+    }
+
+    [AvaloniaFact]
+    public async Task UnreadableFile_IsRefused_AndNothingStaysBehind()
+    {
+        await using var ui = await StartAsync(nameof(UnreadableFile_IsRefused_AndNothingStaysBehind));
+        ui.Shell.FilesToPick = [Source(ui, "dopis.m4a", FakeSoundTools.Unreadable)];
+
+        ui.Click(Sticker(ui, 303));
+        await EditorAsync(ui);
+
+        Assert.StartsWith("Tenhle soubor neumím přečíst.", Named<TextBlock>(ui, "ProblemText").Text);
+        Assert.False(Named<Button>(ui, "UploadButton").IsEffectivelyEnabled);
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "closed");
+        Assert.Empty(WorkFiles(ui));
+        Assert.True(Item(ui, 303).IsFree);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheEditor_StopsThePreview_AndThrowsTheFileAway()
+    {
+        await using var ui = await StartAsync(nameof(ClosingTheEditor_StopsThePreview_AndThrowsTheFileAway));
+        ui.Shell.FilesToPick = [Source(ui, "Lednice.m4a"), Source(ui, "Zrcadlo.m4a")];
+        ui.Click(Named<Button>(ui, "AddSoundButton"));
+        await EditorAsync(ui);
+        ui.Click(Named<Button>(ui, "PlayButton"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null && ui.ShowsText("Zastavit") | ui.HasButton("Zastavit"), "preview plays");
+
+        ui.Click(Named<Button>(ui, "CancelButton"));
+
+        await ui.WaitUntil(() => ui.SoundTools.Playing is null && WorkFiles(ui).Length == 0, "cleaned up");
+        Assert.False(ui.Host.MainViewModel.Overlay.IsOpen, "the second file is not offered any more");
+    }
+
+    [AvaloniaFact]
+    public async Task Keyboard_OpensAndDeletes()
+    {
+        await using var ui = await StartAsync(nameof(Keyboard_OpensAndDeletes));
+        ui.FocusRow(Sticker(ui, 301));
+        ui.PressKey(Key.Right, PhysicalKey.ArrowRight);
+        await ui.WaitUntil(() => Sounds(ui).Selected?.Number == 302, "moved to the next sticker");
+
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "detail closed");
+        Assert.Equal(Sticker(ui, 302), ui.Focused);
+
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => Item(ui, 302).IsFree, "deleted");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cs")]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public async Task EveryControl_HasAName(string language)
+    {
+        await using var ui = await StartAsync($"{nameof(EveryControl_HasAName)}-{language}", language: language);
+        AssertNamed(ui);
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        AssertNamed(ui);
+        ui.Shell.FilesToPick = [Source(ui, "a.m4a")];
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        await EditorAsync(ui);
+        AssertNamed(ui);
+        ui.Screenshot("editor");
+
+        static void AssertNamed(UiSession ui) => Assert.All(
+            ui.Window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.TemplatedParent is null
+                && c is Button or TextBox or ComboBox or ListBox or ListBoxItem or ProgressBar),
+            c => Assert.True(ControlAutomationPeer.CreatePeerForElement(c).GetName() is { Length: > 1 } name
+                && !name.StartsWith("PenShelf.", StringComparison.Ordinal), $"{c.GetType().Name} {c.Name} has no name"));
+    }
+
+    [AvaloniaFact]
+    public async Task WithoutAPen_ItAsksForOne()
+    {
+        await using var ui = await StartAsync(nameof(WithoutAPen_ItAsksForOne), connect: false);
+        Assert.True(ui.PanelShowsText<SoundsPanel>("Připojte Albi tužku k počítači"));
+        Assert.False(Named<Button>(ui, "AddSoundButton").IsEffectivelyEnabled);
+
+        var pen = PenWithSounds(ui);
+        await ui.ConnectAsync(pen);
+        await ui.WaitUntil(() => ui.ShowsText("Samolepky 2"), "sounds shown");
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "the panel of its sound is gone");
+        Assert.True(ui.PanelShowsText<SoundsPanel>("Připojte Albi tužku k počítači"));
+    }
+
+    [AvaloniaFact]
+    public async Task WithoutTheTools_ThereIsNoSuchPage()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(WithoutTheTools_ThereIsNoSuchPage), sounds: false);
+        Assert.Null(ui.Host.Sounds);
+        Assert.False(ui.Window.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "SoundsNav").IsVisible);
+        Assert.False(ui.Host.MainViewModel.ShowSoundsCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task AtDoubleSize_ThePanelsFit()
+    {
+        await using var ui = await StartAsync(nameof(AtDoubleSize_ThePanelsFit));
+        ui.Host.MainViewModel.Zoom = 2.0;
+        await ui.SettleAsync();
+        ui.Shell.FilesToPick = [Source(ui, "a.m4a")];
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        await EditorAsync(ui);
+        ui.Screenshot("zoom");
+
+        var window = new Rect(ui.Window.ClientSize);
+        foreach (var name in new[] { "UploadButton", "CancelButton", "PlayButton" })
+        {
+            var button = Named<Button>(ui, name);
+            button.BringIntoView();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.Contains(new Rect(button.Bounds.Size).TransformToAABB(button.TransformToVisual(ui.Window)!.Value)), name);
+        }
+    }
+}

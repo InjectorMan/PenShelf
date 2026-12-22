@@ -27,7 +27,7 @@ public sealed class UiSession : IAsyncDisposable
     private bool _restarted;
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null)
+        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -52,6 +52,7 @@ public sealed class UiSession : IAsyncDisposable
                 Time = time ?? TimeProvider.System,
                 Updater = Updater,
                 Ejector = ejector,
+                Sounds = sounds ? SoundTools : null,
                 Exit = () => ExitRequests++,
             },
             () => Window);
@@ -68,6 +69,7 @@ public sealed class UiSession : IAsyncDisposable
     public RecordingUrlLauncher Launcher { get; } = new();
     public RecordingShell Shell { get; } = new();
     public FakeUpdater Updater { get; }
+    public FakeSoundTools SoundTools { get; } = new();
     /// <summary>How many times the app asked to be closed for an update.</summary>
     public int ExitRequests { get; private set; }
     public AppHost Host { get; }
@@ -75,9 +77,9 @@ public sealed class UiSession : IAsyncDisposable
 
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
-        TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null)
+        TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true)
     {
-        var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector);
+        var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
@@ -131,7 +133,7 @@ public sealed class UiSession : IAsyncDisposable
     {
         if (Host.MainViewModel.Page == page) return;
         var item = Window.GetVisualDescendants().OfType<RadioButton>()
-            .Single(b => b.Name == (page == AppPage.Library ? "LibraryNav" : "PenNav"));
+            .Single(b => b.Name == page switch { AppPage.Library => "LibraryNav", AppPage.Pen => "PenNav", _ => "SoundsNav" });
         if (Host.MainViewModel.Overlay.IsOpen) Host.MainViewModel.Page = page; // the sidebar is covered by the dialog
         else Click(item);
         Dispatcher.UIThread.RunJobs();
@@ -140,7 +142,7 @@ public sealed class UiSession : IAsyncDisposable
     /// <summary>The page with the given panel, shown first when it is not.</summary>
     public T PageOf<T>() where T : Visual
     {
-        Show(typeof(T) == typeof(PenPanel) ? AppPage.Pen : AppPage.Library);
+        Show(typeof(T) == typeof(PenPanel) ? AppPage.Pen : typeof(T) == typeof(SoundsPanel) ? AppPage.Sounds : AppPage.Library);
         return Single<T>();
     }
 

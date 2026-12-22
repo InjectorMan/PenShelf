@@ -142,6 +142,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
         if (job.Book is { } book)
             foreach (var file in book.Files)
                 _queue.EnqueueDelete(job.Pen, new PenFileRef(file.FileName, book.Title), file.Size ?? 0);
+        if (job.Sound is { } sound)
+            _queue.EnqueueDelete(job.Pen, new PenFileRef(sound.PenPath, job.Title), job.TotalBytes);
         foreach (var backup in job.Backups)
             _queue.EnqueueRestore(job.Pen, backup);
     }
@@ -234,6 +236,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
             (TransferState.Done, _) when job.AlreadyPresent => Loc.Format("TransferAlreadyPresent", title),
             (TransferState.Done, TransferKind.Delete) => Loc.Format("TransferDeleted", title),
             (TransferState.Done, TransferKind.Restore) => Loc.Format("TransferRestored", title),
+            (TransferState.Done, TransferKind.Sound) => Loc.Format("TransferDone", title),
             (TransferState.Done, _) when job.Backups.Count > 0 => Loc.Format("TransferUpdated", title),
             (TransferState.Done, _) => Loc.Format("TransferDone", title),
             (TransferState.Canceled, _) => Loc.Format("TransferCanceled", title),

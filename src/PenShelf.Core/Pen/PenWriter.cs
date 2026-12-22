@@ -1,5 +1,6 @@
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Matching;
+using PenShelf.Core.Sounds;
 using PenShelf.Core.Transfers;
 
 namespace PenShelf.Core.Pen;
@@ -13,17 +14,17 @@ public enum WriteOutcome
 
 public interface IPenFileWriter
 {
-    /// <summary>Copies a local file to the pen's root under <paramref name="fileName"/>; never overwrites.</summary>
+    /// <summary>Copies a local file to the pen as <paramref name="fileName"/> (a book, or a path from <see cref="PenSounds"/>); never overwrites.</summary>
     Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct);
 
-    /// <summary>Removes a file from the pen's root; a file that is already gone is not an error.</summary>
+    /// <summary>Removes such a file from the pen; one that is already gone is not an error.</summary>
     Task DeleteAsync(string penRoot, string fileName, CancellationToken ct);
 }
 
 /// <summary>
-/// Copies a verified local file (a book or a backup) into the pen's root. Existing files are never overwritten; the data is written to
-/// "&lt;name&gt;.part" first (the pen only reads .bnl files), renamed when complete and then verified.
+/// Copies a verified local file (a book, a sound or a backup) to the pen. Existing files are never overwritten; the data
+/// is written to "&lt;name&gt;.part" first, which the pen ignores, renamed when complete and then verified.
 /// </summary>
 public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileWriter
 {
@@ -37,9 +38,12 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     /// <summary>A plain .bnl name for the pen's root: no path separators and nothing FAT32 rejects.</summary>
     public static bool IsSafePenFileName(string name) =>
-        name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase) &&
-        name.IndexOfAny(FatInvalidChars) < 0 &&
-        !name.Any(char.IsControl);
+        name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase) && IsFatName(name);
+
+    internal static bool IsFatName(string name) => name.IndexOfAny(FatInvalidChars) < 0 && !name.Any(char.IsControl);
+
+    /// <summary>What may be written, deleted and backed up: a book in the root or a sound in its place.</summary>
+    public static bool IsSafePenPath(string path) => IsSafePenFileName(path) || PenSounds.IsSafePath(path);
 
     public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct) =>
@@ -48,7 +52,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string name,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
     {
-        if (!IsSafePenFileName(name))
+        if (!IsSafePenPath(name))
             throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
         if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
 
@@ -68,6 +72,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             if (_freeSpace(penRoot) is { } free && free < size + SpaceReserve)
                 throw new InsufficientSpaceException("Not enough space on the pen.", size + SpaceReserve, free, onPen: true);
 
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!); // the folder of the sounds may be missing
             await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);
             File.Move(part, target, overwrite: false);
             RemoveMacSidecar(target);
@@ -96,7 +101,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
     {
-        if (!IsSafePenFileName(fileName))
+        if (!IsSafePenPath(fileName))
             throw new InvalidDataException($"Refusing to delete unexpected file name '{fileName}'.");
         ct.ThrowIfCancellationRequested();
         if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");

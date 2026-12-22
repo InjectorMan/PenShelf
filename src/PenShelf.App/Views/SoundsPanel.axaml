@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             xmlns:views="using:PenShelf.App.Views"
+             x:Class="PenShelf.App.Views.SoundsPanel"
+             x:DataType="vm:SoundsViewModel">
+  <!-- The user's own sounds: the sheet of stickers, and songs. Files can be dropped anywhere on the page. -->
+  <Panel Background="Transparent">
+    <DockPanel Margin="20,28,20,0">
+      <views:HeaderPanel DockPanel.Dock="Top" Margin="8,0,8,14" Spacing="10" RowSpacing="8">
+        <TextBlock Text="{loc:Tr SoundsTitle}" Classes="h1" TextTrimming="CharacterEllipsis"
+                   AutomationProperties.HeadingLevel="1" />
+        <Button Name="AddSoundButton" Classes="primary" MinHeight="36" Content="{loc:Tr SoundAdd}" Command="{Binding AddCommand}" />
+      </views:HeaderPanel>
+
+      <!-- Status line -->
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="8,6,8,8">
+        <TextBlock Text="{Binding StatusText}" Classes="secondary caption live" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Classes="quiet" MinHeight="26" Padding="10,0" FontSize="12"
+                Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
+                ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
+      </Grid>
+
+      <Panel>
+        <!-- The tabs scroll away with the sounds, so that a small or zoomed window (WCAG 1.4.4) has room for them. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Focusable="False" IsVisible="{Binding HasPen}">
+          <StackPanel>
+            <WrapPanel Margin="6,0,8,4">
+              <RadioButton Name="StickersTab" Classes="chip" GroupName="Sounds" IsChecked="{Binding ShowsStickers}"
+                           AutomationProperties.Name="{Binding StickersTab}">
+                <TextBlock Text="{Binding StickersTab}" />
+              </RadioButton>
+              <RadioButton Name="MusicTab" Classes="chip" GroupName="Sounds" IsChecked="{Binding ShowsMusic}"
+                           AutomationProperties.Name="{Binding MusicTab}">
+                <TextBlock Text="{Binding MusicTab}" />
+              </RadioButton>
+            </WrapPanel>
+            <TextBlock Text="{Binding Hint}" Classes="secondary" FontSize="13" TextWrapping="Wrap"
+                       Margin="8,2,8,10" IsVisible="{Binding HasPen}" />
+
+            <ListBox Name="StickerSheet" Classes="cards sheet" Margin="4,0,4,8" ItemsSource="{Binding Stickers}" SelectedItem="{Binding Selected}"
+                     IsVisible="{Binding ShowsSheet}" views:ListKeyboard.IsEnabled="True" AutomationProperties.Name="{loc:Tr SoundsStickers}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="vm:SoundItemViewModel">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedCommand}" />
+                <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}" />
+                <KeyBinding Gesture="Meta+Back" Command="{Binding DeleteSelectedCommand}" />
+              </ListBox.KeyBindings>
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <views:CardPanel MinItemWidth="138" ColumnSpacing="0" RowSpacing="0" />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SoundItemViewModel">
+                  <Border Classes="sticker" Classes.used="{Binding HasSound}" Classes.playing="{Binding IsPlaying}">
+                    <DockPanel>
+                      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Height="30">
+                        <TextBlock Text="{Binding Label}" Classes="secondary caption" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Classes="play" Grid.Column="1" Focusable="False" IsVisible="{Binding ShowsPlay}" Command="{Binding PlayCommand}"
+                                AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}">
+                          <Panel>
+                            <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}" />
+                            <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding IsPlaying}" />
+                          </Panel>
+                        </Button>
+                      </Grid>
+                      <TextBlock DockPanel.Dock="Bottom" Text="{Binding LengthText}" Classes="secondary caption"
+                                 IsVisible="{Binding !IsBusy}" />
+                      <TextBlock DockPanel.Dock="Bottom" Text="{Binding BusyText}" Classes="caption busy" TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding IsBusy}" />
+                      <!-- The full name on hover, and with the keyboard (ListKeyboard). -->
+                      <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="600">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Top"
+                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSound}" />
+                        <TextBlock Text="{Binding Title}" Classes="secondary" FontSize="13" IsVisible="{Binding IsFree}" />
+                      </Panel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ListBox Name="SongList" Classes="rows" ScrollViewer.VerticalScrollBarVisibility="Disabled" ItemsSource="{Binding Music}" SelectedItem="{Binding Selected}" IsVisible="{Binding ShowsSongs}"
+                     views:ListKeyboard.IsEnabled="True" AutomationProperties.Name="{loc:Tr SoundsMusic}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="vm:SoundItemViewModel">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedCommand}" />
+                <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}" />
+                <KeyBinding Gesture="Meta+Back" Command="{Binding DeleteSelectedCommand}" />
+              </ListBox.KeyBindings>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SoundItemViewModel">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="44" Background="Transparent">
+                    <Button Classes="play" Margin="2,0,0,0" Focusable="False" IsVisible="{Binding ShowsPlay}" Command="{Binding PlayCommand}"
+                            AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}">
+                      <Panel>
+                        <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}" />
+                        <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding IsPlaying}" />
+                      </Panel>
+                    </Button>
+                    <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" Spacing="2" Background="Transparent"
+                                ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="600">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding BusyText}" Classes="caption busy" VerticalAlignment="Center" />
+                    <Button Grid.Column="3" Classes="icon" Focusable="False" Margin="6,0,0,0" IsVisible="{Binding !IsBusy}"
+                            Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}"
+                            ToolTip.Tip="{loc:Tr DeletePenFile}">
+                      <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{loc:Tr SoundsMusicEmpty}" IsVisible="{Binding HasNoMusic}" TextWrapping="Wrap" TextAlignment="Center"
+                       MaxWidth="360" Classes="secondary" HorizontalAlignment="Center" Margin="0,90,0,24" />
+          </StackPanel>
+        </ScrollViewer>
+        <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" TextAlignment="Center"
+                   MaxWidth="360" Classes="secondary live" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Panel>
+    </DockPanel>
+
+    <!-- A file is held over the page. -->
+    <Border Name="DropFrame" BorderBrush="{DynamicResource PenShelf.AccentText}" BorderThickness="3" CornerRadius="16"
+            Margin="10,30,10,8" IsVisible="False" IsHitTestVisible="False" />
+  </Panel>
+</UserControl>

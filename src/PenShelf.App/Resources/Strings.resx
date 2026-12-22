@@ -189,4 +189,35 @@
   <data name="BackupsSummary" xml:space="preserve"><value>Zálohy: {0} · v počítači zabírají {1}</value></data>
   <data name="TimeToday" xml:space="preserve"><value>dnes {0:t}</value></data>
   <data name="TimeYesterday" xml:space="preserve"><value>včera {0:t}</value></data>
+  <data name="SoundsTitle" xml:space="preserve"><value>Moje zvuky</value></data>
+  <data name="SoundsStickers" xml:space="preserve"><value>Samolepky</value></data>
+  <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Klikněte na samolepku, nebo na ni přetáhněte nahrávku. Tužka ji pak přehraje, když ťuknete na zelenou část samolepky.</value></data>
+  <data name="SoundsMusicHint" xml:space="preserve"><value>Pustíte je krátkým stiskem vypínače na tužce. Hrají v pořadí, v jakém jste je nahráli.</value></data>
+  <data name="SoundsMusicEmpty" xml:space="preserve"><value>Zatím tu žádné MP3 není. Přetáhněte sem písničku nebo nahrávku.</value></data>
+  <data name="SoundsSummary" xml:space="preserve"><value>Samolepky: {0} z {1} · MP3: {2} · {3}</value></data>
+  <data name="SoundAdd" xml:space="preserve"><value>Přidat zvuk…</value></data>
+  <data name="SoundFree" xml:space="preserve"><value>Volná</value></data>
+  <data name="SoundUnnamed" xml:space="preserve"><value>Bez názvu</value></data>
+  <data name="SoundPlay" xml:space="preserve"><value>Přehrát</value></data>
+  <data name="SoundStop" xml:space="preserve"><value>Zastavit</value></data>
+  <data name="A11ySoundPlay" xml:space="preserve"><value>Přehrát: {0}</value></data>
+  <data name="A11ySoundStop" xml:space="preserve"><value>Zastavit: {0}</value></data>
+  <data name="SoundName" xml:space="preserve"><value>Název</value></data>
+  <data name="SoundNameExample" xml:space="preserve"><value>Třeba Lednice</value></data>
+  <data name="SoundReplace" xml:space="preserve"><value>Nahradit…</value></data>
+  <data name="SoundNew" xml:space="preserve"><value>Nový zvuk</value></data>
+  <data name="SoundNewOfMany" xml:space="preserve"><value>Nový zvuk {0} z {1}</value></data>
+  <data name="SoundTarget" xml:space="preserve"><value>Kam</value></data>
+  <data name="SoundTargetFree" xml:space="preserve"><value>{0} · volná</value></data>
+  <data name="SoundTargetUsed" xml:space="preserve"><value>{0} · teď {1}</value></data>
+  <data name="SoundTargetMusic" xml:space="preserve"><value>MP3 v tužce</value></data>
+  <data name="SoundPreparing" xml:space="preserve"><value>Připravuji zvuk…</value></data>
+  <data name="SoundLouder" xml:space="preserve"><value>zesíleno o {0} dB</value></data>
+  <data name="SoundQuieter" xml:space="preserve"><value>ztišeno o {0} dB</value></data>
+  <data name="SoundReplaces" xml:space="preserve"><value>Na {0} už je „{1}“. Nový zvuk ho nahradí, původní zůstane 30 dní v Zálohách.</value></data>
+  <data name="SoundUpload" xml:space="preserve"><value>Nahrát do tužky</value></data>
+  <data name="SoundUnreadable" xml:space="preserve"><value>Tenhle soubor neumím přečíst. Zkuste nahrávku z Diktafonu, MP3, M4A nebo WAV.</value></data>
+  <data name="SoundNoEncoder" xml:space="preserve"><value>Na samolepku jde každý zvuk, ale do MP3 ho bez programu ffmpeg převést neumím. Vyberte samolepku, nebo soubor, který už MP3 je.</value></data>
+  <data name="SoundFiles" xml:space="preserve"><value>Zvukové soubory</value></data>
 </root>
