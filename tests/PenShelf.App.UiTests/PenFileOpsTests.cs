@@ -192,7 +192,7 @@ public sealed class PenFileOpsTests
         await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
 
         Assert.True(ui.ShowsText("Delete from the pen?"));
-        Assert.True(ui.HasButton("Delete") && ui.HasButton("Cancel"));
+        Assert.True(ui.ShowsText("Delete") && ui.ShowsText("Cancel"));
         Assert.True(ui.HasButton("Backups"));
         ui.Screenshot("confirm-en");
     }

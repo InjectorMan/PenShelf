@@ -115,6 +115,23 @@
     <Setter Property="Background" Value="{DynamicResource PenShelf.DangerHover}" />
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.DangerText}" />
   </Style>
+  <!-- A shortcut written on a button. The fill is the one the button gets under the mouse, so its text stays readable. -->
+  <Style Selector="Border.key">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="6,1,6,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
+  </Style>
+  <Style Selector="Border.key TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.primary Border.key">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.PrimaryHover}" />
+  </Style>
+  <Style Selector="Button.primary.danger Border.key">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.DangerHover}" />
+  </Style>
   <!-- Closes a panel. -->
   <Style Selector="Button.round">
     <Setter Property="Width" Value="32" />

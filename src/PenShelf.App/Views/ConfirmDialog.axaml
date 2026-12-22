@@ -9,11 +9,21 @@
       <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
       <TextBlock Text="{Binding Text}" Classes="secondary" TextWrapping="Wrap" LineHeight="20" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
-        <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}"
-                IsDefault="True" />
-        <Button Name="ConfirmButton" Classes="primary" Classes.danger="{Binding IsDestructive}"
-                Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
-                ToolTip.Tip="{OnPlatform 'Ctrl+Enter', macOS='⌘↩'}" AutomationProperties.AcceleratorKey="Ctrl+Enter" />
+        <!-- The key is written on the button: in this window it saves reaching for the mouse. -->
+        <Button Name="CancelButton" Classes="quiet" Command="{Binding CancelCommand}" IsDefault="True"
+                AutomationProperties.Name="{loc:Tr CancelButton}" AutomationProperties.AcceleratorKey="Esc">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{loc:Tr CancelButton}" VerticalAlignment="Center" />
+            <Border Classes="key"><TextBlock Text="esc" /></Border>
+          </StackPanel>
+        </Button>
+        <Button Name="ConfirmButton" Classes="primary" Classes.danger="{Binding IsDestructive}" Command="{Binding ConfirmCommand}"
+                AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AcceleratorKey="Ctrl+Enter">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding ConfirmText}" VerticalAlignment="Center" />
+            <Border Classes="key"><TextBlock Text="{OnPlatform 'Ctrl+Enter', macOS='⌘↩'}" /></Border>
+          </StackPanel>
+        </Button>
       </StackPanel>
     </StackPanel>
   </Border>

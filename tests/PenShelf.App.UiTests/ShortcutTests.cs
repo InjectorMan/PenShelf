@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -44,6 +45,11 @@ public sealed class ShortcutTests
     {
         await using var ui = await StartAsync($"{nameof(EnterWithCommand_ConfirmsTheDeletion_ButEnterAloneDoesNot)}-{command}");
         await AskToDeleteAsync(ui);
+        // The keys are written on the buttons, but a screen reader says only what the button does.
+        Assert.True(ui.ShowsText("esc"));
+        Assert.True(ui.ShowsText(OperatingSystem.IsMacOS() ? "⌘↩" : "Ctrl+Enter"));
+        Assert.Equal(["Zrušit", "Smazat"], new[] { "CancelButton", "ConfirmButton" }
+            .Select(n => ControlAutomationPeer.CreatePeerForElement(Named<Button>(ui, n)).GetName()));
         ui.PressKey(Key.Enter, PhysicalKey.Enter);
         await ui.WaitUntil(() => ui.Dialog is null, "answered");
         Assert.Contains("doprava_1001.bnl", ui.PenFileNames());
