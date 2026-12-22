@@ -70,6 +70,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
             await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);
             File.Move(part, target, overwrite: false);
+            RemoveMacSidecar(target);
 
             onVerifying?.Invoke();
             if (!await SameContentAsync(target, sourcePath, size, CancellationToken.None).ConfigureAwait(false))
@@ -111,6 +112,16 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             throw;
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// FAT32 cannot hold the extended attributes macOS gives to new files, so macOS keeps them in a hidden "._name" file
+    /// next to the book. The pen has no use for it and could take "._name.bnl" for a broken book.
+    /// </summary>
+    private static void RemoveMacSidecar(string target)
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        FileHashing.TryDelete(Path.Combine(Path.GetDirectoryName(target)!, "._" + Path.GetFileName(target)));
     }
 
     private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)

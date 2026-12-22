@@ -31,8 +31,11 @@ public static class FileHashing
     {
         try
         {
-            var root = Path.GetPathRoot(Path.GetFullPath(path));
-            return string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace;
+            // Outside Windows every path has the root "/", which is the system disk and not the pen in /Volumes.
+            // DriveInfo takes any path there and answers for the volume that holds it.
+            var full = Path.GetFullPath(path);
+            var volume = OperatingSystem.IsWindows() ? Path.GetPathRoot(full) : full;
+            return string.IsNullOrEmpty(volume) ? null : new DriveInfo(volume).AvailableFreeSpace;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {

@@ -27,7 +27,7 @@ public sealed class SystemDriveProvider : IDriveProvider
                 var ready = drive.IsReady;
                 result.Add(new DriveSnapshot(
                     drive.RootDirectory.FullName,
-                    ready ? drive.VolumeLabel : null,
+                    ready ? LabelOf(drive.VolumeLabel, drive.RootDirectory.FullName) : null,
                     drive.DriveType,
                     ready,
                     ready ? drive.TotalSize : 0,
@@ -39,5 +39,24 @@ public sealed class SystemDriveProvider : IDriveProvider
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// .NET has no volume labels outside Windows and reports the mount point instead ("/Volumes/ALBI").
+    /// macOS names the mount point after the volume, so its last part is the label. A second pen gets a number,
+    /// because the name is taken: "ALBI 1" on macOS, "ALBI1" on Linux.
+    /// </summary>
+    public static string? LabelOf(string? reported, string root)
+    {
+        if (string.IsNullOrEmpty(reported) || root == "/" || !root.StartsWith('/') || reported != root) return reported;
+        var name = Path.GetFileName(root.TrimEnd('/'));
+        return IsNumberedPen(name) ? PenDetector.PenLabel : name;
+    }
+
+    private static bool IsNumberedPen(string name)
+    {
+        if (!name.StartsWith(PenDetector.PenLabel, StringComparison.OrdinalIgnoreCase)) return false;
+        var number = name[PenDetector.PenLabel.Length..].TrimStart(' ');
+        return number.Length > 0 && number.All(char.IsAsciiDigit);
     }
 }
