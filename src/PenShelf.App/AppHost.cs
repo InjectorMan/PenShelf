@@ -35,6 +35,7 @@ public sealed record AppHostOptions(
         LoggerFactory = AppLog.Factory,
         Updater = new VelopackAppUpdater(AppLog.For("Updates")),
         Sounds = OperatingSystem.IsMacOS() ? new MacSoundTools() : null,
+        Recorder = OperatingSystem.IsMacOS() ? new MacSoundRecorder() : null,
         Ejector = OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
     };
 
@@ -55,6 +56,9 @@ public sealed record AppHostOptions(
 
     /// <summary>Converts and plays sounds; null hides the page with the user's own sounds.</summary>
     public ISoundTools? Sounds { get; init; }
+
+    /// <summary>The microphone; without it new sounds come from files only.</summary>
+    public ISoundRecorder? Recorder { get; init; }
 
     /// <summary>Closes the app, so that a downloaded new version can be installed.</summary>
     public Action Exit { get; init; } = () => { };
@@ -110,7 +114,7 @@ public sealed class AppHost : IAsyncDisposable
         uploadTarget.Inner = Pen;
         if (options.Sounds is { } tools)
             Sounds = new SoundsViewModel(Pen, _transfers, canceled, overlay,
-                new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, _shell,
+                new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
                 options.Paths.SoundsDirectory, logs.CreateLogger<SoundsViewModel>());
 
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,

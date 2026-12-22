@@ -156,6 +156,9 @@
               <DataTemplate DataType="vm:SoundDetailViewModel">
                 <views:SoundDetailView />
               </DataTemplate>
+              <DataTemplate DataType="vm:SoundRecorderViewModel">
+                <views:SoundRecorderView />
+              </DataTemplate>
               <DataTemplate DataType="vm:SoundEditorViewModel">
                 <views:SoundEditorView />
               </DataTemplate>

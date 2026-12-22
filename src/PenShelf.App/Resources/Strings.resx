@@ -192,7 +192,7 @@
   <data name="SoundsTitle" xml:space="preserve"><value>Moje zvuky</value></data>
   <data name="SoundsStickers" xml:space="preserve"><value>Samolepky</value></data>
   <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
-  <data name="SoundsStickersHint" xml:space="preserve"><value>Klikněte na samolepku, nebo na ni přetáhněte nahrávku. Tužka ji pak přehraje, když ťuknete na zelenou část samolepky.</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Klikněte na samolepku a namluvte ji, nebo na ni přetáhněte nahrávku. Tužka ji pak přehraje, když ťuknete na její zelenou část.</value></data>
   <data name="SoundsMusicHint" xml:space="preserve"><value>Pustíte je krátkým stiskem vypínače na tužce. Hrají v pořadí, v jakém jste je nahráli.</value></data>
   <data name="SoundsMusicEmpty" xml:space="preserve"><value>Zatím tu žádné MP3 není. Přetáhněte sem písničku nebo nahrávku.</value></data>
   <data name="SoundsSummary" xml:space="preserve"><value>Samolepky: {0} z {1} · MP3: {2} · {3}</value></data>
@@ -220,4 +220,16 @@
   <data name="SoundUnreadable" xml:space="preserve"><value>Tenhle soubor neumím přečíst. Zkuste nahrávku z Diktafonu, MP3, M4A nebo WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Na samolepku jde každý zvuk, ale do MP3 ho bez programu ffmpeg převést neumím. Vyberte samolepku, nebo soubor, který už MP3 je.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Zvukové soubory</value></data>
+  <data name="SoundRecord" xml:space="preserve"><value>Namluvit</value></data>
+  <data name="SoundRecordStop" xml:space="preserve"><value>Hotovo</value></data>
+  <data name="SoundRecordHint" xml:space="preserve"><value>Klikněte na mikrofon a mluvte.</value></data>
+  <data name="SoundRecording" xml:space="preserve"><value>Nahrávám. Až domluvíte, klikněte znovu.</value></data>
+  <data name="SoundRecordAgain" xml:space="preserve"><value>Namluvit znovu</value></data>
+  <data name="SoundPickFile" xml:space="preserve"><value>Vybrat soubor…</value></data>
+  <data name="SoundLevelName" xml:space="preserve"><value>Hlasitost mikrofonu</value></data>
+  <data name="SoundTooShort" xml:space="preserve"><value>To bylo moc krátké. Zkuste to ještě jednou.</value></data>
+  <data name="SoundNotHeard" xml:space="preserve"><value>Mikrofon nic neslyšel. V Nastavení systému → Zvuk se podívejte, který mikrofon je vybraný.</value></data>
+  <data name="SoundNotAllowed" xml:space="preserve"><value>Aplikace nemá povolený mikrofon. Povolíte ho v Nastavení systému → Soukromí a zabezpečení → Mikrofon.</value></data>
+  <data name="SoundOpenSettings" xml:space="preserve"><value>Otevřít Nastavení</value></data>
+  <data name="SoundNoMicrophone" xml:space="preserve"><value>Nahrávání se nepodařilo spustit. Je k počítači připojený mikrofon?</value></data>
 </root>

@@ -71,6 +71,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 **Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, macOS only: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
 - `PenSounds.IsSafePath` is the only door for these paths; `PenWriter`, `BackupStore` and the queue (`TransferKind.Sound`) accept nothing else besides books.
 - The pen records IMA ADPCM with 64-byte blocks, which macOS cannot open: `WavFile.DecodeAdpcm` does it. New sounds go through `ISoundTools` (afconvert, for MP3 ffmpeg) and `SoundLevel`, always as 44.1 kHz 16-bit stereo.
+- `ISoundRecorder` records with the microphone (`MacSoundRecorder`: Audio Queue Services over P/Invoke, nothing to install). It is on only between the two clicks in `SoundRecorderViewModel`; the app bundle needs `NSMicrophoneUsageDescription`. Only recordings get their silence cut off.
 - Playing reads the pen, so it is only possible while nothing else does and stops when a transfer starts or the pen is ejected.
 - Names are the app's own (`SoundNotes`, by path and size); the pen knows only numbers.
 

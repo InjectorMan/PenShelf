@@ -18,7 +18,7 @@ public sealed partial class SoundDetailViewModel(SoundItemViewModel item, Sounds
     public bool CanReplace => Item.Number is not null;
 
     [RelayCommand]
-    private Task ReplaceAsync() => owner.PickAsync(Item.Number);
+    private Task ReplaceAsync() => owner.NewAsync(Item.Number);
 
     [RelayCommand]
     private async Task DeleteAsync()
@@ -45,14 +45,15 @@ public sealed partial class SoundEditorViewModel : ObservableObject
     private readonly CancellationTokenSource _canceled = new();
 
     public SoundEditorViewModel(SoundsViewModel owner, string source, IReadOnlyList<SoundTarget> targets,
-        SoundTarget? target, int position, int count)
+        SoundTarget? target, int position, int count, bool isRecording = false)
     {
         _owner = owner;
         Source = source;
         Targets = targets;
         Target = target;
         Heading = count > 1 ? Loc.Format("SoundNewOfMany", position, count) : Loc.Get("SoundNew");
-        Title = Path.GetFileNameWithoutExtension(source);
+        IsRecording = isRecording;
+        Title = isRecording ? "" : Path.GetFileNameWithoutExtension(source);
         _owner.Player.PropertyChanged += OnPlayerChanged;
     }
 
@@ -61,6 +62,8 @@ public sealed partial class SoundEditorViewModel : ObservableObject
 
     /// <summary>The file the user chose.</summary>
     public string Source { get; }
+    /// <summary>Recorded here, so the source is a temporary file without a name.</summary>
+    public bool IsRecording { get; }
     public bool IsMp3 => Path.GetExtension(Source).Equals(".mp3", StringComparison.OrdinalIgnoreCase);
 
     public string Heading { get; }
@@ -129,7 +132,10 @@ public sealed partial class SoundEditorViewModel : ObservableObject
     private bool CanUpload() => Prepared is not null && !IsFinishing && Target is not null && !HasProblem;
 
     [RelayCommand]
-    private void Cancel() => _owner.CloseEditor();
+    private void Cancel() => _owner.ClosePanel();
+
+    [RelayCommand]
+    private Task RecordAgainAsync() => _owner.NewAsync(Target?.Number);
 
     /// <summary>The panel is gone, whichever way: stops the work on the file.</summary>
     internal void Abandon()

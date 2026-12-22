@@ -192,7 +192,7 @@
   <data name="SoundsTitle" xml:space="preserve"><value>My sounds</value></data>
   <data name="SoundsStickers" xml:space="preserve"><value>Stickers</value></data>
   <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
-  <data name="SoundsStickersHint" xml:space="preserve"><value>Click a sticker, or drop a recording on it. The pen plays it when you tap the green part of the sticker.</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Click a sticker and record it, or drop a recording on it. The pen plays it when you tap the green part of the sticker.</value></data>
   <data name="SoundsMusicHint" xml:space="preserve"><value>Start them with a short press of the power button on the pen. They play in the order you added them.</value></data>
   <data name="SoundsMusicEmpty" xml:space="preserve"><value>There is no MP3 yet. Drop a song or a recording here.</value></data>
   <data name="SoundsSummary" xml:space="preserve"><value>Stickers: {0} of {1} · MP3: {2} · {3}</value></data>
@@ -220,4 +220,16 @@
   <data name="SoundUnreadable" xml:space="preserve"><value>This file cannot be read. Try a recording from Voice Memos, MP3, M4A or WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Any sound can go on a sticker, but it cannot be converted to MP3 without the program ffmpeg. Choose a sticker, or a file that already is an MP3.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Sound files</value></data>
+  <data name="SoundRecord" xml:space="preserve"><value>Record</value></data>
+  <data name="SoundRecordStop" xml:space="preserve"><value>Done</value></data>
+  <data name="SoundRecordHint" xml:space="preserve"><value>Click the microphone and speak.</value></data>
+  <data name="SoundRecording" xml:space="preserve"><value>Recording. Click again when you are done.</value></data>
+  <data name="SoundRecordAgain" xml:space="preserve"><value>Record again</value></data>
+  <data name="SoundPickFile" xml:space="preserve"><value>Choose a file…</value></data>
+  <data name="SoundLevelName" xml:space="preserve"><value>Microphone level</value></data>
+  <data name="SoundTooShort" xml:space="preserve"><value>That was too short. Try it once more.</value></data>
+  <data name="SoundNotHeard" xml:space="preserve"><value>The microphone heard nothing. Check which one is selected in System Settings → Sound.</value></data>
+  <data name="SoundNotAllowed" xml:space="preserve"><value>The app is not allowed to use the microphone. Allow it in System Settings → Privacy &amp; Security → Microphone.</value></data>
+  <data name="SoundOpenSettings" xml:space="preserve"><value>Open Settings</value></data>
+  <data name="SoundNoMicrophone" xml:space="preserve"><value>Recording could not be started. Is there a microphone?</value></data>
 </root>

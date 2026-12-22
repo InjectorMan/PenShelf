@@ -39,10 +39,14 @@
         </StackPanel>
       </Grid>
       <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
-        <Button Name="UploadButton" Classes="primary" Content="{loc:Tr SoundUpload}" Command="{Binding UploadCommand}" IsDefault="True" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto">
+        <Button Name="AgainButton" Classes="quiet" Content="{loc:Tr SoundRecordAgain}" Command="{Binding RecordAgainCommand}"
+                IsVisible="{Binding IsRecording}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+          <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
+          <Button Name="UploadButton" Classes="primary" Content="{loc:Tr SoundUpload}" Command="{Binding UploadCommand}" IsDefault="True" />
+        </StackPanel>
+      </Grid>
     </StackPanel>
   </Border>
 </UserControl>

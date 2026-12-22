@@ -378,6 +378,40 @@
     <Setter Property="Fill" Value="{DynamicResource PenShelf.SecondaryText}" />
   </Style>
 
+  <!-- The microphone. A ring appears around it while it is on, so it is not only a different picture. -->
+  <Style Selector="Button.record">
+    <Setter Property="Width" Value="88" />
+    <Setter Property="Height" Value="88" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="44" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.record /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Danger}" />
+  </Style>
+  <Style Selector="Button.record:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.DangerHover}" />
+  </Style>
+  <Style Selector="Button.record.recording">
+    <Setter Property="BorderThickness" Value="6" />
+  </Style>
+  <Style Selector="Button.record.recording /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.RecordRing}" />
+  </Style>
+  <Style Selector="Button.record Path.mic">
+    <Setter Property="Stroke" Value="{DynamicResource PenShelf.DangerText}" />
+    <Setter Property="StrokeThickness" Value="1.5" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Height" Value="36" />
+  </Style>
+  <Style Selector="Button.record Rectangle.stop">
+    <Setter Property="Fill" Value="{DynamicResource PenShelf.DangerText}" />
+  </Style>
+
   <!-- The sheet of stickers: a used one looks like a card, a free one like an empty place. -->
   <Style Selector="ListBox.sheet ListBoxItem">
     <Setter Property="Padding" Value="4" />

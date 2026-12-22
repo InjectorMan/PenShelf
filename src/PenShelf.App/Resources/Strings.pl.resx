@@ -192,7 +192,7 @@
   <data name="SoundsTitle" xml:space="preserve"><value>Moje dźwięki</value></data>
   <data name="SoundsStickers" xml:space="preserve"><value>Naklejki</value></data>
   <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
-  <data name="SoundsStickersHint" xml:space="preserve"><value>Kliknij naklejkę albo upuść na nią nagranie. Pióro odtworzy je po dotknięciu zielonej części naklejki.</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Kliknij naklejkę i nagraj ją albo upuść na nią nagranie. Pióro odtworzy je po dotknięciu zielonej części naklejki.</value></data>
   <data name="SoundsMusicHint" xml:space="preserve"><value>Włączysz je krótkim naciśnięciem wyłącznika pióra. Grają w kolejności dodania.</value></data>
   <data name="SoundsMusicEmpty" xml:space="preserve"><value>Nie ma tu jeszcze żadnego MP3. Upuść tu piosenkę albo nagranie.</value></data>
   <data name="SoundsSummary" xml:space="preserve"><value>Naklejki: {0} z {1} · MP3: {2} · {3}</value></data>
@@ -220,4 +220,16 @@
   <data name="SoundUnreadable" xml:space="preserve"><value>Nie można odczytać tego pliku. Spróbuj nagrania z Dyktafonu, MP3, M4A albo WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Na naklejkę można wgrać każdy dźwięk, ale bez programu ffmpeg nie da się go zamienić na MP3. Wybierz naklejkę albo plik, który już jest MP3.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Pliki dźwiękowe</value></data>
+  <data name="SoundRecord" xml:space="preserve"><value>Nagraj</value></data>
+  <data name="SoundRecordStop" xml:space="preserve"><value>Gotowe</value></data>
+  <data name="SoundRecordHint" xml:space="preserve"><value>Kliknij mikrofon i mów.</value></data>
+  <data name="SoundRecording" xml:space="preserve"><value>Nagrywanie. Kliknij ponownie, gdy skończysz.</value></data>
+  <data name="SoundRecordAgain" xml:space="preserve"><value>Nagraj ponownie</value></data>
+  <data name="SoundPickFile" xml:space="preserve"><value>Wybierz plik…</value></data>
+  <data name="SoundLevelName" xml:space="preserve"><value>Głośność mikrofonu</value></data>
+  <data name="SoundTooShort" xml:space="preserve"><value>To było za krótkie. Spróbuj jeszcze raz.</value></data>
+  <data name="SoundNotHeard" xml:space="preserve"><value>Mikrofon nic nie usłyszał. Sprawdź w Ustawieniach systemowych → Dźwięk, który mikrofon jest wybrany.</value></data>
+  <data name="SoundNotAllowed" xml:space="preserve"><value>Aplikacja nie ma dostępu do mikrofonu. Zezwól na niego w Ustawieniach systemowych → Prywatność i ochrona → Mikrofon.</value></data>
+  <data name="SoundOpenSettings" xml:space="preserve"><value>Otwórz Ustawienia</value></data>
+  <data name="SoundNoMicrophone" xml:space="preserve"><value>Nie udało się rozpocząć nagrywania. Czy mikrofon jest podłączony?</value></data>
 </root>

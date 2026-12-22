@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.SoundRecorderView"
+             x:DataType="vm:SoundRecorderViewModel">
+  <Border Classes="dialog" Width="400" AutomationProperties.Name="{Binding Heading}">
+    <!-- Scrolls when zoomed in (WCAG 1.4.4). -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="14">
+        <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+        <Button Name="RecordButton" Classes="record" Classes.recording="{Binding IsRecording}" HorizontalAlignment="Center"
+                Command="{Binding ToggleCommand}" IsDefault="True" AutomationProperties.Name="{Binding ButtonName}"
+                ToolTip.Tip="{Binding ButtonName}">
+          <Panel>
+            <Path Classes="mic" Data="M8,1 A3,3 0 0 1 11,4 V8.5 A3,3 0 0 1 5,8.5 V4 A3,3 0 0 1 8,1 Z M2,8 A6,6 0 0 0 14,8 M8,14 V17.5 M4.8,17.5 H11.2" IsVisible="{Binding !IsRecording}" />
+            <Rectangle Classes="stop" Width="24" Height="24" RadiusX="5" RadiusY="5" IsVisible="{Binding IsRecording}" />
+          </Panel>
+        </Button>
+        <!-- Takes its place also before the recording, so that nothing jumps under the mouse. -->
+        <StackPanel Spacing="8" HorizontalAlignment="Center">
+          <TextBlock Name="TimeText" Text="{Binding TimeText}" Classes="h1" HorizontalAlignment="Center" />
+          <ProgressBar Name="LevelBar" Value="{Binding Level}" Minimum="0" Maximum="100" Width="180" MinWidth="0" Height="6"
+                       AutomationProperties.Name="{loc:Tr SoundLevelName}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Hint}" Classes="secondary live" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap"
+                   TextAlignment="Center" />
+        <Button Name="SettingsButton" Classes="quiet" HorizontalAlignment="Center" Content="{loc:Tr SoundOpenSettings}"
+                Command="{Binding OpenSettingsCommand}" IsVisible="{Binding IsDenied}" />
+        <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,6,0,0">
+          <Button Name="PickButton" Classes="quiet" Content="{loc:Tr SoundPickFile}" Command="{Binding PickCommand}" />
+          <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

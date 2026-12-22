@@ -147,7 +147,7 @@ public static class WavFile
     }
 
     /// <summary>The 44-byte header of a 16-bit PCM file.</summary>
-    internal static void WriteHeader(Stream output, int channels, int sampleRate, long dataLength)
+    public static void WriteHeader(Stream output, int channels, int sampleRate, long dataLength)
     {
         if (dataLength > uint.MaxValue - 36) throw new InvalidDataException("The sound is too long for a WAV file.");
         using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);

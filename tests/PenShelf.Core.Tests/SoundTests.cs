@@ -218,6 +218,54 @@ public sealed class SoundTests : IDisposable
         Assert.InRange(Samples(target).Max(s => Math.Abs((int)s)), 30000, 32200);
     }
 
+    /// <summary>A tone after some silence, as if somebody took a breath first.</summary>
+    private string Recording(double before, double sound, double after, Action<short[]>? change = null)
+    {
+        var samples = new short[(int)((before + sound + after) * 44100)];
+        for (var i = 0; i < (int)(sound * 44100); i++)
+            samples[(int)(before * 44100) + i] = (short)(Math.Sin(i * 0.06) * 3000);
+        change?.Invoke(samples);
+        var path = Path.Combine(_dir, "recording.wav");
+        using var file = File.Create(path);
+        WavFile.WriteHeader(file, 1, 44100, samples.Length * 2);
+        file.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()));
+        return path;
+    }
+
+    private double LengthAfterTrimming(string source)
+    {
+        var target = Path.Combine(_dir, "out.wav");
+        SoundLevel.Normalize(source, target, trim: true);
+        return WavFile.TryReadInfo(target)!.Duration.TotalSeconds;
+    }
+
+    [Fact]
+    public void Trimming_LeavesOnlyABitOfTheSilenceAround()
+    {
+        var source = Recording(before: 2, sound: 1, after: 3);
+        Assert.InRange(LengthAfterTrimming(source), 1.5, 1.6); // 0.2 s before and 0.35 s after
+
+        SoundLevel.Normalize(source, Path.Combine(_dir, "whole.wav"));
+        Assert.Equal(6, WavFile.TryReadInfo(Path.Combine(_dir, "whole.wav"))!.Duration.TotalSeconds, 2);
+    }
+
+    [Fact]
+    public void Trimming_DoesNotTakeAClickOfTheMouseForASound()
+    {
+        static void Click(short[] samples)
+        {
+            for (var i = 0; i < 900; i++) samples[1000 + i] = samples[^(1000 + i)] = (short)(i % 2 == 0 ? 9000 : -9000); // 20 ms
+        }
+        Assert.InRange(LengthAfterTrimming(Recording(2, 1, 2, Click)), 1.5, 1.6);
+    }
+
+    [Fact]
+    public void Trimming_KeepsASoundWithoutAnySilence_AndSilenceItself()
+    {
+        Assert.Equal(1, LengthAfterTrimming(Recording(0, 1, 0)), 2);
+        Assert.Equal(2, LengthAfterTrimming(Recording(1, 0, 1)), 2);
+    }
+
     [Fact]
     public void Silence_StaysSilence()
     {

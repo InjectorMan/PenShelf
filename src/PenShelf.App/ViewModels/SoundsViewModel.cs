@@ -26,17 +26,19 @@ public sealed partial class SoundsViewModel : ObservableObject
     private readonly OverlayHost _overlay;
     private readonly SoundNotes _notes;
     private readonly ISoundTools _tools;
+    private readonly ISoundRecorder? _microphone;
     private readonly IDesktopShell _shell;
     private readonly string _workDirectory;
     private readonly ILogger _log;
     private readonly List<SoundItemViewModel> _sheet;
     private SoundEditorViewModel? _editor;
+    private SoundRecorderViewModel? _recorder;
     /// <summary>More files were given at once; each gets the panel in turn.</summary>
     private readonly Queue<string> _waitingFiles = new();
     private int _fileCount;
 
     public SoundsViewModel(PenViewModel pen, TransferQueue transfers, CanceledJobs canceled, OverlayHost overlay,
-        SoundNotes notes, ISoundTools tools, IDesktopShell shell, string workDirectory, ILogger log)
+        SoundNotes notes, ISoundTools tools, ISoundRecorder? microphone, IDesktopShell shell, string workDirectory, ILogger log)
     {
         _pen = pen;
         _transfers = transfers;
@@ -44,6 +46,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         _overlay = overlay;
         _notes = notes;
         _tools = tools;
+        _microphone = microphone;
         _shell = shell;
         _workDirectory = workDirectory;
         _log = log;
@@ -75,7 +78,9 @@ public sealed partial class SoundsViewModel : ObservableObject
         };
         _overlay.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(OverlayHost.Panel) && _editor is not null && _overlay.Panel != _editor) LeaveEditor();
+            if (e.PropertyName != nameof(OverlayHost.Panel)) return;
+            if (_editor is not null && _overlay.Panel != _editor) LeaveEditor();
+            if (_recorder is not null && _overlay.Panel != _recorder) LeaveRecorder();
         };
         Reload();
     }
@@ -173,7 +178,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         }).ToList();
         if (!music.SequenceEqual(Music)) Music = music;
 
-        if (!HasPen && _overlay.Panel is SoundDetailViewModel or SoundEditorViewModel) _overlay.ClosePanel();
+        if (!HasPen && _overlay.Panel is SoundDetailViewModel or SoundEditorViewModel or SoundRecorderViewModel) _overlay.ClosePanel();
         RefreshBusy();
         RefreshSummary();
     }
@@ -252,7 +257,7 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     internal Task OpenAsync(SoundItemViewModel item)
     {
-        if (item.IsFree) return PickAsync(item.Number);
+        if (item.IsFree) return NewAsync(item.Number);
         _overlay.ShowPanel(new SoundDetailViewModel(item, this, _overlay.ClosePanel));
         return Task.CompletedTask;
     }
@@ -280,9 +285,38 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     // ---- new sounds ----
 
-    /// <summary>Asks for files; they go to the first free stickers, or among the songs when those are shown.</summary>
+    /// <summary>A sound for the first free sticker, or among the songs when those are shown.</summary>
     [RelayCommand(CanExecute = nameof(HasPen))]
-    private Task AddAsync() => PickAsync(null);
+    private Task AddAsync() => NewAsync(null);
+
+    /// <summary>Offers to record the sound or to choose a file with it.</summary>
+    internal async Task NewAsync(int? sticker)
+    {
+        if (_microphone is null)
+        {
+            await PickAsync(sticker);
+            return;
+        }
+        await Player.StopAsync();
+        _recorder = new SoundRecorderViewModel(this, _microphone, sticker);
+        _overlay.ShowPanel(_recorder);
+    }
+
+    private void LeaveRecorder()
+    {
+        var recorder = _recorder!;
+        _recorder = null;
+        recorder.Abandon();
+    }
+
+    /// <summary>The recording is done; <paramref name="file"/> belongs to the editor from now on.</summary>
+    internal void UseRecording(string file, int? sticker)
+    {
+        _waitingFiles.Clear();
+        _waitingFiles.Enqueue(file);
+        _fileCount = 1;
+        OpenEditor(sticker, isRecording: true);
+    }
 
     internal async Task PickAsync(int? sticker)
     {
@@ -300,7 +334,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         OpenEditor(sticker);
     }
 
-    private void OpenEditor(int? sticker)
+    private void OpenEditor(int? sticker, bool isRecording = false)
     {
         var busy = PendingHere().Select(PathOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var targets = Stickers.Where(s => !busy.Contains(PathOf(s))).Select(s => s.IsFree
@@ -312,7 +346,8 @@ public sealed partial class SoundsViewModel : ObservableObject
             : targets.Find(t => t is { Number: not null, Replaced: null });
 
         var source = _waitingFiles.Dequeue();
-        var editor = new SoundEditorViewModel(this, source, targets, target, _fileCount - _waitingFiles.Count, _fileCount);
+        var editor = new SoundEditorViewModel(this, source, targets, target, _fileCount - _waitingFiles.Count, _fileCount,
+            isRecording);
         var before = _editor;
         _editor = editor;
         if (before is not null) _ = DiscardAsync(before);
@@ -321,7 +356,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         _ = PrepareAsync(editor);
     }
 
-    private string WorkFile(string extension)
+    internal string WorkFile(string extension)
     {
         Directory.CreateDirectory(_workDirectory);
         return Path.Combine(_workDirectory, Guid.NewGuid().ToString("N") + extension);
@@ -344,7 +379,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             decoded = WorkFile(".wav");
             await _tools.DecodeAsync(input, decoded, ct);
             result = WorkFile(".wav");
-            var gain = await Task.Run(() => SoundLevel.Normalize(decoded, result, ct), ct);
+            var gain = await Task.Run(() => SoundLevel.Normalize(decoded, result, trim: editor.IsRecording, ct), ct);
             var length = WavFile.TryReadInfo(result)!.Duration;
             ct.ThrowIfCancellationRequested();
             if (length <= TimeSpan.Zero) throw new SoundException("The sound is empty.");
@@ -362,7 +397,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         }
         finally
         {
-            foreach (var file in new[] { own, decoded, result })
+            foreach (var file in new[] { own, decoded, result, editor.IsRecording ? editor.Source : null })
                 if (file is not null) FileHashing.TryDelete(file);
         }
     }
@@ -417,7 +452,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         else _overlay.ClosePanel();
     }
 
-    internal void CloseEditor() => _overlay.ClosePanel();
+    internal void ClosePanel() => _overlay.ClosePanel();
 
     /// <summary>The panel was closed, also with Esc; the files that did not get their turn are forgotten.</summary>
     private void LeaveEditor()

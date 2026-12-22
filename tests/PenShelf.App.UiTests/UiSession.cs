@@ -27,7 +27,7 @@ public sealed class UiSession : IAsyncDisposable
     private bool _restarted;
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true)
+        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -53,6 +53,7 @@ public sealed class UiSession : IAsyncDisposable
                 Updater = Updater,
                 Ejector = ejector,
                 Sounds = sounds ? SoundTools : null,
+                Recorder = microphone ? Microphone : null,
                 Exit = () => ExitRequests++,
             },
             () => Window);
@@ -70,6 +71,7 @@ public sealed class UiSession : IAsyncDisposable
     public RecordingShell Shell { get; } = new();
     public FakeUpdater Updater { get; }
     public FakeSoundTools SoundTools { get; } = new();
+    public FakeSoundRecorder Microphone { get; } = new();
     /// <summary>How many times the app asked to be closed for an update.</summary>
     public int ExitRequests { get; private set; }
     public AppHost Host { get; }
@@ -77,9 +79,11 @@ public sealed class UiSession : IAsyncDisposable
 
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
-        TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true)
+        TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true,
+        bool microphone = true)
     {
-        var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds);
+        var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds,
+            microphone: microphone);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
