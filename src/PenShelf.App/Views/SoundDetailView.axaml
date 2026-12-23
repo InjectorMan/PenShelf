@@ -6,36 +6,39 @@
              x:Class="PenShelf.App.Views.SoundDetailView"
              x:DataType="vm:SoundDetailViewModel">
   <Border Classes="dialog" Width="440" AutomationProperties.Name="{Binding Item.Label}">
-    <StackPanel Spacing="16">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <Button Name="PlayButton" Classes="play large" Command="{Binding Item.PlayCommand}" Margin="0,0,14,0"
-                AutomationProperties.Name="{Binding Item.PlayName}" ToolTip.Tip="{Binding Item.PlayTip}" ToolTip.ShowOnDisabled="True">
-          <Panel>
-            <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="3,0,0,0" IsVisible="{Binding !Item.IsPlaying}" />
-            <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding Item.IsPlaying}" />
-          </Panel>
-        </Button>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="{Binding Item.Label}" Classes="h2" AutomationProperties.HeadingLevel="2" />
-          <TextBlock Text="{Binding Item.Details}" Classes="secondary small" TextWrapping="Wrap" />
-        </StackPanel>
-        <Button Grid.Column="2" Name="CloseButton" Classes="quiet round" Content="×" Command="{Binding CloseCommand}" VerticalAlignment="Top"
-                AutomationProperties.Name="{loc:Tr CloseButton}" ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
-      </Grid>
-      <StackPanel Spacing="6">
-        <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
-                   AutomationProperties.Name="{loc:Tr SoundName}" />
-          <Button Grid.Column="1" Name="SaveButton" Classes="primary" MinHeight="36" Margin="8,0,0,0" IsDefault="True"
-                  Content="{loc:Tr SoundSave}" Command="{Binding SaveCommand}" AutomationProperties.Name="{loc:Tr SoundSaveName}" />
+    <!-- Scrolls when zoomed in (WCAG 1.4.4). -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Name="PlayButton" Classes="play large" Command="{Binding Item.PlayCommand}" Margin="0,0,14,0"
+                  AutomationProperties.Name="{Binding Item.PlayName}" ToolTip.Tip="{Binding Item.PlayTip}" ToolTip.ShowOnDisabled="True">
+            <Panel>
+              <Path Data="M1,0.6 L11,6.5 L1,12.4 Z" Margin="3,0,0,0" IsVisible="{Binding !Item.IsPlaying}" />
+              <Path Data="M1,1.5 H11 V11.5 H1 Z" IsVisible="{Binding Item.IsPlaying}" />
+            </Panel>
+          </Button>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="{Binding Item.Label}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Text="{Binding Item.Details}" Classes="secondary small" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="2" Name="CloseButton" Classes="quiet round" Content="×" Command="{Binding CloseCommand}" VerticalAlignment="Top"
+                  AutomationProperties.Name="{loc:Tr CloseButton}" ToolTip.Tip="Esc" AutomationProperties.AcceleratorKey="Esc" />
         </Grid>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
+                     AutomationProperties.Name="{loc:Tr SoundName}" />
+            <Button Grid.Column="1" Name="SaveButton" Classes="primary" MinHeight="36" Margin="8,0,0,0" IsDefault="True"
+                    Content="{loc:Tr SoundSave}" Command="{Binding SaveCommand}" AutomationProperties.Name="{loc:Tr SoundSaveName}" />
+          </Grid>
+        </StackPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Name="ReplaceButton" Classes="quiet" Content="{loc:Tr SoundReplace}" Command="{Binding ReplaceCommand}"
+                  IsVisible="{Binding CanReplace}" />
+          <Button Name="DeleteButton" Classes="quiet" Content="{loc:Tr DeletePenFile}" Command="{Binding DeleteCommand}" />
+        </WrapPanel>
       </StackPanel>
-      <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <Button Name="ReplaceButton" Classes="quiet" Content="{loc:Tr SoundReplace}" Command="{Binding ReplaceCommand}"
-                IsVisible="{Binding CanReplace}" />
-        <Button Name="DeleteButton" Classes="quiet" Content="{loc:Tr DeletePenFile}" Command="{Binding DeleteCommand}" />
-      </WrapPanel>
-    </StackPanel>
+    </ScrollViewer>
   </Border>
 </UserControl>

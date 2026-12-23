@@ -159,8 +159,9 @@ public sealed class StatusAndScaleTests
     {
         var clipped = ui.Window.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
-                        && !string.IsNullOrEmpty(t.Text) && t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 1)
-            .Select(t => $"'{t.Text}' {t.TextLayout.WidthIncludingTrailingWhitespace:0} > {t.Bounds.Width:0}").ToList();
+                        // Not the space at the end of a wrapped line, which may hang over.
+                        && !string.IsNullOrEmpty(t.Text) && t.TextLayout.Width > t.Bounds.Width + 1)
+            .Select(t => $"'{t.Text}' {t.TextLayout.Width:0} > {t.Bounds.Width:0}").ToList();
         Assert.True(clipped.Count == 0, string.Join(Environment.NewLine, clipped));
     }
 

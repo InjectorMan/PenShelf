@@ -6,40 +6,45 @@
              x:Class="PenShelf.App.Views.SoundEditorView"
              x:DataType="vm:SoundEditorViewModel">
   <Border Classes="dialog" Width="440" AutomationProperties.Name="{Binding Heading}">
-    <StackPanel Spacing="16">
-      <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
-      <StackPanel Spacing="6">
-        <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
-        <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
-                 AutomationProperties.Name="{loc:Tr SoundName}" />
-      </StackPanel>
-      <StackPanel Spacing="6">
-        <TextBlock Classes="small" Text="{loc:Tr SoundTarget}" FontWeight="SemiBold" />
-        <ComboBox Name="TargetPicker" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinHeight="36" Background="{DynamicResource PenShelf.Quiet}"
-                  HorizontalAlignment="Stretch" MaxDropDownHeight="300" AutomationProperties.Name="{loc:Tr SoundTarget}">
-          <ComboBox.ItemContainerTheme>
-            <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="vm:SoundTarget">
-              <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
-            </ControlTheme>
-          </ComboBox.ItemContainerTheme>
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:SoundTarget">
-              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Text="{Binding Notice}" IsVisible="{Binding HasNotice}" Classes="secondary live small" TextWrapping="Wrap" />
-      </StackPanel>
-      <Grid ColumnDefinitions="Auto,*">
-        <Button Name="PlayButton" Classes="quiet" Content="{Binding PlayText}" Command="{Binding PlayCommand}" Margin="0,0,12,0" />
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
-          <TextBlock Name="InfoText" Text="{Binding Info}" Classes="secondary live small" TextWrapping="Wrap" />
-          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPreparing}" Height="5" MinWidth="0"
-                       AutomationProperties.Name="{loc:Tr SoundPreparing}" />
+    <!-- The buttons stay in sight when the rest has to scroll (WCAG 1.4.4). -->
+    <Grid RowDefinitions="*,Auto">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="16">
+          <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+          <StackPanel Spacing="6">
+            <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
+            <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
+                     AutomationProperties.Name="{loc:Tr SoundName}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="small" Text="{loc:Tr SoundTarget}" FontWeight="SemiBold" />
+            <ComboBox Name="TargetPicker" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinHeight="36" Background="{DynamicResource PenShelf.Quiet}"
+                      HorizontalAlignment="Stretch" MaxDropDownHeight="300" AutomationProperties.Name="{loc:Tr SoundTarget}">
+              <ComboBox.ItemContainerTheme>
+                <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="vm:SoundTarget">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                </ControlTheme>
+              </ComboBox.ItemContainerTheme>
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SoundTarget">
+                  <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="{Binding Notice}" IsVisible="{Binding HasNotice}" Classes="secondary live small" TextWrapping="Wrap" />
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,*">
+            <Button Name="PlayButton" Classes="quiet" Content="{Binding PlayText}" Command="{Binding PlayCommand}" Margin="0,0,12,0" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Name="InfoText" Text="{Binding Info}" Classes="secondary live small" TextWrapping="Wrap" />
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPreparing}" Height="5" MinWidth="0"
+                           AutomationProperties.Name="{loc:Tr SoundPreparing}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap" />
         </StackPanel>
-      </Grid>
-      <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap" />
-      <Grid ColumnDefinitions="*,Auto">
+      </ScrollViewer>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
         <Button Name="AgainButton" Classes="quiet" Content="{loc:Tr SoundRecordAgain}" Command="{Binding RecordAgainCommand}"
                 IsVisible="{Binding IsRecording}" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
@@ -47,6 +52,6 @@
           <Button Name="UploadButton" Classes="primary" Content="{loc:Tr SoundUpload}" Command="{Binding UploadCommand}" IsDefault="True" />
         </StackPanel>
       </Grid>
-    </StackPanel>
+    </Grid>
   </Border>
 </UserControl>

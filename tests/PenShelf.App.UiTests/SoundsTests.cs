@@ -809,22 +809,43 @@ public sealed class SoundsTests
     {
         await using var ui = await StartAsync(nameof(AtDoubleSize_ThePanelsFit));
         ui.Host.MainViewModel.Zoom = 2.0;
+        ui.Window.Height = ui.Window.MinHeight;
         await ui.SettleAsync();
         ui.Shell.FilesToPick = [Source(ui, "a.m4a")];
-        ui.Click(Sticker(ui, 301));
-        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
-        ui.Click(Named<Button>(ui, "ReplaceButton"));
-        await ChooseFileAsync(ui);
-        await EditorAsync(ui);
-        ui.Screenshot("zoom");
 
-        var window = new Rect(ui.Window.ClientSize);
-        foreach (var name in new[] { "UploadButton", "CancelButton", "PlayButton" })
+        // Whatever does not fit can be scrolled to.
+        void AssertReachable(params string[] names)
         {
-            var button = Named<Button>(ui, name);
-            button.BringIntoView();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.True(window.Contains(new Rect(button.Bounds.Size).TransformToAABB(button.TransformToVisual(ui.Window)!.Value)), name);
+            foreach (var name in names)
+            {
+                var button = Named<Button>(ui, name);
+                button.BringIntoView();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var place = new Rect(button.Bounds.Size).TransformToAABB(button.TransformToVisual(ui.Window)!.Value);
+                Assert.True(new Rect(ui.Window.ClientSize).Contains(place), $"{name} at {place}");
+            }
         }
+
+        Sounds(ui).Stickers[0].OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        await ui.SettleAsync();
+        AssertReachable("DeleteButton", "ReplaceButton", "SaveButton");
+        Named<Button>(ui, "DeleteButton").Command!.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        await ui.SettleAsync();
+        ui.Screenshot("zoom-question");
+        AssertReachable("ConfirmButton", "CancelButton");
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+
+        Named<Button>(ui, "ReplaceButton").Command!.Execute(null);
+        await RecorderAsync(ui);
+        await ui.SettleAsync();
+        AssertReachable("PickButton", "RecordButton");
+        Named<Button>(ui, "PickButton").Command!.Execute(null);
+        await EditorAsync(ui);
+        await ui.SettleAsync();
+        ui.Screenshot("zoom");
+        AssertReachable("UploadButton", "CancelButton", "PlayButton");
     }
 }
