@@ -13,6 +13,7 @@
        StackNear, StackFar, StackEdge: the waiting transfers peeking out behind the running one; no text on them.
        Primary: the one action a card asks for (upload). Notice, UpdateButton: newer versions, nothing else is orange.
        Chip, ChipSelected: filter labels; the count and the check mark carry the state, not a color.
+       Edge: the line around what is selected and around fields; only high contrast needs it, where fills are all the same.
        High contrast (ContrastTheme): one foreground color for everything; the state is in the text, not the color. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
@@ -33,6 +34,7 @@
       <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#BFCDC8" />
       <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#E8EEEC" />
       <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#CFDDD9" />
+      <SolidColorBrush x:Key="PenShelf.Edge" Color="Transparent" />
       <SolidColorBrush x:Key="PenShelf.Surface" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.CardHover" Color="#F1F5F4" />
       <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#E3EEEB" />
@@ -85,6 +87,7 @@
       <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#4A5853" />
       <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#1E2523" />
       <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#31403C" />
+      <SolidColorBrush x:Key="PenShelf.Edge" Color="Transparent" />
       <SolidColorBrush x:Key="PenShelf.Surface" Color="#29322F" />
       <SolidColorBrush x:Key="PenShelf.CardHover" Color="#1F2725" />
       <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#263833" />
@@ -137,6 +140,7 @@
       <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#000000" />
+      <SolidColorBrush x:Key="PenShelf.Edge" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.Surface" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.CardHover" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#000000" />
@@ -189,6 +193,7 @@
       <SolidColorBrush x:Key="PenShelf.StackEdge" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Sidebar" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.NavSelected" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PenShelf.Edge" Color="#000000" />
       <SolidColorBrush x:Key="PenShelf.Surface" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.CardHover" Color="#FFFFFF" />
       <SolidColorBrush x:Key="PenShelf.CardSelected" Color="#FFFFFF" />

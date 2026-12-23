@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -134,6 +135,35 @@ public sealed class ContrastTests
             .First(t => t.IsEffectivelyVisible && t.Classes.Contains("secondary"));
         Assert.Equal(Resolve(ui.Window, "SystemControlForegroundBaseHighBrush", Colors.White),
             Solid(selectedDetails.Foreground, Colors.White));
+    }
+
+    /// <summary>The soft fills of the other themes would not be seen there.</summary>
+    [AvaloniaTheory]
+    [InlineData("HighContrastDark")]
+    [InlineData("HighContrastLight")]
+    public async Task HighContrast_ShowsWhatIsSelected_ByALine(string variant)
+    {
+        await using var ui = await UiSession.StartAsync(nameof(HighContrast_ShowsWhatIsSelected_ByALine) + "-" + variant);
+        ui.Window.RequestedThemeVariant = ToVariant(variant);
+        var background = Solid(ui.Window.Background, Colors.White);
+        var row = ui.CatalogRows().First();
+        ContentPresenter Presenter() =>
+            row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        Border Mark(string page) => ui.Window.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == page)
+            .GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Mark");
+        double Ratio(IBrush? brush) => Contrast.Ratio(Solid(brush ?? Brushes.Transparent, background), background);
+        Assert.InRange(Ratio(Presenter().BorderBrush), 1, 1.01);
+
+        ui.Click(row);
+        await ui.WaitUntil(() => row.IsSelected, "row selected");
+        await ui.SettleAsync();
+        ui.Screenshot("selected");
+
+        Assert.True(Ratio(Presenter().BorderBrush) >= NonText && Presenter().BorderThickness.Left > 0, "selected card");
+        Assert.True(Ratio(Mark("LibraryNav").Background) >= NonText, "shown page");
+        Assert.InRange(Ratio(Mark("PenNav").Background), 1, 1.01);
+        var search = ui.SearchBox.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BorderElement");
+        Assert.True(Ratio(search.BorderBrush) >= NonText, "search box");
     }
 
     [AvaloniaFact]

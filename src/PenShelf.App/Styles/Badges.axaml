@@ -187,11 +187,11 @@
   </Style>
   <Style Selector="TextBox.search /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <Style Selector="TextBox.search:pointerover /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <Style Selector="TextBox.search:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
@@ -201,15 +201,15 @@
     <Setter Property="CornerRadius" Value="10" />
   </Style>
   <Style Selector="ComboBox:not(:focus-visible)">
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <Style Selector="ComboBox /template/ Border#Background">
     <Setter Property="Background" Value="{DynamicResource PenShelf.Quiet}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <Style Selector="ComboBox:pointerover /template/ Border#Background">
     <Setter Property="Background" Value="{DynamicResource PenShelf.QuietHover}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
 
   <!-- Pages in the sidebar. -->
@@ -226,8 +226,11 @@
       <ControlTemplate>
         <Border Name="PART_Nav" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
-          <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
-                            VerticalAlignment="Center" />
+          <Panel>
+            <Border Name="PART_Mark" Width="4" Margin="0,5" CornerRadius="2" HorizontalAlignment="Left" Background="Transparent" />
+            <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                              VerticalAlignment="Center" />
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
@@ -237,6 +240,9 @@
   </Style>
   <Style Selector="RadioButton.nav:checked /template/ Border#PART_Nav">
     <Setter Property="Background" Value="{DynamicResource PenShelf.NavSelected}" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked /template/ Border#PART_Mark">
+    <Setter Property="Background" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <Style Selector="RadioButton.nav:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
@@ -258,20 +264,23 @@
   </Style>
   <Style Selector="ListBox.cards ListBoxItem, ListBox.rows ListBoxItem">
     <Setter Property="CornerRadius" Value="16" />
-    <Setter Property="Padding" Value="8" />
+    <!-- The line of a selected item in high contrast, always there so that nothing moves. -->
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="6" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="ListBox.rows ListBoxItem">
     <Setter Property="CornerRadius" Value="10" />
     <!-- On the right there is room for the scroll bar next to the buttons. -->
-    <Setter Property="Padding" Value="8,6,12,6" />
+    <Setter Property="Padding" Value="6,4,10,4" />
   </Style>
   <Style Selector="ListBox.cards ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.CardHover}" />
   </Style>
   <Style Selector="ListBox.cards ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.CardSelected}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
   </Style>
   <!-- A card that leaves the filter fades out; CatalogViewModel.LeaveTime waits for it. -->
   <Style Selector="DockPanel.card">
@@ -482,7 +491,7 @@
 
   <!-- The sheet of stickers: a used one looks like a card, a free one like an empty place. -->
   <Style Selector="ListBox.sheet ListBoxItem">
-    <Setter Property="Padding" Value="4" />
+    <Setter Property="Padding" Value="2" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Border.sticker">
