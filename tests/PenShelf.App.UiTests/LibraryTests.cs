@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.Localization;
 using PenShelf.App.UiTests.Fakes;
@@ -400,6 +401,32 @@ public sealed class LibraryTests
         ui.Click(ui.ButtonWithText("Vrátit zpět"));
         await ui.WaitUntil(() => File.Exists(pen.PathOf("doprava_1001.bnl")), "file is back");
         await ui.WaitUntil(() => ui.CatalogTitles().SequenceEqual([Doprava]), "card is back");
+    }
+
+    [AvaloniaFact]
+    public async Task ATransferFasterThanTheWindow_StillSaysOnTheCardThatItIsDone()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ATransferFasterThanTheWindow_StillSaysOnTheCardThatItIsDone));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Click(DeleteOn(ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+
+        // The window orders the deletion and is then busy until the file is gone.
+        ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).ConfirmCommand.Execute(null);
+        Thread.Sleep(200); // the answer waits for the window now
+        var deleted = false;
+        Dispatcher.UIThread.Post(() =>
+        {
+            deleted = SpinWait.SpinUntil(() => !File.Exists(pen.PathOf("doprava_1001.bnl")), TimeSpan.FromSeconds(10));
+            Thread.Sleep(200);
+        });
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(deleted);
+
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Odstraněno", "says it is done", TimeSpan.FromSeconds(3));
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == NotOnPen, "plain state");
     }
 
     [AvaloniaFact]

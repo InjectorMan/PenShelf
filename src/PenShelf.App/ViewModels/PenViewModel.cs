@@ -82,8 +82,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _catalog.CatalogChanged += (_, _) => HandleCatalogChanged();
         _transfers.JobChanged += (_, job) =>
         {
-            // Progress updates are frequent; only queue membership and completion matter here.
-            if (job.State == TransferState.Queued || job.IsFinished)
+            // Progress updates are frequent; only queue membership and completion matter here. A new job is announced on
+            // the UI thread that ordered it, before it can start. It has to be seen right then: a small file is done
+            // before a posted call gets its turn, and the card would not know that there was any transfer.
+            if (job.State == TransferState.Queued && Dispatcher.UIThread.CheckAccess()) HandleJobChanged(job);
+            else if (job.State == TransferState.Queued || job.IsFinished)
                 Dispatcher.UIThread.Post(() => HandleJobChanged(job));
         };
     }
