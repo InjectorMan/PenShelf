@@ -230,6 +230,8 @@
   <data name="SoundTooShort" xml:space="preserve"><value>That was too short. Try it once more.</value></data>
   <data name="SoundNotHeard" xml:space="preserve"><value>The microphone heard nothing. Check which one is selected in System Settings → Sound.</value></data>
   <data name="SoundNotAllowed" xml:space="preserve"><value>The app is not allowed to use the microphone. Allow it in System Settings → Privacy &amp; Security → Microphone.</value></data>
+  <data name="SoundNotHeardWindows" xml:space="preserve"><value>The microphone heard nothing. Check which one is selected in Settings → System → Sound.</value></data>
+  <data name="SoundNotAllowedWindows" xml:space="preserve"><value>The app is not allowed to use the microphone. In Settings, on the Microphone page, let desktop apps access it.</value></data>
   <data name="SoundOpenSettings" xml:space="preserve"><value>Open Settings</value></data>
   <data name="SoundNoMicrophone" xml:space="preserve"><value>Recording could not be started. Is there a microphone?</value></data>
   <data name="SoundSave" xml:space="preserve"><value>Save</value></data>

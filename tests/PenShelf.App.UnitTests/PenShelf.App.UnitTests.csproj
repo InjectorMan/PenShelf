@@ -17,6 +17,10 @@
     <ProjectReference Include="..\..\src\PenShelf.App\PenShelf.App.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- One second of a 440 Hz tone, made with ffmpeg. -->
+    <None Include="Sounds\tone.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

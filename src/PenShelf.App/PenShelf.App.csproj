@@ -4,6 +4,8 @@
     <RootNamespace>PenShelf.App</RootNamespace>
     <AssemblyName>PenShelf</AssemblyName>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <!-- Only for the sound functions of Windows (Services/MediaFoundation.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Icon of PenShelf.exe; generated from Assets/penshelf.svg by tools/render-icon.py. -->
     <ApplicationIcon>Assets\penshelf.ico</ApplicationIcon>

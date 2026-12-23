@@ -80,7 +80,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
             if (!await _microphone.RequestAccessAsync(_closed.Token))
             {
                 IsDenied = true;
-                Problem = Loc.Get("SoundNotAllowed");
+                Problem = Loc.Get(OperatingSystem.IsWindows() ? "SoundNotAllowedWindows" : "SoundNotAllowed");
                 return;
             }
             _closed.Token.ThrowIfCancellationRequested();
@@ -116,7 +116,8 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
         if (StopRecording() is not { } recording) return;
         if (recording.Length < Shortest || recording.Peak < Nothing)
         {
-            Problem = Loc.Get(recording.Length < Shortest ? "SoundTooShort" : "SoundNotHeard");
+            Problem = Loc.Get(recording.Length < Shortest ? "SoundTooShort"
+                : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard");
             FileHashing.TryDelete(_file);
             return;
         }

@@ -48,7 +48,7 @@
       <!-- Also hidden without a pen, where there is nothing to eject. -->
       <Panel IsVisible="{Binding HasEject}">
         <Button Name="EjectButton" Classes="quiet" HorizontalAlignment="Stretch"
-                Content="{loc:Tr EjectButton}" Command="{Binding EjectCommand}" ToolTip.Tip="⌘E"
+                Content="{loc:Tr EjectButton}" Command="{Binding EjectCommand}" ToolTip.Tip="{OnPlatform 'Ctrl+E', macOS='⌘E'}" AutomationProperties.AcceleratorKey="Ctrl+E"
                 IsVisible="{Binding SelectedPen, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </Panel>
     </StackPanel>

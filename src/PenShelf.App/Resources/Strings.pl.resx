@@ -230,6 +230,8 @@
   <data name="SoundTooShort" xml:space="preserve"><value>To było za krótkie. Spróbuj jeszcze raz.</value></data>
   <data name="SoundNotHeard" xml:space="preserve"><value>Mikrofon nic nie usłyszał. Sprawdź w Ustawieniach systemowych → Dźwięk, który mikrofon jest wybrany.</value></data>
   <data name="SoundNotAllowed" xml:space="preserve"><value>Aplikacja nie ma dostępu do mikrofonu. Zezwól na niego w Ustawieniach systemowych → Prywatność i ochrona → Mikrofon.</value></data>
+  <data name="SoundNotHeardWindows" xml:space="preserve"><value>Mikrofon nic nie usłyszał. Sprawdź w Ustawieniach → System → Dźwięk, który mikrofon jest wybrany.</value></data>
+  <data name="SoundNotAllowedWindows" xml:space="preserve"><value>Aplikacja nie ma dostępu do mikrofonu. W Ustawieniach na stronie Mikrofon zezwól na dostęp aplikacjom klasycznym.</value></data>
   <data name="SoundOpenSettings" xml:space="preserve"><value>Otwórz Ustawienia</value></data>
   <data name="SoundNoMicrophone" xml:space="preserve"><value>Nie udało się rozpocząć nagrywania. Czy mikrofon jest podłączony?</value></data>
   <data name="SoundSave" xml:space="preserve"><value>Zapisz</value></data>

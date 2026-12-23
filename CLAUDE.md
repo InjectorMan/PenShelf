@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PenShelf is a desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. A sidebar switches between its pages. The library is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. The pen page shows the content of a connected pen, and on macOS another one the user's own sounds. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech, English and Polish; on the first start it follows the OS language, else English.
+PenShelf is a desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. A sidebar switches between its pages. The library is a book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog): Czech, Polish or English, picked by the user independently of the UI language. The pen page shows the content of a connected pen, and on Windows and macOS another one the user's own sounds. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech, English and Polish; on the first start it follows the OS language, else English.
 
 ## Commands
 
@@ -70,10 +70,10 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
 
-**Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, macOS only: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
+**Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, Windows and macOS: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
 - `PenSounds.IsSafePath` is the only door for these paths; `PenWriter`, `BackupStore` and the queue (`TransferKind.Sound`) accept nothing else besides books.
-- The pen records IMA ADPCM with 64-byte blocks, which macOS cannot open: `WavFile.DecodeAdpcm` does it. New sounds go through `ISoundTools` (afconvert, for MP3 ffmpeg) and `SoundLevel`, always as 44.1 kHz 16-bit stereo.
-- `ISoundRecorder` records with the microphone (`MacSoundRecorder`: Audio Queue Services over P/Invoke, nothing to install). It is on only between the two clicks in `SoundRecorderViewModel`; the app bundle needs `NSMicrophoneUsageDescription`. Only recordings get their silence cut off.
+- The pen records IMA ADPCM with 64-byte blocks, which macOS cannot open: `WavFile.DecodeAdpcm` does it. New sounds go through `ISoundTools` (macOS: afconvert, for MP3 ffmpeg; Windows: Media Foundation called directly in `MediaFoundation.cs`, played with winmm) and `SoundLevel`, always as 44.1 kHz 16-bit stereo.
+- `ISoundRecorder` records with the microphone (`MacSoundRecorder`: Audio Queue Services, `WindowsSoundRecorder`: waveIn, both over P/Invoke, nothing to install). It is on only between the two clicks in `SoundRecorderViewModel`; the app bundle needs `NSMicrophoneUsageDescription`. Only recordings get their silence cut off.
 - Playing reads the pen, so it is only possible while nothing else does and stops when a transfer starts or the pen is ejected.
 - The name of a recording is inside its file (`WavFile.SetTitle`: a LIST/INFO chunk behind the sound), so it travels with the pen and ends when the pen records over it. Naming (`TransferKind.Name`) changes the file in place; the verified copy made before is dropped once it succeeds. Names of MP3 songs stay on this computer (`SoundNotes`), because some pens stumble over ID3 tags.
 

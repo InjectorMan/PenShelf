@@ -230,6 +230,8 @@
   <data name="SoundTooShort" xml:space="preserve"><value>To bylo moc krátké. Zkuste to ještě jednou.</value></data>
   <data name="SoundNotHeard" xml:space="preserve"><value>Mikrofon nic neslyšel. V Nastavení systému → Zvuk se podívejte, který mikrofon je vybraný.</value></data>
   <data name="SoundNotAllowed" xml:space="preserve"><value>Aplikace nemá povolený mikrofon. Povolíte ho v Nastavení systému → Soukromí a zabezpečení → Mikrofon.</value></data>
+  <data name="SoundNotHeardWindows" xml:space="preserve"><value>Mikrofon nic neslyšel. V Nastavení → Systém → Zvuk se podívejte, který mikrofon je vybraný.</value></data>
+  <data name="SoundNotAllowedWindows" xml:space="preserve"><value>Aplikace nemá povolený mikrofon. V Nastavení na stránce Mikrofon povolte přístup desktopovým aplikacím.</value></data>
   <data name="SoundOpenSettings" xml:space="preserve"><value>Otevřít Nastavení</value></data>
   <data name="SoundNoMicrophone" xml:space="preserve"><value>Nahrávání se nepodařilo spustit. Je k počítači připojený mikrofon?</value></data>
   <data name="SoundSave" xml:space="preserve"><value>Uložit</value></data>

@@ -4,7 +4,7 @@
 
 **English** | [Čeština](README.cs.md) | [Polski](README.pl.md)
 
-A desktop app for managing books on the Albi talking pen ("Albi tužka"). It shows the available books as a library of covers, what is on the connected pen, and on macOS also your own sounds for the recordable stickers.
+A desktop app for managing books on the Albi talking pen ("Albi tužka"). It shows the available books as a library of covers, what is on the connected pen, and also your own sounds for the recordable stickers.
 
 ![The library of PenShelf with a connected pen](docs/images/screenshot-en.png)
 
@@ -16,9 +16,10 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). It sho
 - **Pen**: detects connected pens (several at once), shows free space and the books on the pen, and pairs each file with the books of all catalogs, whichever is shown (current, older version, unknown, duplicate).
 - **Upload**: downloads the book (verified by SHA-256, cached locally) and copies it to the pen with verification. Uploads run one after another in a queue, shown as a stack of cards that opens into a list.
 - **Update and delete**: updating a book, or all of them at once, replaces its older version on the pen; deleting asks for confirmation. Every file removed from the pen is first saved to a verified local backup. It can be undone right away or restored from the Backups list for 30 days.
-- **My sounds** (macOS only): record a sound with the microphone or take one from a file, and put it on one of the stickers REC301–REC408 or among the MP3 songs. The app makes it loud enough, converts it and keeps its name inside the file. Making an MP3 needs [ffmpeg](https://ffmpeg.org/). On Windows and Linux the page is hidden.
+- **My sounds** (Windows and macOS): record a sound with the microphone or take one from a file, and put it on one of the stickers REC301–REC408 or among the MP3 songs. The app makes it loud enough, converts it and keeps its name inside the file. On macOS making an MP3 needs [ffmpeg](https://ffmpeg.org/); on Windows nothing more is needed. On Linux the page is hidden.
 - **Filters**: search and clickable filters on the pages with books.
-- **Keyboard**: every action has a key; on macOS the usual ⌘ shortcuts are in the menu bar, where a pen can be ejected too.
+- **Eject**: the pen can be ejected right in the app (Windows and macOS).
+- **Keyboard**: every action has a key; on macOS the usual ⌘ shortcuts are in the menu bar.
 - Czech, English and Polish UI and the choice of the catalog, independent of each other, switchable while running and remembered; works offline with the cached catalogs.
 
 ## Installation

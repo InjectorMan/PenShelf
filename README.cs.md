@@ -4,7 +4,7 @@
 
 [English](README.md) | **Čeština** | [Polski](README.pl.md)
 
-Desktopová aplikace pro správu knížek v Albi tužce. Ukazuje dostupné knížky jako knihovnu s obálkami, obsah připojené tužky a na macOS i vaše vlastní zvuky pro nahrávací samolepky.
+Desktopová aplikace pro správu knížek v Albi tužce. Ukazuje dostupné knížky jako knihovnu s obálkami, obsah připojené tužky i vaše vlastní zvuky pro nahrávací samolepky.
 
 ![Knihovna v PenShelfu s připojenou tužkou](docs/images/screenshot-cs.png)
 
@@ -16,9 +16,10 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ukazuje dostupné kní�
 - **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s knížkami ze všech katalogů, ať je zobrazený kterýkoli (aktuální, starší verze, neznámá, duplicita).
 - **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu, která vypadá jako balíček karet a rozloží se na seznam.
 - **Aktualizace a mazání**: aktualizace jedné knížky nebo všech najednou nahradí starší verzi v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
-- **Moje zvuky** (jen macOS): zvuk namluvíte mikrofonem nebo vyberete ze souboru a dáte ho na jednu ze samolepek REC301–REC408 nebo mezi MP3. Aplikace ho zesílí, převede a název uloží přímo do souboru. Převod do MP3 potřebuje [ffmpeg](https://ffmpeg.org/). Na Windows a Linuxu je stránka skrytá.
+- **Moje zvuky** (Windows a macOS): zvuk namluvíte mikrofonem nebo vyberete ze souboru a dáte ho na jednu ze samolepek REC301–REC408 nebo mezi MP3. Aplikace ho zesílí, převede a název uloží přímo do souboru. Na macOS potřebuje převod do MP3 [ffmpeg](https://ffmpeg.org/), na Windows není potřeba nic dalšího. Na Linuxu je stránka skrytá.
 - **Filtry**: vyhledávání a klikací filtry na stránkách s knížkami.
-- **Klávesnice**: všechno jde ovládat z klávesnice. Na macOS jsou obvyklé zkratky s ⌘ v horní liště, odkud jde tužku i vysunout.
+- **Vysunutí**: tužku jde vysunout přímo v aplikaci (Windows a macOS).
+- **Klávesnice**: všechno jde ovládat z klávesnice. Na macOS jsou obvyklé zkratky s ⌘ v horní liště.
 - Rozhraní česky, anglicky a polsky a výběr katalogu: obojí jde nezávisle přepnout za běhu a aplikace si to pamatuje. S uloženými katalogy funguje i offline.
 
 ## Instalace

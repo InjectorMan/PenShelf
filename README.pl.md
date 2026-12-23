@@ -4,7 +4,7 @@
 
 [English](README.md) | [Čeština](README.cs.md) | **Polski**
 
-Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Pokazuje dostępne książki jako bibliotekę z okładkami, zawartość podłączonego pióra, a w systemie macOS także własne dźwięki do naklejek z nagraniami.
+Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Pokazuje dostępne książki jako bibliotekę z okładkami, zawartość podłączonego pióra, a także własne dźwięki do naklejek z nagraniami.
 
 ![Biblioteka PenShelf z podłączonym piórem](docs/images/screenshot-pl.png)
 
@@ -16,9 +16,10 @@ Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Po
 - **Pióro**: wykrywa podłączone pióra (także kilka naraz), pokazuje wolne miejsce i książki w piórze oraz dopasowuje każdy plik do książek ze wszystkich katalogów, niezależnie od tego, który jest wyświetlany (aktualny, starsza wersja, nieznany, duplikat).
 - **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i zapisywaną na komputerze) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej; kolejka wygląda jak stos kart, który rozwija się w listę.
 - **Aktualizacja i usuwanie**: aktualizacja jednej książki lub wszystkich naraz zastępuje starszą wersję w piórze, a usunięcie wymaga potwierdzenia. Każdy plik usuwany z pióra jest najpierw zapisywany na komputerze jako sprawdzona kopia zapasowa. Operację można od razu cofnąć albo przez 30 dni przywrócić plik w oknie Kopie zapasowe.
-- **Moje dźwięki** (tylko macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku. Konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/). W systemach Windows i Linux strona jest ukryta.
+- **Moje dźwięki** (Windows i macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku. W systemie macOS konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/), w systemie Windows nic więcej nie jest potrzebne. W systemie Linux strona jest ukryta.
 - **Filtry**: wyszukiwanie i klikalne filtry na stronach z książkami.
-- **Klawiatura**: wszystko można obsłużyć z klawiatury. W systemie macOS typowe skróty z ⌘ są na pasku menu, skąd można też wysunąć pióro.
+- **Wysuwanie**: pióro można wysunąć bezpośrednio w aplikacji (Windows i macOS).
+- **Klawiatura**: wszystko można obsłużyć z klawiatury. W systemie macOS typowe skróty z ⌘ są na pasku menu.
 - Interfejs po czesku, angielsku i polsku oraz wybór katalogu: jedno i drugie można niezależnie przełączać w trakcie działania, a aplikacja zapamiętuje wybór. Dzięki zapisanym katalogom działa też offline.
 
 ## Instalacja

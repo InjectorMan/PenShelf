@@ -34,9 +34,12 @@ public sealed record AppHostOptions(
     {
         LoggerFactory = AppLog.Factory,
         Updater = new VelopackAppUpdater(AppLog.For("Updates")),
-        Sounds = OperatingSystem.IsMacOS() ? new MacSoundTools() : null,
-        Recorder = OperatingSystem.IsMacOS() ? new MacSoundRecorder() : null,
-        Ejector = OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
+        Sounds = OperatingSystem.IsWindows() ? new WindowsSoundTools()
+            : OperatingSystem.IsMacOS() ? new MacSoundTools() : null,
+        Recorder = OperatingSystem.IsWindows() ? new WindowsSoundRecorder()
+            : OperatingSystem.IsMacOS() ? new MacSoundRecorder() : null,
+        Ejector = OperatingSystem.IsWindows() ? new WindowsPenEjector(AppLog.For("Eject"))
+            : OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
     };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>

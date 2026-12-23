@@ -17,7 +17,8 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Ctrl+Z | Undo the last change of the pen while Undo is offered; in a text box undo the typing |
 | | Ctrl+Shift+U | Update all books that have a newer version |
 | | Ctrl+. | Cancel the running transfer |
-| | Ctrl+N, Ctrl+O (macOS) | New sound with the microphone, from a file |
+| | Ctrl+N, Ctrl+O | New sound with the microphone, from a file (Windows and macOS) |
+| | Ctrl+E | Eject the pen (Windows and macOS) |
 | | Esc | Close the open dialog or panel; the focus returns where it was |
 | Confirmation | Enter | The safe answer (Cancel) |
 | | Ctrl+Enter | Confirm, for example the deletion |
@@ -26,7 +27,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Delete | Delete the selected book from the pen (asks first, keeps a backup) |
 | Pen list | Delete | Delete the selected file (asks first, keeps a backup) |
 | | Ctrl+U | Update the selected file to the catalog version |
-| My sounds (macOS) | Enter | Open the sound; on a free sticker record one or choose a file for it |
+| My sounds (Windows and macOS) | Enter | Open the sound; on a free sticker record one or choose a file for it |
 | | Space | Play or stop the selected sound |
 | | Delete | Delete the selected sound (asks first, keeps a backup) |
 | Any list | Context menu key, Shift+F10 | Open the row's menu |

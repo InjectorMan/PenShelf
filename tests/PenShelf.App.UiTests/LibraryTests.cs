@@ -151,6 +151,22 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task Eject_HasAKey_WrittenOnItsButton()
+    {
+        var ejector = new FakeEjector();
+        await using var ui = await UiSession.StartAsync(nameof(Eject_HasAKey_WrittenOnItsButton), ejector: ejector);
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.Equal(OperatingSystem.IsMacOS() ? "⌘E" : "Ctrl+E", ToolTip.GetTip(ui.ButtonWithText("Vysunout")));
+
+        ui.PressKey(Key.E, PhysicalKey.E, RawInputModifiers.Control);
+
+        await ui.WaitUntil(() => ejector.Ejected.Count > 0, "ejected");
+        Assert.Equal([pen.Root], ejector.Ejected);
+    }
+
+    [AvaloniaFact]
     public async Task Eject_OfABusyPen_SaysSo_AndThePenStaysUsable()
     {
         var ejector = new FakeEjector { OnEject = _ => false };

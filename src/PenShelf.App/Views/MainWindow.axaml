@@ -19,6 +19,7 @@
     <KeyBinding Gesture="Ctrl+O" Command="{Binding SoundFromFileCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+U" Command="{Binding Catalog.UpdateAllCommand}" />
     <KeyBinding Gesture="Ctrl+OemPeriod" Command="{Binding Transfers.CancelCurrentCommand}" />
+    <KeyBinding Gesture="Ctrl+E" Command="{Binding Pen.EjectCommand}" />
     <!-- Yes in a confirmation. There is nothing like that in the menu bar, so both are here. -->
     <KeyBinding Gesture="Ctrl+Enter" Command="{Binding Overlay.ConfirmTopCommand}" />
     <KeyBinding Gesture="Meta+Enter" Command="{Binding Overlay.ConfirmTopCommand}" />

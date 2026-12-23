@@ -17,8 +17,9 @@ namespace PenShelf.App.ViewModels;
 public sealed partial class SoundsViewModel : ObservableObject
 {
     /// <summary>What the file picker offers; the system decides in the end whether it can read the file.</summary>
-    public static IReadOnlyList<string> Extensions { get; } =
-        [".m4a", ".mp3", ".wav", ".aac", ".aif", ".aiff", ".caf", ".flac", ".mp4", ".m4b"];
+    public static IReadOnlyList<string> Extensions { get; } = OperatingSystem.IsWindows()
+        ? [".m4a", ".mp3", ".wav", ".aac", ".wma", ".flac", ".mp4"]
+        : [".m4a", ".mp3", ".wav", ".aac", ".aif", ".aiff", ".caf", ".flac", ".mp4", ".m4b"];
 
     private readonly PenViewModel _pen;
     private readonly TransferQueue _transfers;
