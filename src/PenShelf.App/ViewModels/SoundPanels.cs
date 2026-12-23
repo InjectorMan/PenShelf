@@ -15,9 +15,9 @@ public sealed partial class SoundDetailViewModel(SoundItemViewModel item, Sounds
 
     /// <summary>Saves the name; for a recording that means writing to the pen.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private void Save()
+    private async Task SaveAsync()
     {
-        owner.Rename(Item, Title.Trim());
+        await owner.RenameAsync(Item, Title.Trim());
         close();
     }
 
@@ -124,7 +124,7 @@ public sealed partial class SoundEditorViewModel : ObservableObject
         ? Loc.Format("SoundReplaces", SoundItemViewModel.LabelOf(Target.Number!.Value), replaced) : null;
     public bool HasNotice => Notice is not null;
 
-    public string? Problem => Error ?? (Target is { Number: null } && !IsMp3 && !_owner.CanMakeMp3 ? Loc.Get("SoundNoEncoder") : null);
+    public string? Problem => Error ?? _owner.MediaProblem ?? (Target is { Number: null } && !IsMp3 && !_owner.CanMakeMp3 ? Loc.Get("SoundNoEncoder") : null);
     public bool HasProblem => Problem is not null;
 
     public string PlayText => Loc.Get(Prepared is { } sound && _owner.Player.Playing == sound.File ? "SoundStop" : "SoundPlay");

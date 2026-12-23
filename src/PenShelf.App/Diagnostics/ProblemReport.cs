@@ -10,7 +10,7 @@ namespace PenShelf.App.Diagnostics;
 /// </summary>
 public static class ProblemReport
 {
-    public const string NewIssueUrl = AppLinks.Project + "/issues/new";
+    public static string NewIssueUrl { get; } = AppLinks.Issues + "/new";
 
     /// <summary>Browsers and GitHub cope with this much; longer links get cut off or refused.</summary>
     public const int MaxIssueUrlLength = 6000;

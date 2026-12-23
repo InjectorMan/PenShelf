@@ -577,6 +577,52 @@ public sealed class SoundsTests
     }
 
     [AvaloniaFact]
+    public async Task WithoutTheMediaFunctionsOfWindows_ItSaysWhatToInstall()
+    {
+        await using var ui = await StartAsync(nameof(WithoutTheMediaFunctionsOfWindows_ItSaysWhatToInstall));
+        ui.SoundTools.HasMedia = ui.SoundTools.CanEncodeMp3 = false;
+        ui.Shell.FilesToPick = [Source(ui, "Lednice.m4a")];
+        Sounds(ui).AddFileCommand.Execute(null);
+        var editor = await EditorAsync(ui);
+        Assert.Contains("Media Feature Pack", editor.Problem);
+        ui.SoundTools.HasMedia = true;
+        Assert.DoesNotContain("Media Feature Pack", editor.Problem ?? "");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("SaveButton")]
+    [InlineData("DeleteButton")]
+    public async Task ChangingASound_WaitsUntilItIsSilent(string button)
+    {
+        await using var ui = await StartAsync($"{nameof(ChangingASound_WaitsUntilItIsSilent)}-{button}");
+        Sounds(ui).Stickers[0].OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.SoundTools.TimeToStop = TimeSpan.FromMilliseconds(400); // it holds the file on the pen until then
+        ui.Click(Named<Button>(ui, "PlayButton"));
+        await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays");
+        var file = ui.SoundTools.Playing!;
+        var before = File.Exists(file) ? File.ReadAllBytes(file) : null;
+        ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Nový název");
+
+        ui.Click(Named<Button>(ui, button));
+        if (button == "DeleteButton")
+        {
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+            ui.ConfirmDialog(confirm: true);
+        }
+
+        Assert.NotNull(before);
+        await ui.WaitUntil(() =>
+        {
+            var playing = ui.SoundTools.Playing is not null; // asked first: it may end in the meantime
+            var changed = !File.Exists(file) || !ui.Host.Pen.IsIdle || !File.ReadAllBytes(file).SequenceEqual(before);
+            Assert.False(playing && changed, "changed while the sound still plays");
+            return changed && ui.Host.Pen.IsIdle;
+        }, "changed");
+        Assert.True(ui.SoundTools.WasSilenced);
+    }
+
+    [AvaloniaFact]
     public async Task Ejecting_StopsTheSoundFirst()
     {
         var ejector = new FakeEjector();

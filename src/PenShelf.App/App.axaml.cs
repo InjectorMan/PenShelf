@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Theming;
@@ -29,10 +30,17 @@ public partial class App : Application
                 ()  => desktop.MainWindow);
             host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
+            window.FitToScreen();
             desktop.MainWindow = window;
+            if (OperatingSystem.IsWindows()) SingleInstance.Current?.OnNextStart(() => Dispatcher.UIThread.Post(window.Return));
             if (OperatingSystem.IsMacOS()) MacMenu.Install(this, window, host.MainViewModel);
             // Lets a running upload be cancelled and its partial file removed, but never keeps the process alive.
-            desktop.Exit += (_, _) => host.Shutdown(TimeSpan.FromSeconds(30));
+            desktop.Exit += (_, _) =>
+            {
+                // From now on a new start has to open a new window, although this process may need a while to end.
+                if (OperatingSystem.IsWindows()) SingleInstance.Current?.Dispose();
+                host.Shutdown(TimeSpan.FromSeconds(30));
+            };
             window.Opened += (_, _) =>
             {
                 if (CrashHandler.TakePendingReport() is { } report)

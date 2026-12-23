@@ -237,4 +237,44 @@ public sealed class ShortcutTests
         Assert.All(items, i => Assert.False(string.IsNullOrWhiteSpace(i.Header)));
         NativeMenu.SetMenu(Application.Current!, null!);
     }
+
+    [AvaloniaFact]
+    public async Task NumbersWithCtrl_SwitchThePages()
+    {
+        await using var ui = await StartAsync(nameof(NumbersWithCtrl_SwitchThePages));
+        foreach (var (key, physical, page) in new[]
+                 {
+                     (Key.D2, PhysicalKey.Digit2, AppPage.Pen), (Key.D3, PhysicalKey.Digit3, AppPage.Sounds),
+                     (Key.D1, PhysicalKey.Digit1, AppPage.Library),
+                 })
+        {
+            ui.PressKey(key, physical, Ctrl);
+            Assert.Equal(page, ui.Host.MainViewModel.Page);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Backups_DoNotThrowAwayARecording()
+    {
+        await using var ui = await StartAsync(nameof(Backups_DoNotThrowAwayARecording));
+        ui.PressKey(Key.N, PhysicalKey.N, Ctrl);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+
+        ui.PressKey(Key.B, PhysicalKey.B, Ctrl);
+
+        await ui.SettleAsync();
+        Assert.True(ui.Microphone.IsOn);
+        Assert.True(ui.Visible<SoundRecorderView>().Any());
+    }
+
+    [Theory]
+    [InlineData(2560, 1392, 1.0, 1180, 800)] // room enough
+    [InlineData(1366, 728, 1.0, 1180, 688)]
+    [InlineData(1920, 1032, 1.5, 1180, 648)]
+    [InlineData(1920, 1032, 2.0, 944, 480)] // never below the smallest size
+    public void Window_IsNotLargerThanTheScreen(int width, int height, double scaling, double expectedWidth, double expectedHeight) =>
+        Assert.Equal(new Size(expectedWidth, expectedHeight),
+            MainWindow.Fit(new Size(1180, 800), new Size(720, 480), new PixelSize(width, height), scaling));
 }

@@ -69,6 +69,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
+      - name: Install the media functions
+        # Every edition of Windows for a home has them, but on a server they are optional. For WindowsSoundTests.
+        shell: pwsh
+        run: Install-WindowsFeature Server-Media-Foundation
       - name: Test
         run: dotnet test -c Release
       - name: Publish the app

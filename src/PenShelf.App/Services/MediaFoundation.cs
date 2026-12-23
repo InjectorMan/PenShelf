@@ -11,7 +11,8 @@ namespace PenShelf.App.Services;
 internal static unsafe class MediaFoundation
 {
     private const uint Version = 0x00020070;
-    private const uint AllEncoders = 0x3F; // MFT_ENUM_FLAG_ALL
+    /// <summary>MFT_ENUM_FLAG_ALL without those that have to be unlocked first (FIELDOFUSE), and SORTANDFILTER.</summary>
+    private const uint UsableEncoders = 0x77;
 
     private static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
     private static readonly Guid Subtype = new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
@@ -24,14 +25,30 @@ internal static unsafe class MediaFoundation
     private static readonly Guid Pcm = new("00000001-0000-0010-8000-00aa00389b71");
     private static readonly Guid Mp3 = new("00000055-0000-0010-8000-00aa00389b71");
 
-    /// <summary>Started once and left running until the app ends.</summary>
+    /// <summary>Started once and left running until the app ends; when it fails, the next sound tries it again.</summary>
     private static readonly Lazy<bool> Started = new(() =>
     {
         Check(MFStartup(Version, 0), "Starting Media Foundation");
         return true;
-    });
+    }, LazyThreadSafetyMode.PublicationOnly);
 
     private static void Start() => _ = Started.Value;
+
+    /// <summary>The editions of Windows without media ("N") have these functions only after an optional download.</summary>
+    public static bool IsAvailable
+    {
+        get
+        {
+            try
+            {
+                return Started.Value;
+            }
+            catch (Exception ex) when (ex is SoundException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                return false;
+            }
+        }
+    }
 
     private static void Check(int result, string what)
     {
@@ -258,7 +275,10 @@ internal static unsafe class MediaFoundation
         }
     }
 
-    /// <summary>Makes an MP3 out of 16-bit PCM with the encoder that is a part of Windows (IMFSinkWriter).</summary>
+    /// <summary>
+    /// Makes an MP3 out of 16-bit PCM with the encoder that is a part of Windows (IMFSinkWriter). It puts an ID3 tag at
+    /// the beginning.
+    /// </summary>
     public sealed class Mp3Writer : IDisposable
     {
         private readonly SinkWriter _writer;
@@ -299,8 +319,15 @@ internal static unsafe class MediaFoundation
 
         private TimeSpan Time(long frames) => TimeSpan.FromTicks(frames * TimeSpan.TicksPerSecond / _rate);
 
-        /// <summary>The file is complete only after this.</summary>
-        public void Finish() => _writer.Finish();
+        /// <summary>
+        /// The file is complete only after this. What the encoder still holds at the end gets lost, so that has to be
+        /// silence: four frames of 1152 samples.
+        /// </summary>
+        public void Finish()
+        {
+            Write(new byte[4 * 1152 * 2 * _channels]);
+            _writer.Finish();
+        }
 
         public void Dispose() => _writer.Dispose();
     }
@@ -325,7 +352,7 @@ internal static unsafe class MediaFoundation
     /// <summary>The encoder describes its formats itself; an MP3 needs more in the description than the few numbers.</summary>
     private static MediaType FindMp3Type(int channels, int rate, int bytesPerSecond)
     {
-        Check(MFTranscodeGetAudioOutputAvailableTypes(in Mp3, AllEncoders, 0, out var address), "Finding the MP3 encoder");
+        Check(MFTranscodeGetAudioOutputAvailableTypes(in Mp3, UsableEncoders, 0, out var address), "Finding the MP3 encoder");
         using var types = new Collection(address);
         MediaType? best = null;
         for (uint i = 0; i < types.Count; i++)

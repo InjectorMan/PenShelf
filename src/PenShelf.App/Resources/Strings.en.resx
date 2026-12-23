@@ -217,8 +217,9 @@
   <data name="SoundQuieter" xml:space="preserve"><value>{0} dB quieter</value></data>
   <data name="SoundReplaces" xml:space="preserve"><value>{0} already has “{1}”. The new sound replaces it; the old one stays in Backups for 30 days.</value></data>
   <data name="SoundUpload" xml:space="preserve"><value>Upload to the pen</value></data>
-  <data name="SoundUnreadable" xml:space="preserve"><value>This file cannot be read. Try a recording from Voice Memos, MP3, M4A or WAV.</value></data>
+  <data name="SoundUnreadable" xml:space="preserve"><value>This file cannot be read. Try a recording from your phone, MP3, M4A or WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Any sound can go on a sticker, but it cannot be converted to MP3 without the program ffmpeg. Choose a sticker, or a file that already is an MP3.</value></data>
+  <data name="SoundNoMedia" xml:space="preserve"><value>This edition of Windows comes without media functions. Add the Media Feature Pack among the optional features in Settings.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Sound files</value></data>
   <data name="SoundRecord" xml:space="preserve"><value>Record</value></data>
   <data name="SoundRecordStop" xml:space="preserve"><value>Done</value></data>

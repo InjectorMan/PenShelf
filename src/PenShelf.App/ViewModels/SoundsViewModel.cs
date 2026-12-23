@@ -90,6 +90,9 @@ public sealed partial class SoundsViewModel : ObservableObject
     public SoundPlayer Player { get; }
     public bool CanMakeMp3 => _tools.CanEncodeMp3;
 
+    /// <summary>What to do when this system cannot work with sounds at all; null when it can.</summary>
+    internal string? MediaProblem => _tools.HasMedia ? null : Loc.Get("SoundNoMedia");
+
     [ObservableProperty]
     public partial IReadOnlyList<SoundItemViewModel> Stickers { get; private set; }
 
@@ -285,8 +288,10 @@ public sealed partial class SoundsViewModel : ObservableObject
     internal Task PlayAsync(SoundItemViewModel item) =>
         FileOf(item) is { } file ? Player.ToggleAsync(file) : Task.CompletedTask;
 
-    internal void Rename(SoundItemViewModel item, string title)
+    /// <summary>A sound that is being played has to end first: Windows does not change a file that is open.</summary>
+    internal async Task RenameAsync(SoundItemViewModel item, string title)
     {
+        await Player.StopAsync();
         if (item.Sound is not { } sound || _pen.SelectedPen is not { } pen) return;
         if (item.Number is null)
         {
@@ -306,6 +311,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         if (_pen.SelectedPen is not { } pen || item.Sound is not { } sound) return false;
         var text = Loc.Format("DeleteConfirmText", item.Title, item.Label);
         if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true)) return false;
+        await Player.StopAsync();
         if (_pen.SelectedPen?.Root != pen.Root || item.Sound != sound) return false; // changed while the dialog was open
         _transfers.EnqueueDelete(pen, new PenFileRef(sound.Path, item.FullTitle), sound.Size);
         return true;
@@ -425,7 +431,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         catch (Exception ex) when (ex is SoundException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             _log.LogWarning(ex, "A sound could not be prepared");
-            editor.Error = Loc.Get("SoundUnreadable");
+            editor.Error = MediaProblem ?? Loc.Get("SoundUnreadable");
         }
         finally
         {
@@ -464,7 +470,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             editor.IsFinishing = true;
             try
             {
-                if (editor.IsMp3) await Task.Run(() => File.Copy(editor.Source, file), editor.Canceled);
+                if (editor.IsMp3) await Task.Run(() => CopyWritable(editor.Source, file), editor.Canceled);
                 else await _tools.EncodeMp3Async(prepared.File, file, editor.Canceled);
             }
             catch (Exception ex) when (ex is OperationCanceledException or SoundException or IOException or UnauthorizedAccessException)
@@ -493,6 +499,13 @@ public sealed partial class SoundsViewModel : ObservableObject
 
         if (_waitingFiles.Count > 0) OpenEditor(null);
         else _overlay.ClosePanel();
+    }
+
+    /// <summary>The copy of a read-only file would be read-only too, and Windows would not delete it afterwards.</summary>
+    private static void CopyWritable(string source, string target)
+    {
+        File.Copy(source, target);
+        File.SetAttributes(target, FileAttributes.Normal);
     }
 
     internal void ClosePanel() => _overlay.ClosePanel();

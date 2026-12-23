@@ -51,7 +51,7 @@ public sealed class WindowsPenEjector(ILogger log) : IPenEjector
         return false;
     }
 
-    private static bool Control(SafeFileHandle handle, uint code) => DeviceIoControl(handle, code, 0, 0, 0, 0, out _, 0);
+    private static bool Control(SafeFileHandle handle, uint code) => DeviceIoControl(handle, code, (nint)0, 0, 0, 0, out _, 0);
 
     [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint creation,

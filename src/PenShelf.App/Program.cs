@@ -15,6 +15,7 @@ internal static class Program
     {
         // Must stay first: the installer starts the app with its own arguments and expects it to handle them and exit.
         VelopackApp.Build().Run();
+        if (OperatingSystem.IsWindows() && !SingleInstance.TryStart()) return;
         AppLog.Start(AppPaths.Default, args);
         var saved = new UserSettingsStore(AppPaths.Default, AppLog.For("Settings")).Load();
         // Read before SetLanguage changes it: on the first start the app follows the OS language if it has it, else English.

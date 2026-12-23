@@ -26,6 +26,30 @@ public static class FileHashing
         return Convert.ToHexStringLower(SHA256.HashData(buffer.AsSpan(0, total)));
     }
 
+    /// <summary>
+    /// Something else may be reading the file just now: the list of the sounds, or an antivirus. Windows then refuses to
+    /// change or delete it, so it is worth waiting for a moment.
+    /// </summary>
+    public static async Task WhenFreeAsync(Action change)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                change();
+                return;
+            }
+            catch (IOException ex) when (attempt < 10 && IsInUse(ex))
+            {
+                await Task.Delay(200).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>A sharing or lock violation on Windows; EWOULDBLOCK on Linux and macOS.</summary>
+    private static bool IsInUse(IOException ex) =>
+        OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 32 or 33 : ex.HResult is 11 or 35;
+
     /// <summary>Free space of the volume that holds <paramref name="path"/>, or null when it cannot be determined.</summary>
     public static long? FreeSpace(string path)
     {

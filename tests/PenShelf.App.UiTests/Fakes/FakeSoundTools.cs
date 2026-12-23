@@ -10,6 +10,7 @@ public sealed class FakeSoundTools : ISoundTools
     public const string Unreadable = "not a sound";
 
     public bool CanEncodeMp3 { get; set; } = true;
+    public bool HasMedia { get; set; } = true;
 
     /// <summary>The file being played now.</summary>
     public string? Playing { get; private set; }
@@ -17,6 +18,9 @@ public sealed class FakeSoundTools : ISoundTools
     /// <summary>A sound was stopped before its end.</summary>
     public bool WasSilenced { get; private set; }
     private TaskCompletionSource _end = new();
+
+    /// <summary>How long it takes to let go of the file after it is stopped.</summary>
+    public TimeSpan TimeToStop { get; set; }
 
     /// <summary>The sound that is playing reaches its end.</summary>
     public void EndOfSound() => _end.TrySetResult();
@@ -42,6 +46,7 @@ public sealed class FakeSoundTools : ISoundTools
         }
         finally
         {
+            if (TimeToStop > TimeSpan.Zero) await Task.Delay(TimeToStop, CancellationToken.None);
             Playing = null;
         }
     }

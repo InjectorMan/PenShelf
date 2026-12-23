@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using Microsoft.Win32;
 using PenShelf.Core;
 using PenShelf.Core.Sounds;
+using static PenShelf.App.Services.RecordingFile;
 using static PenShelf.App.Services.WaveAudio;
 
 namespace PenShelf.App.Services;
@@ -61,7 +62,7 @@ public sealed class WindowsSoundRecorder : ISoundRecorder
 
         public Recording(string wav)
         {
-            _file = File.Create(wav);
+            _file = CreateUnbuffered(wav);
             try
             {
                 WavFile.WriteHeader(_file, 1, Rate, 0);
@@ -112,9 +113,7 @@ public sealed class WindowsSoundRecorder : ISoundRecorder
             _ = waveInReset(_device); // gives back also the buffer that is not full yet
             while (_buffers.TryPeek(out var buffer) && buffer.IsDone && Save(buffer)) Free(_buffers.Dequeue());
             Close();
-            _file.Position = 0;
-            WavFile.WriteHeader(_file, 1, Rate, _bytes);
-            _file.Dispose();
+            FinishFile(_file, Rate, _bytes);
         }
 
         /// <summary>Saves the full buffers and gives them to the device again.</summary>
@@ -164,16 +163,15 @@ public sealed class WindowsSoundRecorder : ISoundRecorder
 
         private void Free(WaveAudio.Buffer buffer)
         {
-            _ = waveInUnprepareHeader(_device, buffer.Header, WaveAudio.Buffer.HeaderSize);
-            buffer.Dispose();
+            if (waveInUnprepareHeader(_device, buffer.Header, WaveAudio.Buffer.HeaderSize) == 0) buffer.Dispose();
         }
 
         private void Close()
         {
             if (_device != 0) _ = waveInReset(_device);
             while (_buffers.Count > 0) Free(_buffers.Dequeue());
-            if (_device != 0) _ = waveInClose(_device);
-            _ready.Dispose();
+            // A device that did not close may still use the event.
+            if (_device == 0 || waveInClose(_device) == 0) _ready.Dispose();
         }
     }
 }

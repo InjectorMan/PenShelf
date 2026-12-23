@@ -23,6 +23,9 @@
     <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="Velopack" />
   </ItemGroup>
+  <ItemGroup Condition="'$(IssuesUrl)' != ''">
+    <AssemblyMetadata Include="IssuesUrl" Value="$(IssuesUrl)" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>

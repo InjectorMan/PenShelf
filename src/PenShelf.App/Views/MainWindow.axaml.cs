@@ -33,6 +33,33 @@ public partial class MainWindow : Window
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
     }
 
+    /// <summary>
+    /// Makes the window smaller when the screen has no room for it: in the middle of the screen its title bar would be
+    /// above the top edge. To be called before the window is shown.
+    /// </summary>
+    public void FitToScreen()
+    {
+        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen) return;
+        (Width, Height) = Fit(new Size(Width, Height), new Size(MinWidth, MinHeight), screen.WorkingArea.Size, screen.Scaling);
+    }
+
+    /// <param name="wanted">Size of the content; the frame and the title bar come on top of it.</param>
+    /// <param name="room">Pixels of the screen without the taskbar.</param>
+    public static Size Fit(Size wanted, Size smallest, PixelSize room, double scaling)
+    {
+        const double frame = 16, title = 40;
+        return new Size(
+            Math.Max(smallest.Width, Math.Min(wanted.Width, room.Width / scaling - frame)),
+            Math.Max(smallest.Height, Math.Min(wanted.Height, room.Height / scaling - title)));
+    }
+
+    /// <summary>Brings the window to the front, also a minimized one.</summary>
+    public void Return()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
     /// <summary>Moves to the search box of the page; the page with the sounds has none, so from there to the library.</summary>
     [RelayCommand]
     private void Find()

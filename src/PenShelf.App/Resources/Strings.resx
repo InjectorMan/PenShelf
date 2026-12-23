@@ -219,6 +219,7 @@
   <data name="SoundUpload" xml:space="preserve"><value>Nahrát do tužky</value></data>
   <data name="SoundUnreadable" xml:space="preserve"><value>Tenhle soubor neumím přečíst. Zkuste nahrávku z Diktafonu, MP3, M4A nebo WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Na samolepku jde každý zvuk, ale do MP3 ho bez programu ffmpeg převést neumím. Vyberte samolepku, nebo soubor, který už MP3 je.</value></data>
+  <data name="SoundNoMedia" xml:space="preserve"><value>Tenhle systém Windows je bez multimediálních funkcí. V Nastavení mezi volitelnými funkcemi přidejte Media Feature Pack.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Zvukové soubory</value></data>
   <data name="SoundRecord" xml:space="preserve"><value>Namluvit</value></data>
   <data name="SoundRecordStop" xml:space="preserve"><value>Hotovo</value></data>

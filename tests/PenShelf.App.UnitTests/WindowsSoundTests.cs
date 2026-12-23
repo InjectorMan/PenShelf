@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.App.Services;
+using PenShelf.Core;
 using PenShelf.Core.Sounds;
 
 namespace PenShelf.App.UnitTests;
@@ -19,7 +20,14 @@ public sealed class WindowsSoundTests : IDisposable
     private readonly string _folder = Directory.CreateTempSubdirectory("penshelf-sound-").FullName;
     private readonly WindowsSoundTools _tools = new();
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    // Windows may close the files of a sound a moment later.
+    public void Dispose() => FileHashing.WhenFreeAsync(() => Directory.Delete(_folder, recursive: true)).GetAwaiter().GetResult();
+
+    private static Task DeleteAsync(string file) => FileHashing.WhenFreeAsync(() => File.Delete(file));
+
+    /// <summary>MMSYSERR_BADDEVICEID or NODRIVER; anything else would be a mistake in the call.</summary>
+    private static void AssertNoDevice(string what, Exception error) =>
+        Assert.Matches($@"^{what} failed \(error (2|6)\)\.$", error.Message);
 
     private string PathOf(string name) => Path.Combine(_folder, name);
 
@@ -75,7 +83,7 @@ public sealed class WindowsSoundTests : IDisposable
         var source = Tone("in.wav", channels, rate, 2);
         await _tools.DecodeAsync(source, PathOf("out.wav"), CancellationToken.None);
         AssertTone(PathOf("out.wav"), channels, 2);
-        File.Delete(source); // nothing holds it any more, so a pen could be ejected
+        await DeleteAsync(source); // nothing holds it any more, so a pen could be ejected
     }
 
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
@@ -87,7 +95,7 @@ public sealed class WindowsSoundTests : IDisposable
         await Assert.ThrowsAsync<SoundException>(() =>
             _tools.DecodeAsync(PathOf("missing.mp3"), PathOf("out.wav"), CancellationToken.None));
         Assert.False(File.Exists(PathOf("out.wav")));
-        File.Delete(PathOf("in.m4a"));
+        await DeleteAsync(PathOf("in.m4a"));
     }
 
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
@@ -101,7 +109,7 @@ public sealed class WindowsSoundTests : IDisposable
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
     public async Task EncodeMp3_MakesAPlainFile_ThatCanBeReadAgain()
     {
-        Assert.True(_tools.CanEncodeMp3);
+        Assert.True(_tools.HasMedia && _tools.CanEncodeMp3);
         await _tools.EncodeMp3Async(Tone("in.wav", 2, 44100, 3), PathOf("out.mp3"), CancellationToken.None);
 
         var mp3 = File.ReadAllBytes(PathOf("out.mp3"));
@@ -112,6 +120,13 @@ public sealed class WindowsSoundTests : IDisposable
 
         await _tools.DecodeAsync(PathOf("out.mp3"), PathOf("again.wav"), CancellationToken.None);
         AssertTone(PathOf("again.wav"), 2, 3);
+
+        // The tone reaches its end: nothing is cut off, and only a bit of silence follows.
+        var again = File.ReadAllBytes(PathOf("again.wav")).AsSpan(44);
+        var samples = MemoryMarshal.Cast<byte, short>(again);
+        var last = samples.Length - 1;
+        while (Math.Abs((int)samples[last]) < 2000) last--;
+        Assert.InRange(last / 2 / 44100.0, 2.98, 3.08);
     }
 
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
@@ -123,11 +138,11 @@ public sealed class WindowsSoundTests : IDisposable
         {
             await playing.WaitAsync(TimeSpan.FromSeconds(20));
         }
-        catch (SoundException)
+        catch (SoundException ex)
         {
-            // No speakers.
+            AssertNoDevice("Opening the speakers", ex);
         }
-        File.Delete(file);
+        await DeleteAsync(file);
     }
 
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
@@ -140,7 +155,8 @@ public sealed class WindowsSoundTests : IDisposable
         stop.Cancel();
         var error = await Record.ExceptionAsync(() => playing.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.True(error is OperationCanceledException or SoundException, error?.ToString() ?? "it played to the end");
-        File.Delete(file);
+        if (error is SoundException) AssertNoDevice("Opening the speakers", error);
+        await DeleteAsync(file);
     }
 
     [Fact(Skip = Reason, SkipUnless = nameof(OnWindows))]
@@ -153,8 +169,9 @@ public sealed class WindowsSoundTests : IDisposable
         {
             recording = recorder.Start(PathOf("voice.wav"));
         }
-        catch (SoundException)
+        catch (SoundException ex)
         {
+            AssertNoDevice("Opening the microphone", ex);
             Assert.False(File.Exists(PathOf("voice.wav")));
             return;
         }

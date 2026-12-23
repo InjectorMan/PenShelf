@@ -203,6 +203,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     [RelayCommand]
     private void ShowBackups()
     {
+        if (_overlay.IsOpen) return; // it could be a recording that is not saved yet
         _backups.Prune();
         _overlay.ShowPanel(_backupsPanel ??= new BackupsViewModel(_backups, this, _overlay, _covers));
     }
@@ -308,7 +309,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _ejectFailed = !ejected;
         IsEjecting = false;
         if (ejected) await _watcher.CheckNowAsync();
-        else StartMatching();
+        if (_watcher.Current.All(p => p.Root != pen.Root)) return;
+        _ejected = false; // it is still there, whatever the system says
+        StartMatching();
     }
 
     private bool CanEject() =>

@@ -13,6 +13,9 @@ public interface ISoundTools
     /// <exception cref="SoundException">The file cannot be read as a sound.</exception>
     Task DecodeAsync(string source, string wav, CancellationToken ct);
 
+    /// <summary>False when nothing here can work, because the system comes without media functions.</summary>
+    bool HasMedia => true;
+
     /// <summary>Whether <see cref="EncodeMp3Async"/> can work on this computer.</summary>
     bool CanEncodeMp3 { get; }
 

@@ -76,7 +76,10 @@ internal static class WaveAudio
             return size;
         }
 
-        /// <summary>Only after the device gave it back.</summary>
+        /// <summary>
+        /// Only after the device gave it back (unprepared it). When it does not, e.g. a headset that was just unplugged,
+        /// a bit of lost memory is better than the device writing into what belongs to somebody else.
+        /// </summary>
         public void Dispose()
         {
             Marshal.FreeHGlobal(_data);

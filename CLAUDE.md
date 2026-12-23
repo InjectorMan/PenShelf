@@ -77,6 +77,9 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - Playing reads the pen, so it is only possible while nothing else does and stops when a transfer starts or the pen is ejected.
 - The name of a recording is inside its file (`WavFile.SetTitle`: a LIST/INFO chunk behind the sound), so it travels with the pen and ends when the pen records over it. Naming (`TransferKind.Name`) changes the file in place; the verified copy made before is dropped once it succeeds. Names of MP3 songs stay on this computer (`SoundNotes`), because some pens stumble over ID3 tags.
 
+- The MP3 encoder of Windows adds an ID3 tag and loses what it still holds at the end: `Mp3File.RemoveTags` and the silence in `Mp3Writer.Finish` are there for that.
+- `WindowsSoundTests` run the real functions of Windows and are skipped elsewhere, so a change of them has to go through the CI.
+
 **Pen file names are validated FAT32 names** (`PenWriter.IsSafePenFileName`), independent of the host OS. On Linux and macOS `\` is a legal character, and that once let `..\x.bnl` through on CI.
 
 **UI patterns:**
@@ -87,9 +90,11 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 
 **Releases** (`docs/releasing.md`). A tag `vX.Y.Z` is the only source of the version; `release.yml` packages the app with Velopack into a draft GitHub release. The package id is `TomOndrej.PenShelf` and must never change or become `PenShelf`: the installer replaces and removes its whole `%LOCALAPPDATA%\<id>` folder, and `%LOCALAPPDATA%\PenShelf` holds the user's backups. `VelopackApp.Build().Run()` stays the first line of `Main`.
 
+**One running app.** On Windows a second start only shows the window of the first (`SingleInstance`). `BackupStore` still reads its index again before each change, because an older version may run next to it.
+
 **App updates.** `UpdateViewModel` offers a newer published release (`IAppUpdater`, in production `VelopackAppUpdater`; off when the app runs from source) and installs it only after the user agrees. It checks at start (a failure stays silent) and on demand from the About panel, which tells how the check ended. Installing restarts the app, so it must never start while `TransferQueue.Pending` has a job or another PenShelf runs. `PENSHELF_UPDATE_URL` replaces GitHub with another address or a folder with packages.
 
-**Diagnostics.** Core classes take an optional `ILogger` (default `NullLogger`), and `AppHost` passes them `AppHostOptions.LoggerFactory`. `AppLog` writes daily files to `AppPaths.LogsDirectory`. `CrashHandler` logs unhandled errors and saves `crash-*.txt`. `AvaloniaLogSink` adds Avalonia's own warnings and errors (e.g. broken bindings) to the same log. Nothing is sent anywhere: `ProblemReport` builds the text the user copies, with the profile folder redacted, and a pre-filled GitHub issue link. Log messages must not contain personal data.
+**Diagnostics.** Core classes take an optional `ILogger` (default `NullLogger`), and `AppHost` passes them `AppHostOptions.LoggerFactory`. `AppLog` writes daily files to `AppPaths.LogsDirectory`. `CrashHandler` logs unhandled errors and saves `crash-*.txt`. `AvaloniaLogSink` adds Avalonia's own warnings and errors (e.g. broken bindings) to the same log. Nothing is sent anywhere: `ProblemReport` builds the text the user copies, with the profile folder redacted, and a pre-filled GitHub issue link. Log messages must not contain personal data; that includes the names the user gave their sounds (`TransferQueue.NameForLog`). A build given out by somebody else sets its own page for reports with `-p:IssuesUrl=...` (`AppLinks.Issues`).
 
 **Localization.** All texts live in `Resources/Strings.resx` (Czech, the neutral language) and `Strings.<code>.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into every file; `LocTests` checks that each language has all keys with the same `{n}` placeholders.
 - The language switches while the app runs (picker at the bottom of the sidebar, on macOS in the menu bar; `LanguageViewModel`) and is saved in `settings.json` (`UserSettingsStore`); `--lang` overrides it for one run. Without a saved choice the app starts in the OS UI language when it has it (any region), otherwise in English. Tests start in Czech (`Loc.Default`, the neutral resources).

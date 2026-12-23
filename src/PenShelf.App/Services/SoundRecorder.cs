@@ -34,6 +34,30 @@ public interface IRecording
     void Stop();
 }
 
+/// <summary>The file of a recording, which has to be usable also when the disk gets full.</summary>
+internal static class RecordingFile
+{
+    /// <summary>Without a buffer, whose rest could not be written later either and would fail where nobody expects it.</summary>
+    public static FileStream CreateUnbuffered(string wav) => new(wav, FileMode.Create, FileAccess.Write, FileShare.Read, bufferSize: 0);
+
+    /// <summary>Writes the length into the mono file and closes it.</summary>
+    public static void FinishFile(FileStream file, int rate, long bytes)
+    {
+        using (file)
+        {
+            try
+            {
+                file.Position = 0;
+                WavFile.WriteHeader(file, 1, rate, bytes);
+            }
+            catch (IOException)
+            {
+                // Then the sound cannot be read, and the panel says so.
+            }
+        }
+    }
+}
+
 /// <summary>Uses the Audio Queue Services of macOS, so nothing has to be installed.</summary>
 public sealed class MacSoundRecorder : ISoundRecorder
 {
@@ -73,7 +97,7 @@ public sealed class MacSoundRecorder : ISoundRecorder
 
         public Recording(string wav)
         {
-            _file = File.Create(wav);
+            _file = RecordingFile.CreateUnbuffered(wav);
             _callback = OnBuffer;
             try
             {
@@ -123,9 +147,7 @@ public sealed class MacSoundRecorder : ISoundRecorder
             {
                 if (_stopped) return;
                 _stopped = true;
-                _file.Position = 0;
-                WavFile.WriteHeader(_file, 1, Rate, _bytes);
-                _file.Dispose();
+                RecordingFile.FinishFile(_file, Rate, _bytes);
             }
             _ = Native.AudioQueueDispose(_queue, true);
         }

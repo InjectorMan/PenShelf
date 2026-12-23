@@ -375,6 +375,34 @@ public sealed class SoundTests : IDisposable
         Assert.Equal("Babička", WavFile.TryReadInfo(file)!.Title);
     }
 
+    private static byte[] Id3(int size, byte flags = 0) =>
+        [.. "ID3"u8, 3, 0, flags, (byte)(size >> 21 & 0x7F), (byte)(size >> 14 & 0x7F), (byte)(size >> 7 & 0x7F), (byte)(size & 0x7F),
+            .. new byte[size], .. (flags & 0x10) != 0 ? new byte[10] : []];
+
+    [Fact]
+    public void TagsOfAnMp3_AreRemoved_AndTheSoundStays()
+    {
+        byte[] sound = [0xFF, 0xFB, 0x90, 0x64, 1, 2, 3, 4, 5];
+        foreach (var tags in new byte[][] { [], Id3(0), Id3(421), Id3(300, flags: 0x10), [.. Id3(5), .. Id3(200)] })
+        {
+            var file = Local("a.mp3", [.. tags, .. sound]);
+            Mp3File.RemoveTags(file);
+            Assert.Equal(sound, File.ReadAllBytes(file));
+        }
+        Assert.Equal(["a.mp3"], Directory.GetFiles(_dir).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void TagsOfSomethingElse_AreLeftAlone()
+    {
+        foreach (var data in new byte[][] { [], [1, 2, 3], Id3(20), [.. Id3(5), 1, 2, 3, 4], Id3(900)[..500] })
+        {
+            var file = Local("a.mp3", data);
+            Assert.Throws<InvalidDataException>(() => Mp3File.RemoveTags(file));
+            Assert.Equal(data, File.ReadAllBytes(file));
+        }
+    }
+
     /// <summary>Only there an open file cannot be deleted.</summary>
     public static bool OnWindows => OperatingSystem.IsWindows();
 

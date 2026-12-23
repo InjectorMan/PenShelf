@@ -19,6 +19,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | | Ctrl+. | Cancel the running transfer |
 | | Ctrl+N, Ctrl+O | New sound with the microphone, from a file (Windows and macOS) |
 | | Ctrl+E | Eject the pen (Windows and macOS) |
+| | Ctrl+1, Ctrl+2, Ctrl+3 | Show the library, the pen, the sounds |
 | | Esc | Close the open dialog or panel; the focus returns where it was |
 | Confirmation | Enter | The safe answer (Cancel) |
 | | Ctrl+Enter | Confirm, for example the deletion |

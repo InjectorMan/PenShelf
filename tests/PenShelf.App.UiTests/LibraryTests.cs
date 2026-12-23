@@ -183,6 +183,23 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task Eject_ThatThePenIgnored_IsForgotten_WhenItIsUnpluggedLater()
+    {
+        await using var ui = await UiSession.StartAsync(
+            nameof(Eject_ThatThePenIgnored_IsForgotten_WhenItIsUnpluggedLater), ejector: new FakeEjector());
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        ui.Click(ui.ButtonWithText("Vysunout")); // the system says yes, but the disk is still there
+        await ui.WaitUntil(() => !ui.Host.Pen.IsEjecting && ui.ShowsText("Připojená"), "still connected");
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => ui.ShowsText("Připojte Albi tužku k počítači"), "asks for a pen");
+    }
+
+    [AvaloniaFact]
     public async Task Eject_IsNotOffered_WhereTheSystemDoesNotSupportIt()
     {
         await using var ui = await UiSession.StartAsync(nameof(Eject_IsNotOffered_WhereTheSystemDoesNotSupportIt));
