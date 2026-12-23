@@ -105,7 +105,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         }
     }
 
-    public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct)
+    public async Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct)
     {
         if (PenSounds.StickerOf(path) is null)
             throw new InvalidDataException($"Refusing to name unexpected file '{path}'.");
@@ -114,10 +114,10 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         try
         {
             var target = Path.Combine(penRoot, path);
-            var before = WavFile.TryReadInfo(target);
-            WavFile.SetTitle(target, name);
+            var before = WavFile.TryReadInfo(target) ?? throw new InvalidDataException($"'{path}' cannot be read.");
+            await WhenFreeAsync(() => WavFile.SetTitle(target, name)).ConfigureAwait(false);
             RemoveMacSidecar(target);
-            var expected = before! with { Title = string.IsNullOrWhiteSpace(name) ? null : name.Trim() };
+            var expected = before with { Title = string.IsNullOrWhiteSpace(name) ? null : name.Trim() };
             if (WavFile.TryReadInfo(target) != expected)
                 throw new ChecksumMismatchException($"The name was not written correctly to '{path}'.");
         }
@@ -127,10 +127,9 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
                 throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
             throw;
         }
-        return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
+    public async Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
     {
         if (!IsSafePenPath(fileName))
             throw new InvalidDataException($"Refusing to delete unexpected file name '{fileName}'.");
@@ -139,7 +138,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         try
         {
             var target = Path.Combine(penRoot, fileName);
-            if (File.Exists(target)) File.Delete(target);
+            if (File.Exists(target)) await WhenFreeAsync(() => File.Delete(target)).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -147,8 +146,31 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
                 throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
             throw;
         }
-        return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Something else may be reading the file just now: the list of the sounds, or an antivirus. Windows then refuses to
+    /// change or delete it, so it is worth waiting for a moment.
+    /// </summary>
+    private static async Task WhenFreeAsync(Action change)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                change();
+                return;
+            }
+            catch (IOException ex) when (attempt < 10 && IsInUse(ex))
+            {
+                await Task.Delay(200).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>A sharing or lock violation on Windows; EWOULDBLOCK on Linux and macOS.</summary>
+    private static bool IsInUse(IOException ex) =>
+        OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 32 or 33 : ex.HResult is 11 or 35;
 
     /// <summary>
     /// FAT32 cannot hold the extended attributes macOS gives to new files, so macOS keeps them in a hidden "._name" file

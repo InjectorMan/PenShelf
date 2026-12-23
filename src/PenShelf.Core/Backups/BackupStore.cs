@@ -51,7 +51,8 @@ public sealed class BackupStore
     private readonly Func<string, long?> _freeSpace;
     private readonly Lock _lock = new();
     private readonly ILogger _log;
-    private List<BackupEntry>? _entries;
+    /// <summary>What the index said the last time it could be read.</summary>
+    private List<BackupEntry> _entries = [];
 
     public BackupStore(AppPaths paths, TimeProvider? time = null, Func<string, long?>? freeSpace = null,
         ILogger? logger = null)
@@ -181,22 +182,29 @@ public sealed class BackupStore
         if (changed) Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Always read again, because another PenShelf may have added its backups since. An index that cannot be read must
+    /// not empty the list, which would then be saved.
+    /// </summary>
     private List<BackupEntry> Entries()
     {
-        if (_entries is not null) return _entries;
         try
         {
-            _entries = File.Exists(_indexFile)
-                ? JsonSerializer.Deserialize<List<BackupEntry>>(File.ReadAllText(_indexFile), JsonOptions) ?? []
-                : [];
-            _entries.RemoveAll(e => e is null || !PenWriter.IsSafePenFileName(e.FileName) || !IsId(e.Id));
+            _entries = File.Exists(_indexFile) ? ReadIndex() : [];
+            _entries.RemoveAll(e => e is null || !PenWriter.IsSafePenPath(e.FileName) || !IsId(e.Id));
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            _log.LogWarning(ex, "Backup index is unreadable; starting with an empty list");
-            _entries = [];
+            _log.LogWarning(ex, "Backup index is unreadable; {Count} backups are known from before", _entries.Count);
         }
         return _entries;
+    }
+
+    private List<BackupEntry> ReadIndex()
+    {
+        // The other PenShelf may replace the file at the same moment.
+        using var stream = new FileStream(_indexFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return JsonSerializer.Deserialize<List<BackupEntry>>(stream, JsonOptions) ?? [];
     }
 
     private static bool IsId(string? id) => id is { Length: 32 } && id.All(char.IsAsciiHexDigitLower);

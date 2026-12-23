@@ -59,7 +59,7 @@ public static class WavFile
         try
         {
             // A small buffer: on the pen every read counts.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 512);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 512);
             return ReadInfo(stream);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

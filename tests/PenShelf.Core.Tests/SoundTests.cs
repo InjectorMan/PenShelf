@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Library;
@@ -359,6 +361,65 @@ public sealed class SoundTests : IDisposable
         Assert.Equal(audio, AudioOf(file));
         Assert.Empty(backups.List());
         Assert.Empty(Directory.GetFiles(_paths.BackupsDirectory, "*.bnl"));
+    }
+
+    [Fact]
+    public async Task Naming_WaitsForAMoment_UntilNobodyReadsTheRecording()
+    {
+        var file = OnPen("Rec/Rec301.wav", Convert.FromBase64String(PenRecording));
+        var reader = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var naming = Task.Run(() => new PenWriter().NameSoundAsync(_pen, "Rec/Rec301.wav", "Babička", CancellationToken.None));
+        await Task.Delay(300);
+        await reader.DisposeAsync();
+        await naming.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("Babička", WavFile.TryReadInfo(file)!.Title);
+    }
+
+    /// <summary>Only there an open file cannot be deleted.</summary>
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Needs the file sharing of Windows.", SkipUnless = nameof(OnWindows))]
+    public async Task Deleting_WaitsForAMoment_UntilNobodyReadsTheFile()
+    {
+        var file = OnPen("song.mp3", [1, 2, 3]);
+        var reader = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var deleting = Task.Run(() => new PenWriter().DeleteAsync(_pen, "song.mp3", CancellationToken.None));
+        await Task.Delay(300);
+        await reader.DisposeAsync();
+        await deleting.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task NamesOfSounds_StayOutOfTheLog()
+    {
+        OnPen("Rec/Rec301.wav", Convert.FromBase64String(PenRecording));
+        OnPen("Babicka.mp3", [1, 2, 3]);
+        OnPen("doprava.bnl", [1, 2, 3]);
+        var log = new Lines();
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), new BackupStore(_paths), log);
+
+        await FinishAsync(queue.EnqueueName(Pen, new PenFileRef("Rec/Rec301.wav", "REC301"), "Babička", "REC301 · Babička", 252));
+        await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(Local("b.wav", [1]), "Rec/Rec302.wav"), "REC302 · Babička"));
+        var deleted = await FinishAsync(queue.EnqueueDelete(Pen, new PenFileRef("Rec/Rec301.wav", "REC301 · Babička"), 252));
+        await FinishAsync(queue.EnqueueRestore(Pen, deleted.Backups.Single()));
+        await FinishAsync(queue.EnqueueDelete(Pen, new PenFileRef("Babicka.mp3", "Babička"), 3));
+        await FinishAsync(queue.EnqueueDelete(Pen, new PenFileRef("missing.mp3", "Babička"), 3)); // fails
+        await FinishAsync(queue.EnqueueDelete(Pen, new PenFileRef("doprava.bnl", "Doprava"), 3));
+
+        var text = string.Join('\n', log.All);
+        Assert.DoesNotContain("Babi", text);
+        Assert.Contains("Rec/Rec301.wav", text);
+        Assert.Contains("Doprava", text); // books are not a secret
+    }
+
+    private sealed class Lines : ILogger
+    {
+        public ConcurrentQueue<string> All { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => All.Enqueue(formatter(state, exception));
     }
 
     [Fact]

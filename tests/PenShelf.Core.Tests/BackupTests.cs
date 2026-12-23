@@ -81,6 +81,56 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(1, changes);
     }
 
+    [Theory]
+    [InlineData("Rec/Rec306.wav")]
+    [InlineData("song.mp3")]
+    public async Task BackupOfASound_IsStillThereAfterARestart_AndCanBeRestored(string path)
+    {
+        Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+        var original = OnPen(path, Data(1, 1_000));
+        var entry = await Store().CreateAsync(_pen, path, Deleted, null, CancellationToken.None);
+        File.Delete(original);
+
+        var store = Store();
+        Assert.Equal(entry, Assert.Single(store.List()));
+        // Nor does the next backup push it out of the list.
+        OnPen("kniha.bnl", Data(2, 1_000));
+        await store.CreateAsync(_pen, "kniha.bnl", Deleted, null, CancellationToken.None);
+        Assert.Contains(entry, Store().List());
+
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), store);
+        var done = new TaskCompletionSource<TransferJob>();
+        queue.JobChanged += (_, job) => { if (job.IsFinished) done.TrySetResult(job); };
+        queue.EnqueueRestore(_drive, entry);
+        Assert.Equal(TransferState.Done, (await done.Task.WaitAsync(TimeSpan.FromSeconds(10))).State);
+        Assert.Equal(Data(1, 1_000), File.ReadAllBytes(original));
+    }
+
+    private sealed class NoDownloads : IBookDownloader
+    {
+        public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct) =>
+            throw new InvalidOperationException("Nothing to download here.");
+    }
+
+    [Fact]
+    public async Task TwoRunningApps_DoNotLoseEachOthersBackups()
+    {
+        var (first, second) = (Store(), Store());
+        Assert.Empty(first.List());
+        Assert.Empty(second.List());
+        OnPen("a.bnl", Data(1, 1_000));
+        OnPen("b.bnl", Data(2, 1_000));
+        OnPen("c.bnl", Data(3, 1_000));
+
+        var a = await first.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+        var b = await second.CreateAsync(_pen, "b.bnl", Deleted, null, CancellationToken.None);
+        second.Delete(b.Id);
+        var c = await first.CreateAsync(_pen, "c.bnl", Deleted, null, CancellationToken.None);
+
+        foreach (var store in new[] { first, second, Store() })
+            Assert.Equal(new[] { a.Id, c.Id }.Order(), store.List().Select(e => e.Id).Order());
+    }
+
     [Fact]
     public async Task Create_CopiesAndVerifies_KeepsOriginal()
     {

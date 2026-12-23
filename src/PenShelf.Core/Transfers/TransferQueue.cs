@@ -5,6 +5,7 @@ using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Library;
 using PenShelf.Core.Pen;
+using PenShelf.Core.Sounds;
 
 namespace PenShelf.Core.Transfers;
 
@@ -301,12 +302,12 @@ public sealed class TransferQueue : IAsyncDisposable
                     break;
             }
             job.State = TransferState.Done;
-            _log.LogInformation("{Kind} of {Title} on {Pen} done", job.Kind, job.Title, job.Pen.Root);
+            _log.LogInformation("{Kind} of {Title} on {Pen} done", job.Kind, NameForLog(job), job.Pen.Root);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             job.State = TransferState.Canceled;
-            _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, job.Title, job.Pen.Root);
+            _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, NameForLog(job), job.Pen.Root);
         }
         catch (Exception ex)
         {
@@ -322,9 +323,19 @@ public sealed class TransferQueue : IAsyncDisposable
                 _ => TransferError.Other,
             };
             job.State = TransferState.Failed;
-            _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, job.Title, job.Pen.Root,
+            _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
                 job.Error);
         }
+    }
+
+    /// <summary>
+    /// The log may be sent with a problem report, so it must not tell what the user calls their own sounds. The file of
+    /// a song is named after its title.
+    /// </summary>
+    private static string NameForLog(TransferJob job)
+    {
+        var path = job.Sound?.PenPath ?? job.Target?.FileName ?? job.Source?.FileName;
+        return path is null || !PenSounds.IsSafePath(path) ? job.Title : PenSounds.StickerOf(path) is null ? "a song" : path;
     }
 
     /// <summary>
