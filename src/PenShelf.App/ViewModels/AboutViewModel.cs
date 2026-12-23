@@ -13,6 +13,10 @@ public sealed partial class AboutViewModel(
 {
     public UpdateViewModel Update { get; } = update;
 
+    /// <summary>Built and given out by somebody else than the author, who must not be blamed for the changes.</summary>
+    [ObservableProperty]
+    public partial bool IsModified { get; set; } = AppLinks.IsModified;
+
     public string VersionText => Loc.Format("AboutVersion", SystemInfo.ReleaseVersion);
 
     [RelayCommand]

@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
 using PenShelf.App.UiTests.Fakes;
+using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 
 namespace PenShelf.App.UiTests;
@@ -44,6 +45,21 @@ public sealed class AboutTests
 
         ui.Click(Named<Button>(about, "CloseButton"));
         await ui.WaitUntil(() => !ui.Visible<AboutView>().Any(), "about panel closed");
+    }
+
+    [AvaloniaFact]
+    public async Task ABuildOfSomebodyElse_SaysThatItIsModified_NextToTheAuthor()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ABuildOfSomebodyElse_SaysThatItIsModified_NextToTheAuthor));
+        var about = await ui.OpenAboutAsync();
+        Assert.False(Named<TextBlock>(about, "ModifiedText").IsEffectivelyVisible);
+
+        ((AboutViewModel)about.DataContext!).IsModified = true;
+        await ui.SettleAsync();
+        ui.Screenshot("modified");
+
+        Assert.True(Named<TextBlock>(about, "ModifiedText").IsEffectivelyVisible);
+        Assert.True(ui.ShowsText("Autor: Tomas Ondrej · licence MIT"));
     }
 
     [AvaloniaFact]

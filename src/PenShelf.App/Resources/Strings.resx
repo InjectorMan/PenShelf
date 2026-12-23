@@ -139,6 +139,7 @@
   <data name="AboutVersion" xml:space="preserve"><value>Verze {0}</value></data>
   <data name="AboutUnofficial" xml:space="preserve"><value>Neoficiální projekt, není spojený se společností Albi.</value></data>
   <data name="AboutAuthor" xml:space="preserve"><value>Autor: Tomas Ondrej · licence MIT</value></data>
+  <data name="AboutModified" xml:space="preserve"><value>Upravená verze: něco je v ní jinak než v té od autora.</value></data>
   <data name="AboutUpdates" xml:space="preserve"><value>Aktualizace</value></data>
   <data name="AboutCheckUpdates" xml:space="preserve"><value>Zkontrolovat aktualizace</value></data>
   <data name="AboutWhatsNew" xml:space="preserve"><value>Co je nového</value></data>

@@ -139,6 +139,7 @@
   <data name="AboutVersion" xml:space="preserve"><value>Version {0}</value></data>
   <data name="AboutUnofficial" xml:space="preserve"><value>Unofficial project, not affiliated with Albi.</value></data>
   <data name="AboutAuthor" xml:space="preserve"><value>Author: Tomas Ondrej · MIT License</value></data>
+  <data name="AboutModified" xml:space="preserve"><value>Modified version: some things differ from the one by the author.</value></data>
   <data name="AboutUpdates" xml:space="preserve"><value>Updates</value></data>
   <data name="AboutCheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="AboutWhatsNew" xml:space="preserve"><value>What's new</value></data>

@@ -19,6 +19,8 @@
               <TextBlock Name="VersionText" Text="{Binding VersionText}" TextWrapping="Wrap" />
               <TextBlock Text="{loc:Tr AboutUnofficial}" Classes="secondary" TextWrapping="Wrap" />
               <TextBlock Text="{loc:Tr AboutAuthor}" Classes="secondary" TextWrapping="Wrap" />
+              <TextBlock Name="ModifiedText" Text="{loc:Tr AboutModified}" IsVisible="{Binding IsModified}"
+                         Classes="secondary" TextWrapping="Wrap" />
             </StackPanel>
           </Grid>
 

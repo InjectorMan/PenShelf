@@ -16,4 +16,7 @@ public static class AppLinks
     /// </summary>
     public static string Issues { get; } = typeof(AppLinks).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == "IssuesUrl")?.Value ?? Project + "/issues";
+
+    /// <summary>The app says so in the About panel, next to the author of the project.</summary>
+    public static bool IsModified => !Issues.StartsWith(Project + "/", StringComparison.OrdinalIgnoreCase);
 }
