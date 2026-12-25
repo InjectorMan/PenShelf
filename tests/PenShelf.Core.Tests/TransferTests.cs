@@ -488,6 +488,34 @@ public sealed class TransferTests : IDisposable
         Assert.Equal(["c.bnl"], writer.Written);
     }
 
+    /// <summary>A cable that came loose: the system says first that it cannot write, and only then that there is no disk.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnErrorOfAPenThatIsJustDisappearing_SaysThatItIsGone(bool disappears)
+    {
+        var writer = new FakeWriter((_, _) =>
+        {
+            if (disappears) _ = Task.Delay(200).ContinueWith(_ => Directory.Delete(_pen));
+            throw new IOException("Input/output error");
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var before = TransferQueue.LeavingTime;
+        if (disappears) TransferQueue.LeavingTime = TimeSpan.FromSeconds(30);
+        try
+        {
+            var job = queue.Enqueue(BookOf("a"), PenE)!;
+            await WaitUntil(() => job.IsFinished);
+
+            Assert.Equal(disappears ? TransferError.PenGone : TransferError.Other, job.Error);
+            Assert.Contains("Input/output error", job.Exception!.ToString());
+        }
+        finally
+        {
+            TransferQueue.LeavingTime = before;
+        }
+    }
+
     [Fact]
     public async Task Queue_WithoutThePen_DownloadsNothing_AndAFailedJobCanBeOrderedAgain()
     {

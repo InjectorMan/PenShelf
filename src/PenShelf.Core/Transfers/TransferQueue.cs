@@ -599,7 +599,23 @@ public sealed class TransferQueue : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Failed(job, ex);
+            Failed(job, await IsPenGoneAsync(job, ex).ConfigureAwait(false)
+                ? new PenUnavailableException($"Pen '{job.Pen.Root}' was disconnected.", ex) : ex);
+        }
+    }
+
+    /// <summary>How long a disk that has been unplugged may still seem to be there.</summary>
+    public static TimeSpan LeavingTime { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>The system needs a moment to notice that a pen is gone, and till then it only says that it cannot read or write.</summary>
+    private static async Task<bool> IsPenGoneAsync(TransferJob job, Exception ex)
+    {
+        if (ErrorOf(ex) != TransferError.Other || ex is not (IOException or UnauthorizedAccessException)) return false;
+        for (var since = Stopwatch.GetTimestamp(); ;)
+        {
+            if (job.Interruption is not null || !Directory.Exists(job.Pen.Root)) return true;
+            if (Stopwatch.GetElapsedTime(since) > LeavingTime) return false;
+            await Task.Delay(50).ConfigureAwait(false);
         }
     }
 
@@ -618,21 +634,23 @@ public sealed class TransferQueue : IAsyncDisposable
     private void Failed(TransferJob job, Exception ex)
     {
         job.Exception = ex;
-        job.Error = ex switch
-        {
-            InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
-            InsufficientSpaceException => TransferError.NoSpaceLocal,
-            NameConflictException => TransferError.NameConflict,
-            FileChangedException => TransferError.FileChanged,
-            ChecksumMismatchException mismatch => mismatch.Error,
-            DownloadFailedException => TransferError.Download,
-            PenUnavailableException => TransferError.PenGone,
-            _ => TransferError.Other,
-        };
+        job.Error = ErrorOf(ex);
         job.State = TransferState.Failed;
         _log.LogError(ex, "{Kind} of {Title} on '{Pen}' failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
             job.Error);
     }
+
+    private static TransferError ErrorOf(Exception ex) => ex switch
+    {
+        InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
+        InsufficientSpaceException => TransferError.NoSpaceLocal,
+        NameConflictException => TransferError.NameConflict,
+        FileChangedException => TransferError.FileChanged,
+        ChecksumMismatchException mismatch => mismatch.Error,
+        DownloadFailedException => TransferError.Download,
+        PenUnavailableException => TransferError.PenGone,
+        _ => TransferError.Other,
+    };
 
     /// <summary>
     /// The log may be sent with a problem report, so it must not tell what the user calls their own sounds. The file of

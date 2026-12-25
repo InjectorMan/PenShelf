@@ -29,6 +29,9 @@ public sealed class UiSession : IAsyncDisposable
     private readonly string _testName;
     private bool _restarted;
 
+    /// <summary>Folders that stand for pens do not need a moment to disappear.</summary>
+    static UiSession() => Core.Transfers.TransferQueue.LeavingTime = TimeSpan.Zero;
+
     private UiSession(string testName, string language, double width, TimeProvider? time,
         string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true,
         double textScale = 1, TestCatalog? catalog = null)
