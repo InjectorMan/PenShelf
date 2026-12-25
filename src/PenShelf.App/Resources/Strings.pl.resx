@@ -60,7 +60,8 @@
   <data name="TransferCancelAll" xml:space="preserve"><value>Anuluj wszystko</value></data>
   <data name="ErrorNoSpace" xml:space="preserve"><value>za mało miejsca w piórze (potrzeba {0}, wolne {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>za mało miejsca na dysku komputera</value></data>
-  <data name="ErrorNameConflict" xml:space="preserve"><value>w piórze jest już inny plik {0}</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>w piórze jest już inny plik o tej samej nazwie ({0}), najpierw usuń go z pióra</value></data>
+  <data name="ErrorFileChanged" xml:space="preserve"><value>plik {0} w piórze zmienił się w międzyczasie</value></data>
   <data name="ErrorChecksum" xml:space="preserve"><value>pobrany plik nie zgadza się z katalogiem</value></data>
   <data name="ErrorPenWrite" xml:space="preserve"><value>pióro nie zapisało pliku poprawnie</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>kopia zapasowa na komputerze jest uszkodzona lub jej brakuje</value></data>

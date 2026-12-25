@@ -513,6 +513,93 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task UnpluggingOneOfTwoPens_DoesNotMoveItsWorkToTheOther()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UnpluggingOneOfTwoPens_DoesNotMoveItsWorkToTheOther));
+        var (first, other) = (FirstPen(ui), ui.NewPen("pen2").WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava)));
+        await ui.ConnectAsync(first);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var before = Directory.GetFiles(other.Root).Order().ToList();
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        var row = (PenFileViewModel)ui.PenRow("doprava_1001.bnl").DataContext!;
+        row.DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.QueuedCount == 1, "the deletion waits");
+
+        Directory.Delete(first.Root, recursive: true);
+        await ui.DisconnectAsync(first);
+        await ui.WaitUntil(() => transfers is { HasActive: false, HasFailure: true } && ui.Host.Pen.SelectedPen?.Root == other.Root, "the other one is shown");
+        ui.Server.HoldBooks = false;
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => transfers is { HasActive: false, HasFailure: true }, "still waits for its pen");
+        await ui.SettleAsync();
+        Assert.Equal(before, Directory.GetFiles(other.Root).Order());
+
+        // It comes back as another drive, while the other pen is still shown.
+        var back = ui.NewPen("pen3").WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava));
+        await ui.ConnectAsync(back);
+        await ui.WaitUntil(() => ui.Host.Pen.Pens.Count == 2, "it is back");
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => transfers is { HasActive: false, HasQueue: false, HasFailure: false }, "all done");
+        Assert.Equal(["velka_kniha_her_3000.bnl"], Directory.GetFiles(back.Root).Select(Path.GetFileName));
+        Assert.Equal(before, Directory.GetFiles(other.Root).Order());
+    }
+
+    [AvaloniaFact]
+    public async Task Undo_DoesNotBeginToMeanSomethingElse_UnderTheFinger_AndEndsWithItsPen()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Undo_DoesNotBeginToMeanSomethingElse_UnderTheFinger_AndEndsWithItsPen));
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", Bytes("old doprava", 5_000)).WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var second = new TaskCompletionSource();
+        ui.Writer.Delayed["zverolekar_2600.bnl"] = second.Task;
+        ui.Click(ui.ButtonWithText("Aktualizovat vše"));
+        await ui.WaitUntil(() => transfers.Message == "Aktualizováno v tužce: " + Doprava && transfers.CanUndo, "the first one is done");
+
+        ui.Hover(ui.ButtonWithText("Vrátit zpět"));
+        second.SetResult();
+        await ui.WaitUntil(() => !transfers.HasActive, "the second one is done as well");
+        await ui.SettleAsync();
+        Assert.Equal("Aktualizováno v tužce: " + Doprava, transfers.Message);
+        ui.Hover(ui.SearchBox);
+        transfers.HideMessage(); // its time is up
+        Assert.Equal(("Aktualizováno v tužce: " + Zverolekar, true), (transfers.Message, transfers.CanUndo));
+
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => ui.Host.Pen.SelectedPen is null && !transfers.CanUndo, "nothing to undo without the pen");
+    }
+
+    [AvaloniaFact]
+    public async Task Eject_OfAPenThatIsNotShownAnyMore_SaysNothingAboutTheOther()
+    {
+        var answer = new TaskCompletionSource();
+        await using var ui = await UiSession.StartAsync(
+            nameof(Eject_OfAPenThatIsNotShownAnyMore_SaysNothingAboutTheOther), ejector: new FakeEjector { Delay = answer.Task });
+        var (first, other) = (FirstPen(ui), SecondPen(ui));
+        await ui.ConnectAsync(first);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Click(ui.ButtonWithText("Vysunout"));
+        Assert.Equal("Vysouvám…", ui.Host.Pen.CardText);
+
+        await ui.DisconnectAsync(first); // the system is still busy with it
+        await ui.WaitUntil(() => ui.Host.Pen.SelectedPen?.Root == other.Root, "the other one is shown");
+        Assert.NotEqual("Vysouvám…", ui.Host.Pen.CardText);
+        answer.SetResult();
+        await ui.WaitUntil(() => !ui.Host.Pen.IsEjecting, "answered");
+        await ui.DisconnectAsync(other); // just pulled out
+
+        await ui.WaitUntil(() => ui.Host.Pen.SelectedPen is null, "no pen");
+        Assert.False(ui.ShowsText("Tužku můžete odpojit."));
+    }
+
+    [AvaloniaFact]
     public async Task WaitingBooks_AreAStack_ThatOpensIntoAList()
     {
         await using var ui = await UiSession.StartAsync(nameof(WaitingBooks_AreAStack_ThatOpensIntoAList));

@@ -75,6 +75,27 @@ public sealed class PenFileOpsTests
     }
 
     [AvaloniaFact]
+    public async Task Backups_TheOldVersionComesBack_InsteadOfTheNewOneUnderTheSameName()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Backups_TheOldVersionComesBack_InsteadOfTheNewOneUnderTheSameName));
+        var old = Bytes("old doprava", 5_500);
+        var pen = ui.NewPen("pen").WithFile("doprava_1001.bnl", old);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, OlderOnPen);
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await WaitForMatchedPen(ui, Doprava, OnPen);
+
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "the old version is listed");
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
+
+        await ui.WaitUntil(() => File.ReadAllBytes(pen.PathOf("doprava_1001.bnl")).SequenceEqual(old), "the old version is back");
+        await ui.WaitUntil(() => ui.BackupRows().Count == 2, "the new one has a backup, too");
+        Assert.Equal([Doprava, Doprava], ui.Host.Backups.List().Select(b => b.Title));
+        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
+    }
+
+    [AvaloniaFact]
     public async Task Delete_Confirmed_BacksUpRemovesAndUndoRestores()
     {
         await using var ui = await UiSession.StartAsync(nameof(Delete_Confirmed_BacksUpRemovesAndUndoRestores));

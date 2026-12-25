@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
 using PenShelf.Core;
+using PenShelf.Core.Pen;
 using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.ViewModels;
@@ -21,6 +22,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
 {
     private static readonly TimeSpan SuccessMessageTime = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan UndoMessageTime = TimeSpan.FromSeconds(10);
+    /// <summary>Before the next result comes, so that a second click does not hit a button of it.</summary>
+    private static readonly TimeSpan BetweenMessages = TimeSpan.FromSeconds(1);
 
     private readonly TransferQueue _queue;
     private readonly FailedJobs _failed;
@@ -31,6 +34,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private TransferJob? _active;
     /// <summary>The finished job <see cref="Message"/> describes.</summary>
     private TransferJob? _messageJob;
+    /// <summary>One that finished while the user was about to press a button of the result on screen.</summary>
+    private TransferJob? _nextResult;
+    private IReadOnlyList<PenDrive> _pens = [];
 
     // Speed sample of the running phase.
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
@@ -96,13 +102,23 @@ public sealed partial class TransferBarViewModel : ObservableObject
     /// <summary>The user is about to press a button of the result; it must not disappear in that moment.</summary>
     public bool IsResultInUse { get; set; }
 
-    /// <summary>The time of the result is up; one in use gets another round.</summary>
+    /// <summary>The time of the result is up; one in use gets another round. Then comes the next one, if there is any.</summary>
     public void HideMessage()
     {
-        if (IsResultInUse) return;
+        if (IsResultInUse && HasMessage) return;
         _hideTimer.Stop();
         DismissMessage();
+        if (_nextResult is { } next) Show(next);
     }
+
+    /// <summary>The connected pens have changed. What was done on one that is gone cannot be undone.</summary>
+    public void ShowPens(IReadOnlyList<PenDrive> pens)
+    {
+        _pens = pens;
+        if (UndoJob is { } job && !IsConnected(job)) UndoJob = null;
+    }
+
+    private bool IsConnected(TransferJob job) => _pens.Any(p => p.Root == job.Pen.Root && p.TotalBytes == job.Pen.TotalBytes);
 
     /// <summary>
     /// The transfers that are doing something, for the cards and the rows of the books: the running one, and the next
@@ -148,6 +164,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
         Message = null;
         _messageJob = null;
         UndoJob = null;
+        if (_nextResult is null) return;
+        _hideTimer.Interval = BetweenMessages;
+        _hideTimer.Start();
     }
 
     /// <summary>Orders everything that failed once more.</summary>
@@ -205,7 +224,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         DismissMessage();
         if (job.Book is { } book)
             foreach (var file in book.Files)
-                _queue.EnqueueDelete(job.Pen, new PenFileRef(file.FileName, book.Title), file.Size ?? 0);
+                _queue.EnqueueDelete(job.Pen, new PenFileRef(file.FileName, book.Title, file.Size), file.Size ?? 0);
         if (job.Sound is { } sound)
             _queue.EnqueueDelete(job.Pen, new PenFileRef(sound.PenPath, job.Title), job.TotalBytes);
         foreach (var backup in job.Backups)
@@ -305,9 +324,17 @@ public sealed partial class TransferBarViewModel : ObservableObject
         var failed = _failed.Finished(job);
         ShowFailure();
         if (failed) return;
+        // "Undo" must not begin to mean something else under the finger.
+        if (IsResultInUse && HasMessage) _nextResult = job;
+        else Show(job);
+    }
+
+    private void Show(TransferJob job)
+    {
+        _nextResult = null;
         _messageJob = job;
         Message = ResultText(job);
-        UndoJob = job.CanUndo ? job : null;
+        UndoJob = job.CanUndo && IsConnected(job) ? job : null;
         _hideTimer.Stop();
         _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
         _hideTimer.Start();
@@ -342,6 +369,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
                 Loc.Format("ErrorNoSpace", SizeFormat.Auto(s.Required, culture), SizeFormat.Auto(s.Available, culture)),
             TransferError.NoSpaceLocal => Loc.Get("ErrorLocalSpace"),
             TransferError.NameConflict when job.Exception is NameConflictException n => Loc.Format("ErrorNameConflict", n.FileName),
+            TransferError.FileChanged when job.Exception is FileChangedException c => Loc.Format("ErrorFileChanged", c.FileName),
             TransferError.Checksum => Loc.Get("ErrorChecksum"),
             TransferError.PenWrite => Loc.Get("ErrorPenWrite"),
             TransferError.BackupDamaged => Loc.Get("ErrorBackupDamaged"),

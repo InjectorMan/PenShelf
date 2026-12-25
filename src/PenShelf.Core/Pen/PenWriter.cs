@@ -151,7 +151,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             if (!await SameContentAsync(part, sourcePath, size, ct).ConfigureAwait(false))
                 throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.", TransferError.PenWrite);
             if (makeWay is not null) await makeWay().ConfigureAwait(false);
-            File.Move(part, target, overwrite: false);
+            await FileHashing.WhenFreeAsync(() => File.Move(part, target, overwrite: false), needsName: makeWay is not null).ConfigureAwait(false);
             RemoveMacSidecar(target);
             return WriteOutcome.Written;
         }

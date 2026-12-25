@@ -8,9 +8,11 @@ namespace PenShelf.App.ViewModels;
 /// go: a cable that came loose may have stopped a whole queue, and a sound that was just recorded exists nowhere else.
 /// Used on the UI thread only.
 /// </summary>
-public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
+public sealed class FailedJobs(TransferQueue queue, Func<IReadOnlyList<PenDrive>> pens)
 {
     private readonly List<TransferJob> _jobs = [];
+    /// <summary>Where the other pens were when the job ended.</summary>
+    private readonly Dictionary<TransferJob, IReadOnlyList<string>> _others = [];
 
     /// <summary>In the order in which they ended.</summary>
     public IReadOnlyList<TransferJob> All => _jobs;
@@ -27,19 +29,33 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
     {
         foreach (var earlier in _jobs.Where(j => j.Sound is null && j != job && j.IsSameAs(job)).ToList()) Drop(earlier);
         var waits = job.State == TransferState.Failed || job is { State: TransferState.Canceled, Sound: not null };
-        if (waits && !_jobs.Contains(job)) _jobs.Add(job);
-        return waits;
+        if (!waits || _jobs.Contains(job)) return waits;
+        _jobs.Add(job);
+        _others[job] = pens().Select(p => p.Root).Where(r => r != job.Pen.Root).ToList();
+        return true;
     }
 
-    /// <summary>Orders all of them again; those that cannot be ordered now stay.</summary>
+    /// <summary>
+    /// Orders all of them again, as they were ordered the first time: the pen plays songs in the order in which they got to
+    /// it. Those that cannot be ordered now stay.
+    /// </summary>
     public void Retry()
     {
-        foreach (var job in _jobs.ToList())
-            if (queue.EnqueueAgain(job, PenFor(job)) is not null) _jobs.Remove(job);
+        foreach (var job in _jobs.OrderBy(j => j.Number).ToList())
+            if (PenFor(job) is { } pen && queue.EnqueueAgain(job, pen) is not null) Forget(job);
     }
 
-    /// <summary>A pen that was unplugged may come back in another place.</summary>
-    private PenDrive PenFor(TransferJob job) => Directory.Exists(job.Pen.Root) ? job.Pen : selectedPen() ?? job.Pen;
+    /// <summary>
+    /// A pen that was unplugged may come back in another place. One that was connected all the time is another pen, and so is
+    /// one of another size.
+    /// </summary>
+    /// <returns>Null when there is another pen in its place.</returns>
+    private PenDrive? PenFor(TransferJob job)
+    {
+        var same = pens().Where(p => p.TotalBytes == job.Pen.TotalBytes).ToList();
+        return same.Find(p => p.Root == job.Pen.Root) ?? same.Find(p => !_others[job].Contains(p.Root))
+            ?? (pens().Any(p => p.Root == job.Pen.Root) ? null : job.Pen);
+    }
 
     public void GiveUp(IReadOnlyList<TransferJob> jobs)
     {
@@ -48,7 +64,13 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
 
     private void Drop(TransferJob job)
     {
-        _jobs.Remove(job);
+        Forget(job);
         GivenUp?.Invoke(job);
+    }
+
+    private void Forget(TransferJob job)
+    {
+        _jobs.Remove(job);
+        _others.Remove(job);
     }
 }

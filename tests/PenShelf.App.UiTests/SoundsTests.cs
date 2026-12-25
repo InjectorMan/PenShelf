@@ -271,6 +271,49 @@ public sealed class SoundsTests
     }
 
     [AvaloniaFact]
+    public async Task SongsTriedAgain_KeepTheirOrder_BecauseThePenPlaysThemInIt()
+    {
+        await using var ui = await StartAsync(nameof(SongsTriedAgain_KeepTheirOrder_BecauseThePenPlaysThemInIt));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        var busy = new TaskCompletionSource();
+        ui.Writer.Delayed["prvni.mp3"] = busy.Task;
+        foreach (var name in new[] { "první", "druhá", "třetí" }) await RecordAsync(ui, null, name);
+        await ui.WaitUntil(() => transfers.QueuedCount == 2, "two wait");
+        ui.Click(ui.ButtonWithText("Zrušit vše"));
+        await ui.WaitUntil(() => transfers is { HasFailure: true, HasActive: false }, "canceled");
+        busy.SetResult();
+        var order = new List<string>();
+        ui.Writer.Writing += order.Add;
+
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+
+        await ui.WaitUntil(() => Sounds(ui).Music.Count == 4, "all there");
+        Assert.Equal(["prvni.mp3", "druha.mp3", "treti.mp3"], order);
+    }
+
+    [AvaloniaFact]
+    public async Task AReplacedRecording_ComesBackFromTheBackups()
+    {
+        await using var ui = await StartAsync(nameof(AReplacedRecording_ComesBackFromTheBackups));
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        await SpeakAsync(ui);
+        ui.Type("Nová");
+        ui.Click(Named<Button>(ui, "UploadButton"));
+        await ui.WaitUntil(() => Item(ui, 301) is { Title: "Nová", IsBusy: false }, "replaced");
+
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "the old one is listed");
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
+
+        await ui.WaitUntil(() => Contains(ui, "Rec/Rec301.wav", b => b.SequenceEqual(Old)), "the old one is back");
+        await ui.WaitUntil(() => ui.BackupRows().Count == 2, "the new one has a backup");
+        Assert.Contains("REC301 · Nová", ui.Host.Backups.List().Select(b => b.Title));
+    }
+
+    [AvaloniaFact]
     public async Task ARecordingCanceledWithTheWholeQueue_IsKeptToo()
     {
         await using var ui = await StartAsync(nameof(ARecordingCanceledWithTheWholeQueue_IsKeptToo));

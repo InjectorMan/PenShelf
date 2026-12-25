@@ -32,6 +32,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private readonly IPenEjector? _ejector;
     /// <summary>The last pen was ejected here, so its absence is not a reason to ask for a pen.</summary>
     private bool _ejected;
+    /// <summary>The pen that is being ejected; another one may be shown meanwhile.</summary>
+    private string? _ejecting;
     private bool _ejectFailed;
     private BackupsViewModel? _backupsPanel;
     private readonly PrefixCache _prefixReader;
@@ -146,7 +148,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var files = rows.Select(f => f.File).ToList();
         if (!await ConfirmDeleteAsync(book.Title, book, rows)) return;
         if (SelectedPen?.Root != pen.Root) return; // the pen was switched or unplugged while the dialog was open
-        foreach (var file in files) _transfers.EnqueueDelete(pen, new PenFileRef(file.Name, book.Title), file.Size);
+        foreach (var file in files) _transfers.EnqueueDelete(pen, new PenFileRef(file.Name, book.Title, file.Size), file.Size);
     }
 
     /// <summary>Asks before the files are deleted, and names the other books that would be gone with them.</summary>
@@ -204,7 +206,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         if (availability is not (UploadAvailability.Ready or UploadAvailability.OlderOnPen) || SelectedPen is not { } pen)
             return;
         var replaces = availability == UploadAvailability.OlderOnPen && _replaceable.TryGetValue(book.Key, out var old)
-            ? old.Select(f => new PenFileRef(f.Name, book.Title)).ToList()
+            ? old.Select(f => new PenFileRef(f.Name, book.Title, f.Size)).ToList()
             : null;
         _transfers.Enqueue(book, pen, replaces);
     }
@@ -217,9 +219,15 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>A pen is selected, so a backup can be written to it.</summary>
     public bool CanRestore => SelectedPen is not null;
 
+    /// <summary>Writes the backup to the pen; what is there instead of it now gets a backup, too.</summary>
     public void Restore(BackupEntry backup)
     {
-        if (SelectedPen is { } pen) _transfers.EnqueueRestore(pen, backup);
+        if (SelectedPen is not { } pen) return;
+        var sound = Sounds.FirstOrDefault(s => string.Equals(s.Path, backup.FileName, StringComparison.OrdinalIgnoreCase));
+        var there = FileNamed(backup.FileName) is { } row ? new PenFileRef(row.File.Name, row.Title, row.File.Size)
+            : sound is not null ? new PenFileRef(sound.Path, SoundItemViewModel.TitleOf(sound.Sticker, sound.Title ?? Loc.Get("SoundUnnamed")), sound.Size)
+            : null;
+        _transfers.EnqueueRestore(pen, backup, there);
     }
 
     [RelayCommand]
@@ -248,7 +256,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         if (SelectedPen is not { } pen) return;
         if (!await ConfirmDeleteAsync(row.Title, row.CurrentBooks.FirstOrDefault(), [row])) return;
         if (SelectedPen?.Root != pen.Root) return; // the pen was switched or unplugged while the dialog was open
-        _transfers.EnqueueDelete(pen, new PenFileRef(row.File.Name, row.Title), row.File.Size);
+        _transfers.EnqueueDelete(pen, new PenFileRef(row.File.Name, row.Title, row.File.Size), row.File.Size);
     }
 
     bool IPenFileActions.CanUpdate(PenFileViewModel row) =>
@@ -322,12 +330,16 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         if (_ejector is null || SelectedPen is not { } pen) return;
         CancelMatching(); // an open file would keep the pen busy
         _ejectFailed = false;
+        _ejecting = pen.Root;
         IsEjecting = true;
         if (BeforeEject is { } release) await release();
-        var ejected = _ejected = await _ejector.EjectAsync(pen.Root);
+        var ejected = await _ejector.EjectAsync(pen.Root);
+        // Another pen may have been picked meanwhile, or taken its place because the system was the first to notice.
+        bool IsShown() => SelectedPen is null || SelectedPen.Root == pen.Root;
+        _ejected = ejected && IsShown();
         if (ejected) await _watcher.CheckNowAsync();
         var isThere = _watcher.Current.Any(p => p.Root == pen.Root);
-        _ejectFailed = isThere && !ejected;
+        _ejectFailed = isThere && !ejected && IsShown();
         IsEjecting = false;
         if (!isThere) return;
         _ejected = false; // it is still there, whatever the system says
@@ -355,7 +367,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     /// <summary>One line about the pen for its card in the sidebar.</summary>
     public string CardText =>
-        IsEjecting ? Loc.Get("PenEjecting")
+        IsEjecting && (SelectedPen is null || SelectedPen.Root == _ejecting) ? Loc.Get("PenEjecting")
         : _ejectFailed && SelectedPen is not null ? Loc.Get("PenEjectFailed")
         : State switch
         {
@@ -379,7 +391,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public partial IReadOnlyList<PenDrive> Pens { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore), nameof(PickedPen))]
+    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore), nameof(PickedPen), nameof(CardText))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial PenDrive? SelectedPen { get; private set; }
 

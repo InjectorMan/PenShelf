@@ -44,7 +44,10 @@ public enum TransferError
     None,
     NoSpaceOnPen,
     NoSpaceLocal,
+    /// <summary>The name belongs to a file nobody wanted to replace.</summary>
     NameConflict,
+    /// <summary>There is another file than the one that should have been deleted, replaced or named.</summary>
+    FileChanged,
     /// <summary>A download is not what the catalog says.</summary>
     Checksum,
     /// <summary>What was read back from the pen is not what was written.</summary>
@@ -59,7 +62,11 @@ public enum TransferError
 }
 
 /// <summary>A file on the pen together with the name it is shown under (the matched book title or the file name).</summary>
-public sealed record PenFileRef(string FileName, string Title);
+/// <param name="Size">
+/// What it had when the user decided about it. A file of another size is a different one, perhaps on another pen in the same
+/// place, and is left alone. Null when it is not known.
+/// </param>
+public sealed record PenFileRef(string FileName, string Title, long? Size = null);
 
 /// <summary>A prepared sound on this computer and where it belongs on the pen (see <c>PenSounds</c>).</summary>
 public sealed record SoundFile(string LocalPath, string PenPath);
@@ -80,12 +87,14 @@ public sealed class TransferJob
 
     public TransferKind Kind { get; }
     public PenDrive Pen { get; }
+    /// <summary>Grows with every job, so that they can be ordered again in the same order.</summary>
+    public long Number { get; internal set; }
     /// <summary>What the bottom bar shows: the book title, or the title of the file being deleted or restored.</summary>
     public string Title { get; }
 
     /// <summary>The book being uploaded (<see cref="TransferKind.Upload"/> only).</summary>
     public Book? Book { get; private init; }
-    /// <summary>Older files of the book that the upload removes once the new version is on the pen.</summary>
+    /// <summary>Older files that are removed once the new version of the book, the sound or the backup is on the pen.</summary>
     public IReadOnlyList<PenFileRef> Replaces { get; private init; } = [];
     /// <summary>The file to delete, or the recording to name.</summary>
     public PenFileRef? Target { get; private init; }
@@ -95,6 +104,13 @@ public sealed class TransferJob
     public SoundFile? Sound { get; private init; }
     /// <summary>The new name (<see cref="TransferKind.Name"/> only); empty to remove the old one.</summary>
     public string? NewName { get; private init; }
+
+    /// <summary>
+    /// What an earlier attempt had removed from the pen and could not put back; it belongs to this job now, see <see cref="Backups"/>.
+    /// </summary>
+    internal IReadOnlyList<BackupEntry> Lost { get; private init; } = [];
+    /// <summary>Files of the book that this job has already written.</summary>
+    internal List<string> Written { get; } = [];
 
     /// <summary>Backups taken by this job, in order; restoring them undoes the job.</summary>
     public IReadOnlyList<BackupEntry> Backups
@@ -169,22 +185,22 @@ public sealed class TransferJob
         lock (_backups) _backups.Remove(entry);
     }
 
-    internal static TransferJob ForUpload(Book book, PenDrive pen, IReadOnlyList<PenFileRef> replaces) =>
-        new(TransferKind.Upload, pen, book.Title, book.TotalSize) { Book = book, Replaces = replaces };
+    internal static TransferJob ForUpload(Book book, PenDrive pen, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost) =>
+        new(TransferKind.Upload, pen, book.Title, book.TotalSize) { Book = book, Replaces = replaces, Lost = lost };
 
     internal static TransferJob ForDelete(PenDrive pen, PenFileRef file, long size) =>
         new(TransferKind.Delete, pen, file.Title, size) { Target = file };
 
-    internal static TransferJob ForSound(PenDrive pen, SoundFile sound, string title, IReadOnlyList<PenFileRef> replaces) =>
-        new(TransferKind.Sound, pen, title, SizeOf(sound.LocalPath)) { Sound = sound, Replaces = replaces };
+    internal static TransferJob ForSound(PenDrive pen, SoundFile sound, string title, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost) =>
+        new(TransferKind.Sound, pen, title, SizeOf(sound.LocalPath)) { Sound = sound, Replaces = replaces, Lost = lost };
 
     internal static TransferJob ForName(PenDrive pen, PenFileRef file, string name, string title, long size) =>
         new(TransferKind.Name, pen, title, size) { Target = file, NewName = name };
 
     private static long SizeOf(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : 0;
 
-    internal static TransferJob ForRestore(PenDrive pen, BackupEntry backup) =>
-        new(TransferKind.Restore, pen, backup.Title, backup.Size) { Source = backup };
+    internal static TransferJob ForRestore(PenDrive pen, BackupEntry backup, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost) =>
+        new(TransferKind.Restore, pen, backup.Title, backup.Size) { Source = backup, Replaces = replaces, Lost = lost };
 }
 
 /// <summary>
@@ -207,6 +223,7 @@ public sealed class TransferQueue : IAsyncDisposable
     private bool _lineIsFree;
     /// <summary>Completes when the running job is over.</summary>
     private TaskCompletionSource _running = new();
+    private long _lastNumber;
     /// <summary>The last job whose book was downloaded before its turn, and the end of that work.</summary>
     private (TransferJob Job, Task Work)? _ahead;
 
@@ -218,6 +235,7 @@ public sealed class TransferQueue : IAsyncDisposable
         _downloader = downloader;
         _writer = writer;
         _backups = backups;
+        if (backups is not null) backups.IsNeeded = NeedsBackup;
         _worker = Task.Run(RunAsync);
     }
 
@@ -253,7 +271,7 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <summary>A job is going to read the backup, or may have to put it back; it must not be deleted now.</summary>
     public bool NeedsBackup(string id)
     {
-        lock (_lock) return _pending.Any(j => j.Source?.Id == id || j.Backups.Any(b => b.Id == id));
+        lock (_lock) return _pending.Any(j => j.Source?.Id == id || j.Backups.Concat(j.Lost).Any(b => b.Id == id));
     }
 
     private static IEnumerable<string> TouchedFiles(TransferJob job) => job.Kind switch
@@ -268,10 +286,12 @@ public sealed class TransferQueue : IAsyncDisposable
     /// Adds an upload; returns null when the same book is already waiting for the same pen. Files in
     /// <paramref name="replaces"/> (older versions) are backed up and removed once the new version is verified.
     /// </summary>
-    public TransferJob? Enqueue(Book book, PenDrive pen, IReadOnlyList<PenFileRef>? replaces = null)
+    public TransferJob? Enqueue(Book book, PenDrive pen, IReadOnlyList<PenFileRef>? replaces = null) => Enqueue(book, pen, replaces, []);
+
+    private TransferJob? Enqueue(Book book, PenDrive pen, IReadOnlyList<PenFileRef>? replaces, IReadOnlyList<BackupEntry> lost)
     {
         if (replaces is { Count: > 0 }) RequireBackups();
-        return Add(TransferJob.ForUpload(book, pen, replaces ?? []),
+        return Add(TransferJob.ForUpload(book, pen, replaces ?? [], lost),
             j => j.Book?.Key == book.Key && j.Pen.Root == pen.Root);
     }
 
@@ -287,10 +307,13 @@ public sealed class TransferQueue : IAsyncDisposable
     /// Writes a prepared sound to the pen; null when something already waits to be done with the file. What was there
     /// (<paramref name="replaces"/>) is backed up first. The local file must stay until the job is finished.
     /// </summary>
-    public TransferJob? EnqueueSound(PenDrive pen, SoundFile sound, string title, PenFileRef? replaces = null)
+    public TransferJob? EnqueueSound(PenDrive pen, SoundFile sound, string title, PenFileRef? replaces = null) =>
+        EnqueueSound(pen, sound, title, replaces is null ? [] : [replaces], []);
+
+    private TransferJob? EnqueueSound(PenDrive pen, SoundFile sound, string title, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost)
     {
-        if (replaces is not null) RequireBackups();
-        return Add(TransferJob.ForSound(pen, sound, title, replaces is null ? [] : [replaces]),
+        if (replaces.Count > 0) RequireBackups();
+        return Add(TransferJob.ForSound(pen, sound, title, replaces, lost),
             j => j.Pen.Root == pen.Root && TouchedFiles(j).Contains(sound.PenPath, StringComparer.OrdinalIgnoreCase));
     }
 
@@ -306,24 +329,35 @@ public sealed class TransferQueue : IAsyncDisposable
             j => j.Pen.Root == pen.Root && TouchedFiles(j).Contains(file.FileName, StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>Writes a backup back to the pen under its original name; null when it is already waiting.</summary>
-    public TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup)
+    /// <summary>
+    /// Writes a backup back to the pen under its original name; null when it is already waiting. What is there under that
+    /// name now (<paramref name="replaces"/>), such as the version that once took its place, is backed up first.
+    /// </summary>
+    public TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup, PenFileRef? replaces = null) =>
+        EnqueueRestore(pen, backup, replaces is null ? [] : [replaces], []);
+
+    private TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost)
     {
         RequireBackups();
-        return Add(TransferJob.ForRestore(pen, backup),
+        return Add(TransferJob.ForRestore(pen, backup, replaces, lost),
             j => j.Kind == TransferKind.Restore && j.Pen.Root == pen.Root && j.Source!.Id == backup.Id);
     }
 
     /// <summary>Orders a job that failed once more; null when the same or something in its way already waits.</summary>
     /// <param name="pen">The pen may be in another place now than it was the first time.</param>
-    public TransferJob? EnqueueAgain(TransferJob failed, PenDrive pen) => failed.Kind switch
+    public TransferJob? EnqueueAgain(TransferJob failed, PenDrive pen)
     {
-        TransferKind.Upload => Enqueue(failed.Book!, pen, failed.Replaces),
-        TransferKind.Delete => EnqueueDelete(pen, failed.Target!, failed.TotalBytes),
-        TransferKind.Restore => EnqueueRestore(pen, failed.Source!),
-        TransferKind.Sound => EnqueueSound(pen, failed.Sound!, failed.Title, failed.Replaces.FirstOrDefault()),
-        _ => EnqueueName(pen, failed.Target!, failed.NewName!, failed.Title, failed.TotalBytes),
-    };
+        // Otherwise nobody would know that the old version has to come back when this attempt fails, too.
+        IReadOnlyList<BackupEntry> lost = failed.HasLostOld ? failed.Backups : [];
+        return failed.Kind switch
+        {
+            TransferKind.Upload => Enqueue(failed.Book!, pen, failed.Replaces, lost),
+            TransferKind.Delete => EnqueueDelete(pen, failed.Target!, failed.TotalBytes),
+            TransferKind.Restore => EnqueueRestore(pen, failed.Source!, failed.Replaces, lost),
+            TransferKind.Sound => EnqueueSound(pen, failed.Sound!, failed.Title, failed.Replaces, lost),
+            _ => EnqueueName(pen, failed.Target!, failed.NewName!, failed.Title, failed.TotalBytes),
+        };
+    }
 
     private void RequireBackups()
     {
@@ -335,6 +369,7 @@ public sealed class TransferQueue : IAsyncDisposable
         lock (_lock)
         {
             if (_pending.Any(duplicate)) return null;
+            job.Number = ++_lastNumber;
             _pending.Add(job);
         }
         job.Token.Register(() => Drop(job));
@@ -361,14 +396,15 @@ public sealed class TransferQueue : IAsyncDisposable
 
     /// <summary>
     /// Ends the jobs of pens that are not connected any more. Each would fail by itself only when its turn comes, and
-    /// another pen may be in the same place by then. A pen that still answers was only missed by one look at the drives.
+    /// another pen may be in the same place by then; one of another size may be there already. A pen that still answers was
+    /// only missed by one look at the drives.
     /// </summary>
     public void EndWithoutPen(IEnumerable<PenDrive> connected)
     {
-        var roots = connected.Select(p => p.Root).ToHashSet(StringComparer.Ordinal);
-        foreach (var pen in Pending.Reverse().GroupBy(j => j.Pen.Root).Where(g => !roots.Contains(g.Key) && !Directory.Exists(g.Key)))
-            foreach (var job in pen)
-                job.Interrupt(new PenUnavailableException($"Pen '{pen.Key}' was disconnected."));
+        var pens = connected.ToDictionary(p => p.Root, p => p.TotalBytes, StringComparer.Ordinal);
+        foreach (var job in Pending.Reverse())
+            if (pens.TryGetValue(job.Pen.Root, out var size) ? size != job.Pen.TotalBytes : !Directory.Exists(job.Pen.Root))
+                job.Interrupt(new PenUnavailableException($"Pen '{job.Pen.Root}' was disconnected."));
     }
 
     public void CancelAll()
@@ -518,6 +554,7 @@ public sealed class TransferQueue : IAsyncDisposable
             InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
             InsufficientSpaceException => TransferError.NoSpaceLocal,
             NameConflictException => TransferError.NameConflict,
+            FileChangedException => TransferError.FileChanged,
             ChecksumMismatchException mismatch => mismatch.Error,
             DownloadFailedException => TransferError.Download,
             PenUnavailableException => TransferError.PenGone,
@@ -554,16 +591,20 @@ public sealed class TransferQueue : IAsyncDisposable
     /// </summary>
     private async Task ReplaceAsync(TransferJob job, Func<CancellationToken, Task> write, CancellationToken ct)
     {
+        foreach (var backup in job.Lost)
+            if (File.Exists(_backups!.PathOf(backup)) && !File.Exists(Path.Combine(job.Pen.Root, backup.FileName))) job.AddBackup(backup);
+        // Not the files of the book that are new already.
+        IEnumerable<PenFileRef> Old() => job.Replaces.Where(r => !job.Written.Any(w => IsSameFile(w, r.FileName)));
         try
         {
             try
             {
                 await write(ct).ConfigureAwait(false);
             }
-            catch (InsufficientSpaceException e) when (e.OnPen && job.Replaces.Count > 0 && job.Backups.Count == 0)
+            catch (InsufficientSpaceException e) when (e.OnPen && Old().Any(r => File.Exists(Path.Combine(job.Pen.Root, r.FileName))))
             {
                 _log.LogInformation("No room for both versions of {Title}; the old one goes first", NameForLog(job));
-                await RemoveOldAsync(job, job.Replaces, ct).ConfigureAwait(false);
+                await RemoveOldAsync(job, Old().ToList(), ct).ConfigureAwait(false);
                 await write(ct).ConfigureAwait(false);
             }
         }
@@ -577,16 +618,19 @@ public sealed class TransferQueue : IAsyncDisposable
     }
 
     /// <summary>
-    /// What to do with the old files when the new one waits on the pen for its name: the last file of a book replaces all
-    /// of them, an earlier one only that of the same name. Null when nothing is replaced, and when the name belongs to a
-    /// file nobody wanted to replace; that is a conflict.
+    /// What to do with the old files when the new one waits on the pen for its name: each replaces that of the same name, and
+    /// the last file of a book also those whose names are not used any more. Null when nothing is replaced, and when the name
+    /// belongs to a file nobody wanted to replace; that is a conflict.
     /// </summary>
     private Func<Task>? WayFor(TransferJob job, string fileName, bool isLast, CancellationToken ct)
     {
         var isReplaced = job.Replaces.Any(r => IsSameFile(r.FileName, fileName));
         if (job.Replaces.Count == 0 || !isReplaced && File.Exists(Path.Combine(job.Pen.Root, fileName))) return null;
-        return () => RemoveOldAsync(job, job.Replaces.Where(r => isLast || IsSameFile(r.FileName, fileName)), ct);
+        return () => RemoveOldAsync(job, job.Replaces.Where(r => IsSameFile(r.FileName, fileName) || isLast && !IsNew(job, r)), ct);
     }
+
+    /// <summary>The new version of the book has a file of that name, too.</summary>
+    private static bool IsNew(TransferJob job, PenFileRef file) => job.Book?.Files.Any(f => IsSameFile(f.FileName, file.FileName)) == true;
 
     private static bool IsSameFile(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -608,11 +652,24 @@ public sealed class TransferQueue : IAsyncDisposable
         foreach (var copy in copies) await RemoveAsync(job, copy).ConfigureAwait(false);
     }
 
-    /// <summary>What was removed goes back to the pen; the copies stay in the list either way.</summary>
+    /// <summary>
+    /// What was removed goes back to the pen instead of the files that are new; the copies stay in the list either way.
+    /// </summary>
     /// <returns>Why it did not get there; null when everything is as it was.</returns>
     private async Task<Exception?> PutBackAsync(TransferJob job)
     {
         Exception? problem = null;
+        foreach (var name in job.Written)
+        {
+            try
+            {
+                await _writer.DeleteAsync(job.Pen.Root, name, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning(ex, "Could not remove a file of the unfinished {Title}", NameForLog(job));
+            }
+        }
         foreach (var backup in job.Backups)
         {
             try
@@ -707,7 +764,6 @@ public sealed class TransferQueue : IAsyncDisposable
 
     private async Task WriteBookAsync(TransferJob job, IReadOnlyList<string> files, CancellationToken ct)
     {
-        var written = false;
         var report = ReportTo(job);
         long before = 0;
         foreach (var (file, local) in job.Book!.Files.Zip(files))
@@ -720,14 +776,13 @@ public sealed class TransferQueue : IAsyncDisposable
                 new SyncProgress(bytes => report(done + bytes)),
                 () => Set(job, TransferState.Verifying, job.PhaseBytes), ct,
                 WayFor(job, file.FileName, isLast, ct)).ConfigureAwait(false);
-            written |= outcome == WriteOutcome.Written;
+            if (outcome == WriteOutcome.Written) job.Written.Add(file.FileName);
             before += file.Size ?? 0;
             // The new version was there already, so nothing had to make way for it.
             if (isLast && outcome == WriteOutcome.AlreadyPresent)
-                await RemoveOldAsync(job, job.Replaces.Where(r => !job.Book.Files.Any(f => IsSameFile(f.FileName, r.FileName))), ct)
-                    .ConfigureAwait(false);
+                await RemoveOldAsync(job, job.Replaces.Where(r => !IsNew(job, r)), ct).ConfigureAwait(false);
         }
-        job.AlreadyPresent = !written;
+        job.AlreadyPresent = job.Written.Count == 0;
     }
 
     private async Task BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
@@ -740,7 +795,9 @@ public sealed class TransferQueue : IAsyncDisposable
     /// </returns>
     private async Task<BackupEntry?> BackUpAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
     {
-        if (Directory.Exists(job.Pen.Root) && !File.Exists(Path.Combine(job.Pen.Root, file.FileName))) return null;
+        var there = new FileInfo(Path.Combine(job.Pen.Root, file.FileName));
+        if (Directory.Exists(job.Pen.Root) && !there.Exists) return null;
+        if (there.Exists && file.Size is { } expected && there.Length != expected) throw new FileChangedException(file.FileName);
         Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
         var copy = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);
@@ -763,10 +820,15 @@ public sealed class TransferQueue : IAsyncDisposable
         if (await FileHashing.HashFileAsync(path, ct).ConfigureAwait(false) != backup.Sha256)
             throw new ChecksumMismatchException($"The backup of '{backup.FileName}' is damaged.", TransferError.BackupDamaged);
 
-        Set(job, TransferState.Copying, 0, backup.Size);
-        var outcome = await _writer.WriteAsync(job.Pen.Root, path, backup.FileName, Progress(job),
-            () => Set(job, TransferState.Verifying, job.PhaseBytes), ct).ConfigureAwait(false);
-        job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
+        await ReplaceAsync(job, async token =>
+        {
+            Set(job, TransferState.Copying, 0, backup.Size);
+            // It was there before, so it may use the last megabyte again.
+            var outcome = await _writer.WriteAsync(job.Pen.Root, path, backup.FileName, Progress(job),
+                () => Set(job, TransferState.Verifying, job.PhaseBytes), token,
+                WayFor(job, backup.FileName, isLast: true, token), reserve: 1).ConfigureAwait(false);
+            job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
+        }, ct).ConfigureAwait(false);
     }
 
     private static long SizeOnPen(string penRoot, string fileName)

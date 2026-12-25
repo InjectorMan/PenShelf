@@ -16,6 +16,12 @@ public sealed class NameConflictException(string fileName)
     public string FileName { get; } = fileName;
 }
 
+/// <summary>The file on the pen is not the one the user decided about; it is left alone.</summary>
+public sealed class FileChangedException(string fileName) : IOException($"'{fileName}' on the pen is not the same file any more.")
+{
+    public string FileName { get; } = fileName;
+}
+
 /// <summary>Downloaded, written or backed up data is not what it should be.</summary>
 public sealed class ChecksumMismatchException(string message, TransferError error = TransferError.Checksum) : IOException(message)
 {

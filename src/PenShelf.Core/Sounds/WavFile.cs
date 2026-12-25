@@ -58,8 +58,9 @@ public static class WavFile
     {
         try
         {
-            // A small buffer: on the pen every read counts.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 512);
+            // A small buffer: on the pen every read counts. Nobody may delete the file meanwhile: on Windows its name would stay
+            // taken until the end, and the sound that replaces it could not get it.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 512);
             return ReadInfo(stream, out _);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

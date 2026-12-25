@@ -21,6 +21,17 @@
   </UserControl.Styles>
   <!-- The margin is room for the shadows, which would be cut off at the edge of the control. -->
   <StackPanel Spacing="8" Margin="24">
+    <Border Classes="result" IsVisible="{Binding HasMessage}">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
+                IsVisible="{Binding CanUndo}" Margin="14,0,0,0" />
+        <Button Grid.Column="2" Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}"
+                Padding="10,0" Margin="8,0,0,0"
+                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
+      </Grid>
+    </Border>
+    <!-- At the bottom, so that its buttons do not move under the mouse when a result comes or goes. -->
     <Border Classes="result" IsVisible="{Binding HasFailure}">
       <Grid ColumnDefinitions="*,Auto,Auto">
         <TextBlock Name="FailureText" Text="{Binding Failure}" Classes="error" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -29,16 +40,6 @@
         <!-- The "×" glyph alone would be read as "multiplication sign". -->
         <Button Grid.Column="2" Name="DismissFailureButton" Classes="quiet" MinHeight="30" Content="×"
                 Command="{Binding DismissFailureCommand}" Padding="10,0" Margin="8,0,0,0"
-                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
-      </Grid>
-    </Border>
-    <Border Classes="result" IsVisible="{Binding HasMessage}">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
-                IsVisible="{Binding CanUndo}" Margin="14,0,0,0" />
-        <Button Grid.Column="2" Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}"
-                Padding="10,0" Margin="8,0,0,0"
                 AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
       </Grid>
     </Border>

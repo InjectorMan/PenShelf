@@ -526,6 +526,24 @@ public sealed class SoundTests : IDisposable
         Assert.False(File.Exists(file));
     }
 
+    /// <summary>An antivirus or a preview allows the deletion, but on Windows the name is taken until it is done.</summary>
+    [Fact]
+    public async Task Replacing_WorksAlsoWhileSomebodyStillReadsTheOldSound()
+    {
+        var old = OnPen("Rec/Rec306.wav", File.ReadAllBytes(Tone("old.wav", 0.1)));
+        var sound = Tone("new.wav", 0.2);
+        var content = File.ReadAllBytes(sound);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), new BackupStore(_paths));
+        var reader = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var done = Task.Delay(500).ContinueWith(_ => reader.Dispose());
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(sound, "Rec/Rec306.wav"), "REC306", new PenFileRef("Rec/Rec306.wav", "REC306")));
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
+        Assert.Equal(content, File.ReadAllBytes(old));
+        await done;
+    }
+
     [Fact]
     public async Task NamesOfSounds_StayOutOfTheLog()
     {

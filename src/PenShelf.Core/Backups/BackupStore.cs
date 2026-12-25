@@ -64,6 +64,9 @@ public sealed class BackupStore
         _freeSpace = freeSpace ?? FileHashing.FreeSpace;
     }
 
+    /// <summary>Somebody is going to read the backup, so it stays however old it is.</summary>
+    public Func<string, bool> IsNeeded { get; set; } = _ => false;
+
     /// <summary>Raised (on any thread) when a backup was added or removed.</summary>
     public event EventHandler? Changed;
 
@@ -158,10 +161,12 @@ public sealed class BackupStore
     {
         var limit = _time.GetUtcNow() - Retention;
         var changed = false;
+        // Asked outside the lock, the answer has one of its own.
+        var needed = List().Where(e => e.CreatedAt < limit && IsNeeded(e.Id)).Select(e => e.Id).ToHashSet();
         lock (_lock)
         {
             var entries = Entries();
-            foreach (var old in entries.Where(e => e.CreatedAt < limit || !File.Exists(PathOf(e))).ToList())
+            foreach (var old in entries.Where(e => e.CreatedAt < limit && !needed.Contains(e.Id) || !File.Exists(PathOf(e))).ToList())
             {
                 FileHashing.TryDelete(PathOf(old));
                 entries.Remove(old);

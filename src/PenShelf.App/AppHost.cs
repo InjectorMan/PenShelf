@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.App.Diagnostics;
@@ -123,9 +124,8 @@ public sealed class AppHost : IAsyncDisposable
         var overlay = _overlay = new OverlayHost();
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
             new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
-        Watcher.PensChanged += (_, pens) => _transfers.EndWithoutPen(pens);
         uploadTarget.Inner = Pen;
-        var failed = new FailedJobs(_transfers, () => Pen.SelectedPen);
+        var failed = new FailedJobs(_transfers, () => Watcher.Current);
         if (options.Sounds is { } tools)
             Sounds = new SoundsViewModel(Pen, _transfers, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
@@ -136,6 +136,11 @@ public sealed class AppHost : IAsyncDisposable
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
         var transferBar = new TransferBarViewModel(_transfers, failed, overlay);
+        Watcher.PensChanged += (_, pens) =>
+        {
+            _transfers.EndWithoutPen(pens);
+            Dispatcher.UIThread.Post(() => transferBar.ShowPens(pens));
+        };
         transferBar.ProgressChanged += transfers =>
         {
             Catalog.ShowProgress(Pen.ByBook(transfers));

@@ -508,10 +508,11 @@ public sealed class BackupTests : IDisposable
     private sealed class UnpluggedWriter(Func<string, long?> space) : IPenFileWriter
     {
         private readonly PenWriter _inner = new(space);
+        public bool IsBack { get; set; }
 
         public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
             Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve) =>
-            reserve == 0 ? throw new PenUnavailableException("unplugged")
+            reserve == 0 && !IsBack ? throw new PenUnavailableException("unplugged")
                 : _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
 
         public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
@@ -534,6 +535,146 @@ public sealed class BackupTests : IDisposable
         Assert.Equal((TransferState.Failed, TransferError.PenGone, true), (job.State, job.Error, job.HasLostOld));
         Assert.Empty(Directory.GetFiles(_pen));
         Assert.Equal(oldData, File.ReadAllBytes(store.PathOf(Assert.Single(store.List()))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnotherAttempt_TakesCareOfTheOldVersion_TheFirstOneHasLost(bool isCanceled)
+    {
+        var (oldData, newData) = (Data(1, 5 << 20), Data(2, 4 << 20));
+        var path = OnPen("kniha.bnl", oldData);
+        long? Space(string _) => (2 << 20) + (File.Exists(path) ? 0 : oldData.Length); // no room for both
+        var (writer, store) = (new UnpluggedWriter(Space), Store());
+        await using var queue = new TransferQueue(new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = newData }), writer, store);
+        var cancels = true;
+        queue.JobChanged += (_, j) =>
+        {
+            if (cancels && j.State == TransferState.Copying && !File.Exists(path)) j.Cancel();
+        };
+        var first = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive, [new PenFileRef("kniha.bnl", "Kniha", oldData.Length)])!);
+        Assert.True(first.HasLostOld);
+
+        writer.IsBack = true;
+        cancels = isCanceled;
+        var second = await Finished(queue.EnqueueAgain(first, _drive)!);
+
+        Assert.False(second.HasLostOld);
+        Assert.Equal((isCanceled ? TransferState.Canceled : TransferState.Done, !isCanceled), (second.State, second.CanUndo));
+        Assert.Equal(isCanceled ? oldData : newData, File.ReadAllBytes(path));
+        Assert.Equal(oldData, File.ReadAllBytes(store.PathOf(Assert.Single(second.Backups))));
+        Assert.True(second.Number > first.Number);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnotherFileThanTheOneTheUserSaw_IsLeftAlone(bool isUpdate)
+    {
+        var data = Data(1);
+        var path = OnPen("kniha.bnl", data); // on another pen in the same place, or changed meanwhile
+        var (queue, store, _) = Queue(new() { ["kniha.bnl"] = Data(2) });
+        await using var _q = queue;
+        var seen = new PenFileRef("kniha.bnl", "Kniha", data.Length + 1);
+
+        var job = await Finished((isUpdate ? queue.Enqueue(BookWith("kniha.bnl", Data(2)), _drive, [seen]) : queue.EnqueueDelete(_drive, seen, 1))!);
+
+        Assert.Equal(TransferError.FileChanged, job.Error);
+        Assert.Equal([path], Directory.GetFiles(_pen));
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.Empty(store.List());
+    }
+
+    private static Book TwoFiles(byte[] a, byte[] b) => new()
+    {
+        Id = "kniha", Title = "Kniha", PageUrl = "https://example.test/kniha",
+        Files = new[] { ("a.bnl", a), ("b.bnl", b) }.Select(f => new BookFile
+            { FileName = f.Item1, Url = "https://example.test/" + f.Item1, Size = f.Item2.Length, Sha256 = Sha(f.Item2) }).ToList(),
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateOfABookWithTwoFiles_ChangesBothOrNone(bool secondFails)
+    {
+        var (oldA, oldB, newA, newB) = (Data(1), Data(2), Data(3), Data(4));
+        OnPen("a.bnl", oldA);
+        OnPen("b.bnl", oldB);
+        OnPen("stara cast.bnl", Data(5));
+        var store = Store();
+        await using var queue = new TransferQueue(new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["a.bnl"] = newA, ["b.bnl"] = newB }),
+            new FailingWriter(secondFails ? newB : [], inTheEnd: true), store);
+
+        var job = await Finished(queue.Enqueue(TwoFiles(newA, newB), _drive,
+            [new PenFileRef("a.bnl", "Kniha"), new PenFileRef("b.bnl", "Kniha"), new PenFileRef("stara cast.bnl", "Kniha")])!);
+
+        Assert.Equal(secondFails ? TransferState.Failed : TransferState.Done, job.State);
+        Assert.Equal(secondFails ? ["a.bnl", "b.bnl", "stara cast.bnl"] : ["a.bnl", "b.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName).Order());
+        Assert.Equal(secondFails ? oldA : newA, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
+        Assert.Equal(secondFails ? oldB : newB, File.ReadAllBytes(Path.Combine(_pen, "b.bnl")));
+        Assert.Equal(3, store.List().Count);
+        Assert.False(job.HasLostOld);
+    }
+
+    [Fact]
+    public async Task Restore_ReplacesWhatIsThereNow_AndKeepsACopyOfIt_AlsoOnAFullPen()
+    {
+        var (old, current) = (Data(1, 300_000), Data(2, 250_000));
+        var path = OnPen("kniha.bnl", old);
+        // Room for the backup itself and nothing more.
+        var (queue, store, _) = Queue(penSpace: _ => old.Length + 1);
+        await using var _q = queue;
+        var backup = await store.CreateAsync(_pen, "kniha.bnl", Deleted, null, CancellationToken.None);
+        OnPen("kniha.bnl", current);
+
+        var job = await Finished(queue.EnqueueRestore(_drive, backup, new PenFileRef("kniha.bnl", "Novější", current.Length))!);
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
+        Assert.Equal(old, File.ReadAllBytes(path));
+        Assert.Equal(["Novější", "Kniha"], store.List().OrderBy(e => e.Id == backup.Id).Select(e => e.Title));
+        Assert.Equal(current, File.ReadAllBytes(store.PathOf(store.List().Single(e => e.Title == "Novější"))));
+    }
+
+    [Fact]
+    public async Task Prune_KeepsABackupThatATransferNeeds()
+    {
+        OnPen("kniha.bnl", Data(1));
+        var (queue, store, _) = Queue();
+        await using var _q = queue;
+        var backup = await store.CreateAsync(_pen, "kniha.bnl", Deleted, null, CancellationToken.None);
+        Assert.False(store.IsNeeded(backup.Id)); // the queue answers
+        _time.Now += TimeSpan.FromDays(31);
+        store.IsNeeded = id => id == backup.Id;
+
+        store.Prune();
+        Assert.Equal(Data(1), File.ReadAllBytes(store.PathOf(Assert.Single(store.List()))));
+
+        store.IsNeeded = _ => false;
+        store.Prune();
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task AnotherPenInTheSamePlace_DoesNotGetTheWaitingBooks()
+    {
+        await using var queue = new TransferQueue(new StandingDownloader(), new PenWriter(_ => long.MaxValue));
+        var jobs = new[] { "a.bnl", "b.bnl" }.Select(n => queue.Enqueue(BookWith(n, Data(1)) with { PageUrl = n }, _drive)!).ToList();
+
+        queue.EndWithoutPen([_drive]);
+        Assert.Equal(2, queue.Pending.Count);
+        queue.EndWithoutPen([_drive with { TotalBytes = _drive.TotalBytes + 1 }]);
+
+        foreach (var job in jobs) Assert.Equal(TransferError.PenGone, (await Finished(job)).Error);
+    }
+
+    /// <summary>The server does not answer.</summary>
+    private sealed class StandingDownloader : IBookDownloader
+    {
+        public async Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return "";
+        }
     }
 
     [Fact]

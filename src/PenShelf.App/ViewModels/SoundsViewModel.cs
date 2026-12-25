@@ -309,7 +309,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             return;
         }
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
-        var job = _transfers.EnqueueName(pen, new PenFileRef(sound.Path, item.FullTitle), title,
+        var job = _transfers.EnqueueName(pen, new PenFileRef(sound.Path, item.FullTitle, sound.Size), title,
             SoundItemViewModel.TitleOf(item.Number, name), sound.Size);
         if (job is not null) item.ExpectTitle(title);
     }
@@ -322,7 +322,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true)) return false;
         await Player.StopAsync();
         if (_pen.SelectedPen?.Root != pen.Root || item.Sound != sound) return false; // changed while the dialog was open
-        _transfers.EnqueueDelete(pen, new PenFileRef(sound.Path, item.FullTitle), sound.Size);
+        _transfers.EnqueueDelete(pen, new PenFileRef(sound.Path, item.FullTitle, sound.Size), sound.Size);
         return true;
     }
 
@@ -523,7 +523,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
         var job = _pen.SelectedPen?.Root != pen.Root ? null : _transfers.EnqueueSound(pen, new SoundFile(file, path),
             SoundItemViewModel.TitleOf(target.Number, name),
-            there?.Sound is { } old ? new PenFileRef(old.Path, there.FullTitle) : null);
+            there?.Sound is { } old ? new PenFileRef(old.Path, there.FullTitle, old.Size) : null);
         if (job is null)
         {
             // The pen was changed meanwhile, or the sticker is busy; the panel already shows the new state.

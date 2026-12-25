@@ -60,7 +60,8 @@
   <data name="TransferCancelAll" xml:space="preserve"><value>Cancel all</value></data>
   <data name="ErrorNoSpace" xml:space="preserve"><value>not enough space on the pen (needs {0}, free {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>not enough disk space on this computer</value></data>
-  <data name="ErrorNameConflict" xml:space="preserve"><value>a different file {0} is already on the pen</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>a different file with the same name ({0}) is already on the pen, delete that one first</value></data>
+  <data name="ErrorFileChanged" xml:space="preserve"><value>the file {0} on the pen has changed meanwhile</value></data>
   <data name="ErrorChecksum" xml:space="preserve"><value>the downloaded file does not match the catalog</value></data>
   <data name="ErrorPenWrite" xml:space="preserve"><value>the pen did not save the file correctly</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>the backup on this computer is damaged or missing</value></data>

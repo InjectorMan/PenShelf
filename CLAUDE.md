@@ -64,15 +64,16 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, verifies the first and last 64 KiB and renames it. It never overwrites; a different file with the same name raises `NameConflict`. |
 | `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). When even that is not possible, the job is `HasLostOld` and the user is told that the file is only among the backups. |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
-| `Restore` | Writes a backup back to the pen. |
+| `Restore` | Writes a backup back to the pen. What is there under its name now gets a backup of its own first. |
 | `Sound` | Writes a prepared sound to its place, in the same way as an update when there is one already. |
 | `Name` | Writes a name into a recording on the pen, with a verified copy made before and dropped after. |
 
+- `PenFileRef.Size` is what the user saw. A file of another size under that name is somebody else's (`FileChanged`) and is never deleted, replaced or named.
 - A job canceled before its turn leaves the queue at once, so it is never in the way of the same thing ordered again. When a pen is gone, `EndWithoutPen` fails all its jobs: another pen may get the same drive letter or mount point.
 - macOS counts the room of a deleted file a moment later. `PenWriter.FreeSpaceAsync` waits for it; do not decide by `FreeSpace` right after something was deleted.
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
-- What failed (and a sound whose transfer was canceled) waits in `FailedJobs` and stays on screen next to the results of the others, until the user tries all of it again (`EnqueueAgain`) or lets it go. Only then the local file of a sound may be deleted: it may be a recording that exists nowhere else. Without the pen a job fails before it downloads anything.
+- What failed (and a sound whose transfer was canceled) waits in `FailedJobs` and stays on screen next to the results of the others, until the user tries all of it again (`EnqueueAgain`, in the original order and on the same pen; one that was connected all the time is another pen) or lets it go. Only then the local file of a sound may be deleted: it may be a recording that exists nowhere else. Without the pen a job fails before it downloads anything.
 
 **Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, Windows and macOS: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
 - `PenSounds.IsSafePath` is the only door for these paths; `PenWriter`, `BackupStore` and the queue (`TransferKind.Sound`) accept nothing else besides books.

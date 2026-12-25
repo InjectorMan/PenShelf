@@ -60,7 +60,8 @@
   <data name="TransferCancelAll" xml:space="preserve"><value>Zrušit vše</value></data>
   <data name="ErrorNoSpace" xml:space="preserve"><value>v tužce není dost místa (potřeba {0}, volné {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>na disku počítače není dost místa</value></data>
-  <data name="ErrorNameConflict" xml:space="preserve"><value>v tužce už je jiný soubor {0}</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>v tužce už je pod stejným názvem jiný soubor ({0}), nejdřív ho z tužky smažte</value></data>
+  <data name="ErrorFileChanged" xml:space="preserve"><value>soubor {0} se v tužce mezitím změnil</value></data>
   <data name="ErrorChecksum" xml:space="preserve"><value>stažený soubor neodpovídá katalogu</value></data>
   <data name="ErrorPenWrite" xml:space="preserve"><value>tužka soubor neuložila správně</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>záloha v počítači je poškozená nebo chybí</value></data>
