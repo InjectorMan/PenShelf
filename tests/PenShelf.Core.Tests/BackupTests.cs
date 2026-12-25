@@ -673,6 +673,31 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(old.Count + data.Count - (isNewAlready is null ? 0 : 1), store.List().Count); // also of everything that went away now
     }
 
+    /// <summary>The cable comes loose in the moment of "Undo". The second file can go back only because of the job of the first one.</summary>
+    [Fact]
+    public async Task UndoTriedAgain_BringsBackEverythingAsWell()
+    {
+        var (oldA, oldB, newA, newB) = (Data(1, 90_000), Data(2, 60_000), Data(11, 70_000), Data(12, 80_000));
+        OnPen("a.bnl", oldA);
+        OnPen("b.bnl", oldB);
+        var (queue, _, _) = Queue(new() { ["a.bnl"] = newA, ["b.bnl"] = newB });
+        await using var _q = queue;
+        var update = await Finished(queue.Enqueue(TwoFiles(newA, newB), _drive,
+            [new PenFileRef("a.bnl", "Kniha", oldA.Length), new PenFileRef("b.bnl", "Kniha", oldB.Length)])!);
+        queue.TakeEnded();
+        queue.EndWithoutPen([]);
+        Assert.True(queue.EnqueueUndo(update));
+        var failed = queue.TakeEnded();
+        Assert.Equal([TransferError.PenGone, TransferError.PenGone], failed.Select(j => j.Error));
+
+        queue.EndWithoutPen([_drive]);
+        var again = failed.Select(j => queue.EnqueueAgain(j, _drive)).ToList();
+
+        foreach (var job in again) Assert.Equal(TransferState.Done, (await Finished(job!)).State);
+        Assert.Equal(oldA, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
+        Assert.Equal(oldB, File.ReadAllBytes(Path.Combine(_pen, "b.bnl")));
+    }
+
     [Fact]
     public async Task ABookThatIsThereAlready_StillGetsRidOfItsOlderVersion()
     {
