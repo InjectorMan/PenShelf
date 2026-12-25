@@ -36,11 +36,24 @@ public partial class MainWindow : Window
     private double _resultsHeight;
     /// <summary>Size of the window, in units that grow with the zoom, for which the panel was placed.</summary>
     private Size _placedFor;
+    /// <summary>The height that the page leaves to a failure.</summary>
+    private double _pageEnd;
     /// <summary>The button that was pressed last, and what it belongs to: a list uses its rows for other items later.</summary>
     private (Button? Button, object? Item) _pressed;
+    private ulong _pressedAt;
     private readonly WheelSteps _wheel = new(hasWholeNotches: !OperatingSystem.IsMacOS());
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
     private bool _usesKeyboard;
+
+    static MainWindow() => RequestBringIntoViewEvent.AddClassHandler<ListBoxItem>((row, e) =>
+    {
+        // The press gives the focus to a row that is cut off. Its button must not move away before the mouse is released.
+        if (TopLevel.GetTopLevel(row) is MainWindow { _isPressingButton: true }) e.Handled = true;
+        // What covers the end of the page must not cover the row that has the focus (WCAG 2.4.11).
+        else if (GetRoomAtTheEnd(row).Bottom is > 0 and var room) e.TargetRect = e.TargetRect.WithHeight(e.TargetRect.Height + room);
+    });
+
+    private bool _isPressingButton;
 
     public MainWindow()
     {
@@ -49,12 +62,18 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => _isPressingButton = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, (_, _) => _isPressingButton = false, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
         foreach (var part in new Control[] { Results, Results.FailureBox })
             part.PropertyChanged += (_, e) =>
             {
                 if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) PlaceOverlays();
             };
+        Pages.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsPointerOverProperty && !Pages.IsPointerOver) PlaceOverlays();
+        };
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
@@ -239,9 +258,12 @@ public partial class MainWindow : Window
     {
         _usesKeyboard = false;
         var button = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true);
+        _isPressingButton = button is not null;
         var pressed = (button, button?.DataContext);
-        if (e.ClickCount > 1 && button is not null && pressed != _pressed && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) e.Handled = true;
-        else _pressed = pressed;
+        // Who goes on clicking means the new thing: only what comes right after the click that did something is ignored.
+        var isSecond = e.ClickCount > 1 && e.Timestamp - _pressedAt < 500;
+        if (isSecond && button is not null && pressed != _pressed && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) e.Handled = true;
+        else (_pressed, _pressedAt) = (pressed, e.Timestamp);
     }
 
     private void OnAnyKey(object? sender, KeyEventArgs e)
@@ -300,7 +322,8 @@ public partial class MainWindow : Window
     {
         if (_viewModel is not { } vm || _overlay is not { } overlay) return;
         var (width, height) = (ClientSize.Width / vm.Zoom, ClientSize.Height / vm.Zoom);
-        if (_placedFor != new Size(width, height)) OverlayRoom.PlaceAgain();
+        var isResized = _placedFor != new Size(width, height);
+        if (isResized) OverlayRoom.PlaceAgain();
         _placedFor = new Size(width, height);
         var isSmall = height < 450 || width < 500;
         Classes.Set("small", isSmall);
@@ -315,21 +338,25 @@ public partial class MainWindow : Window
         // ends above it, or the lists can be scrolled above it when there is not enough room for that. So does the sidebar.
         Results.IsCrowded = height < 500 || isNarrow;
         var failure = Results.FailureHeight > 0 ? Results.FailureHeight + gap : 0;
-        var isEnough = height - failure >= 360;
-        Pages.Margin = new Thickness(0, 0, 0, isEnough ? failure : 0);
-        SetRoomAtTheEnd(Pages, new Thickness(0, 0, 0, isEnough ? 0 : Math.Max(0, failure - statusLine)));
-        SidebarScroller.Margin = new Thickness(0, 10, 0, isNarrow ? Math.Max(0, Results.VisibleHeight + gap - 14) : 0);
+        // When the message gets smaller by itself, the end of a list would move, perhaps just under the mouse.
+        if (isResized || failure == 0 || failure > _pageEnd || !Pages.IsPointerOver) _pageEnd = failure;
+        var isEnough = height - _pageEnd >= 360;
+        Pages.Margin = new Thickness(0, 0, 0, isEnough ? _pageEnd : 0);
+        SetRoomAtTheEnd(Pages, new Thickness(0, 0, 0, isEnough ? 0 : Math.Max(0, _pageEnd - statusLine)));
+        // Not above a success: that goes away in a moment, and the buttons would go up and down.
+        SidebarScroller.Margin = new Thickness(0, 10, 0, isNarrow ? Math.Max(0, failure - 14) : 0);
 
         const double oneLine = 66;
-        _resultsHeight = overlay.HasPanel ? Math.Max(_resultsHeight, Results.VisibleHeight) : 0;
-        ResultsLayer.IsVisible = !overlay.HasPanel || OverlayRoom.IsEnough(height, _resultsHeight);
+        // All of a message the user has asked for is shown in any case, and it does not count for later.
+        _resultsHeight = overlay.HasPanel ? Math.Max(_resultsHeight, Results.IsWanted ? 0 : Results.VisibleHeight) : 0;
+        ResultsLayer.IsVisible = !overlay.HasPanel || Results.IsWanted || OverlayRoom.IsEnough(height, _resultsHeight);
         if (vm.Transfers.IsOutOfSight && ResultsLayer.IsVisible)
         {
             Announcer.SayMissed(Results);
             Results.LetClicksThrough();
         }
         vm.Transfers.IsOutOfSight = !ResultsLayer.IsVisible;
-        var kept = ResultsLayer.IsVisible ? _resultsHeight : 0;
+        var kept = !ResultsLayer.IsVisible ? 0 : Results.IsWanted ? Math.Max(_resultsHeight, Results.VisibleHeight) : _resultsHeight;
         OverlayRoom.ResultsHeight = !overlay.HasPanel ? 0 : OverlayRoom.IsEnough(height, oneLine) ? Math.Max(kept, oneLine) : kept;
     }
 

@@ -41,7 +41,9 @@ public partial class TransferBar : UserControl
         };
         _foldTimer.Tick += (_, _) =>
         {
-            if (!FailureBox.IsKeyboardFocusWithin && !FailureBox.IsPointerOver) Fold(true);
+            // The result above it would move, too, and what nobody has seen yet must not be made smaller.
+            if (!IsKeyboardFocusWithin && !IsPointerOver && IsEffectivelyVisible) Fold(true);
+            else _foldTimer.Interval = TimeSpan.FromSeconds(1); // its time is up, so soon after that
         };
     }
 
@@ -61,10 +63,19 @@ public partial class TransferBar : UserControl
         }
     }
 
-    private void OnFold(object? sender, RoutedEventArgs e) => Fold(!FailureBox.Classes.Contains("folded"));
+    /// <summary>The user wants to see all of the message now, so it must not be hidden because of its size.</summary>
+    public bool IsWanted { get; private set; }
+
+    private void OnFold(object? sender, RoutedEventArgs e)
+    {
+        var isWanted = FailureBox.Classes.Contains("folded");
+        Fold(!isWanted);
+        IsWanted = isWanted;
+    }
 
     private void Fold(bool isFolded)
     {
+        IsWanted = false;
         FailureBox.Classes.Set("folded", isFolded && IsCrowded);
         _foldTimer.Stop();
         if (isFolded || !IsCrowded || string.IsNullOrEmpty(FailureText.Text)) return;
@@ -77,6 +88,7 @@ public partial class TransferBar : UserControl
     {
         LetClicksThrough(Result);
         LetClicksThrough(FailureBox);
+        if (!FailureBox.Classes.Contains("folded")) Fold(false); // its time begins now
     }
 
     private void LetClicksThrough(Border box)
@@ -90,7 +102,7 @@ public partial class TransferBar : UserControl
     /// <summary>
     /// What can be seen of it, without the room for the shadows; that at the bottom reaches out of the window a bit.
     /// </summary>
-    public double VisibleHeight => IsVisible ? Bounds.Height - Frame.Margin.Top + Margin.Bottom : 0;
+    public double VisibleHeight => IsVisible ? DesiredSize.Height - Frame.Margin.Top : 0; // the bounds come only after those of what is in it
 
     /// <summary>The same only for what has failed: that stays until the user does something about it.</summary>
     public double FailureHeight => FailureBox.IsVisible ? FailureBox.Bounds.Height + Frame.Margin.Bottom + Margin.Bottom : 0;

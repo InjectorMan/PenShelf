@@ -74,8 +74,9 @@
                 </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
               </Border>
-              <!-- In a narrow window the state and the button are below the title; there would be no room for it next to them. -->
-              <views:HeaderPanel Grid.Column="1" SmallestHeading="110" Margin="12,0,0,0" VerticalAlignment="Center">
+              <!-- In a narrow window the state and the button are below the title; there would be no room for it next to them. When not
+                   even both of them fit there, the button is enough to say that the version is older, so no row is higher than others. -->
+              <views:HeaderPanel Grid.Column="1" SmallestHeading="90" WrapsBelow="320" LineHeight="32" Margin="12,0,0,0" VerticalAlignment="Center">
                 <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
                 <StackPanel VerticalAlignment="Center" Spacing="2" Background="Transparent" ToolTip.ShowDelay="600"
                             ToolTip.Placement="BottomEdgeAlignedLeft">
@@ -88,7 +89,7 @@
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <Border Classes="badge"
+                <Border Classes="badge" views:HeaderPanel.IsOptional="True" ClipToBounds="True"
                         Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
                         Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}">
                   <TextBlock Text="{Binding StatusText}" />

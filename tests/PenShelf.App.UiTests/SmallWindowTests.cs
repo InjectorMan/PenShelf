@@ -94,6 +94,20 @@ public sealed class SmallWindowTests
         }
     }
 
+    /// <summary>Next to the texts there was no room for a single row.</summary>
+    [AvaloniaFact]
+    public async Task TheBackups_ShowWholeRows()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheBackups_ShowWholeRows));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        for (var i = 0; i < 12; i++) await BackUpAsync(ui, pen, $"kniha{i:00}.bnl", $"Knížka {i:00}");
+        await ResizeAsync(ui, 720, 480, 2);
+        await ui.OpenBackupsAsync();
+        await ui.SettleAsync();
+        Assert.True(Seen(ui.BackupRows().OrderBy(r => Place(ui, r).Y).First()) > 0.99);
+    }
+
     private static Task<bool> AskAsync(UiSession ui) => ui.Host.MainViewModel.Overlay.ConfirmAsync(Loc.Get("BackupsDeleteAllTitle"),
         Loc.Format("BackupsDeleteAllText", 12, "1,5 GB") + " " + Loc.Format("BackupsDeleteAllSounds", 3), Loc.Get("BackupsDeleteAllConfirm"), true);
 

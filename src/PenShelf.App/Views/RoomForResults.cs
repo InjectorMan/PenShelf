@@ -25,6 +25,8 @@ public sealed class RoomForResults : Decorator
 
     /// <summary>Place of the panel including its margin.</summary>
     private double _top, _height;
+    /// <summary>How high the panel wants to be, including its margin.</summary>
+    private double _needed;
     private int _placings;
     private bool _isPlaced;
 
@@ -56,7 +58,8 @@ public sealed class RoomForResults : Decorator
 
     /// <summary>The open panel and results of that height can be shown at the same time.</summary>
     public bool IsEnough(double windowHeight, double resultsHeight) =>
-        windowHeight - resultsHeight - Gap - PanelMargin - (_isPlaced ? _top : 0) >= SmallestPanel;
+        _isPlaced ? windowHeight - resultsHeight - Gap - PanelMargin - _top >= Math.Min(SmallestPanel, _needed - 2 * PanelMargin)
+            : windowHeight - resultsHeight - Gap - PanelMargin >= SmallestPanel;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -66,6 +69,9 @@ public sealed class RoomForResults : Decorator
         // The bottom margin of the panel is empty, so the results may be over it.
         var bottom = ResultsHeight > 0 ? availableSize.Height - ResultsHeight - Gap + PanelMargin : availableSize.Height;
         if (!_isPlaced) _top = Math.Max(0, Math.Min((availableSize.Height - needed) / 2, bottom - needed));
+        // It says more than before, e.g. what is wrong. That must be seen, so it takes also the room above it when there is not enough below.
+        else if (needed > _needed + 1) _top = Math.Max(0, Math.Min(_top, bottom - needed));
+        _needed = needed;
         _height = Math.Min(needed, Math.Max(0, bottom - _top));
         if (_height < needed) child.Measure(availableSize.WithHeight(_height));
         return child.DesiredSize;
