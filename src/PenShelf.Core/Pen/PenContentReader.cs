@@ -66,7 +66,7 @@ public static class PenContentReader
         }
     }
 
-    private static (long Total, long Free) ReadSpace(PenDrive pen)
+    public static (long Total, long Free) ReadSpace(PenDrive pen)
     {
         try
         {

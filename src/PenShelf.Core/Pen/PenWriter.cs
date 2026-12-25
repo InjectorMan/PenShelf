@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Matching;
 using PenShelf.Core.Sounds;
@@ -19,7 +20,9 @@ public interface IPenFileWriter
     /// Removes the old file of that name. Called only when the new one is complete and verified on the pen, still under a
     /// temporary name; without it a different file of the same name is an error.
     /// </param>
-    /// <param name="reserve">Room that has to stay free on the pen.</param>
+    /// <param name="reserve">
+    /// Room that has to stay free on the pen; 0 for a file that was there until now, its room is not even checked.
+    /// </param>
     Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve);
 
@@ -42,6 +45,12 @@ public interface IPenFileWriter
 
     /// <summary>Free space of the pen; null when it cannot be told.</summary>
     long? FreeSpace(string penRoot);
+
+    /// <summary>
+    /// The same, but when it is less than <paramref name="wanted"/> and something has just been deleted, the system gets a
+    /// moment to count that.
+    /// </summary>
+    Task<long?> FreeSpaceAsync(string penRoot, long wanted, CancellationToken ct) => Task.FromResult(FreeSpace(penRoot));
 }
 
 /// <summary>
@@ -55,6 +64,14 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     private const int VerifyBytes = PenCatalogMatcher.PrefixSize;
 
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
+
+    /// <summary>
+    /// macOS counts the room of a deleted file in the background: right after the deletion it still tells the old number (on
+    /// a fast disk for some 5 ms). On a nearly full pen the new version of a book would have no room then, although the old
+    /// one is gone, and neither would the old one that should come back.
+    /// </summary>
+    private static readonly TimeSpan CountingTime = TimeSpan.FromSeconds(2);
+    private long? _lastDeletion;
 
     // The pen is always FAT32, so the rules must not depend on the host OS (on Linux/macOS '\' is a valid character).
     private static readonly char[] FatInvalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -70,6 +87,25 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     public long? FreeSpace(string penRoot) => _freeSpace(penRoot);
 
+    public async Task<long?> FreeSpaceAsync(string penRoot, long wanted, CancellationToken ct)
+    {
+        while (true)
+        {
+            var free = _freeSpace(penRoot);
+            if (free is null || free >= wanted) return free;
+            if (_lastDeletion is not { } deleted || Stopwatch.GetElapsedTime(deleted) > CountingTime) return free;
+            await Task.Delay(20, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>What is unfinished or left over takes room as well.</summary>
+    private void DeleteUnfinished(string path)
+    {
+        if (!File.Exists(path)) return;
+        FileHashing.TryDelete(path);
+        _lastDeletion = Stopwatch.GetTimestamp();
+    }
+
     public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct) =>
         WriteAsync(penRoot, sourcePath, file.FileName, progress, onVerifying, ct);
@@ -81,7 +117,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             var directory = new DirectoryInfo(Path.Combine(penRoot, folder));
             if (!directory.Exists) continue;
             foreach (var file in directory.EnumerateFiles("*" + Unfinished))
-                if (IsSafePenPath(folder + file.Name[..^Unfinished.Length])) FileHashing.TryDelete(file.FullName);
+                if (IsSafePenPath(folder + file.Name[..^Unfinished.Length])) DeleteUnfinished(file.FullName);
         }
     }
 
@@ -105,8 +141,8 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
                 if (makeWay is null) throw new NameConflictException(name);
             }
 
-            FileHashing.TryDelete(part); // leftover from an interrupted earlier attempt
-            if (_freeSpace(penRoot) is { } free && free < size + reserve)
+            DeleteUnfinished(part); // leftover from an interrupted earlier attempt
+            if (reserve > 0 && await FreeSpaceAsync(penRoot, size + reserve, ct).ConfigureAwait(false) is { } free && free < size + reserve)
                 throw new InsufficientSpaceException("Not enough space on the pen.", size + reserve, free, onPen: true);
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!); // the folder of the sounds may be missing
@@ -129,7 +165,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         }
         finally
         {
-            FileHashing.TryDelete(part);
+            DeleteUnfinished(part);
         }
     }
 
@@ -166,7 +202,9 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         try
         {
             var target = Path.Combine(penRoot, fileName);
-            if (File.Exists(target)) await FileHashing.WhenFreeAsync(() => File.Delete(target)).ConfigureAwait(false);
+            if (!File.Exists(target)) return;
+            await FileHashing.WhenFreeAsync(() => File.Delete(target)).ConfigureAwait(false);
+            _lastDeletion = Stopwatch.GetTimestamp();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

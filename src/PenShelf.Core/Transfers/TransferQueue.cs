@@ -481,7 +481,7 @@ public sealed class TransferQueue : IAsyncDisposable
                     await NameAsync(job, ct).ConfigureAwait(false);
                     break;
                 case TransferKind.Sound:
-                    CheckRoom(job, [(job.Sound!.PenPath, new FileInfo(job.Sound.LocalPath).Length)]);
+                    await CheckRoomAsync(job, [(job.Sound!.PenPath, new FileInfo(job.Sound.LocalPath).Length)], ct).ConfigureAwait(false);
                     await ReplaceAsync(job, token => WriteSoundAsync(job, token), ct).ConfigureAwait(false);
                     break;
             }
@@ -541,7 +541,7 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <summary>Downloads the whole book before it touches the pen.</summary>
     private async Task UploadAsync(TransferJob job, CancellationToken ct)
     {
-        CheckRoom(job, job.Book!.Files.Select(f => (f.FileName, f.Size ?? 0)));
+        await CheckRoomAsync(job, job.Book!.Files.Select(f => (f.FileName, f.Size ?? 0)), ct).ConfigureAwait(false);
         var files = await DownloadAsync(job, ct).ConfigureAwait(false);
         UsePen();
         await ReplaceAsync(job, token => WriteBookAsync(job, files, token), ct).ConfigureAwait(false);
@@ -618,7 +618,7 @@ public sealed class TransferQueue : IAsyncDisposable
             try
             {
                 Set(job, TransferState.PuttingBack, 0, backup.Size);
-                // It was there before, so it needs no reserve.
+                // It was there before, so there is room for it.
                 await _writer.WriteAsync(job.Pen.Root, _backups!.PathOf(backup), backup.FileName, Progress(job), null,
                     CancellationToken.None, reserve: 0).ConfigureAwait(false);
             }
@@ -668,15 +668,15 @@ public sealed class TransferQueue : IAsyncDisposable
     /// versions must not go away for it. A file that is there already needs no room; whether it is the right one is up to
     /// the writer.
     /// </summary>
-    private void CheckRoom(TransferJob job, IEnumerable<(string Name, long Size)> files)
+    private async Task CheckRoomAsync(TransferJob job, IEnumerable<(string Name, long Size)> files, CancellationToken ct)
     {
         var pen = job.Pen.Root;
         var replaced = job.Replaces.Select(r => r.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var size = files.Where(f => replaced.Contains(f.Name) || !File.Exists(Path.Combine(pen, f.Name))).Sum(f => f.Size);
-        if (size == 0 || _writer.FreeSpace(pen) is not { } free) return;
+        if (size == 0) return;
         var needed = size + PenWriter.SpaceReserve;
         var freed = replaced.Sum(name => SizeOnPen(pen, name));
-        if (free < needed - freed)
+        if (await _writer.FreeSpaceAsync(pen, needed - freed, ct).ConfigureAwait(false) is { } free && free < needed - freed)
             throw new InsufficientSpaceException("Not enough space on the pen.", needed, free + freed, onPen: true);
     }
 

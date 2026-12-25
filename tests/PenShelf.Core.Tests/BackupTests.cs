@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
@@ -540,12 +541,49 @@ public sealed class BackupTests : IDisposable
     {
         var (oldData, newData) = (Data(1, 3 << 20), Data(2, 1 << 20));
         var path = OnPen("kniha.bnl", oldData);
-        long? Space(string _) => 100 + (File.Exists(path) ? 0 : oldData.Length); // less than the usual reserve
 
-        var (job, _) = await UpdateAsync(newData, new FailingWriter(newData, penSpace: Space));
+        // The room of the old version has not been counted yet; it is there all the same.
+        var (job, _) = await UpdateAsync(newData, new FailingWriter(newData, penSpace: _ => 100));
 
-        Assert.Equal((TransferState.Failed, TransferError.Other), (job.State, job.Error));
+        Assert.Equal((TransferState.Failed, false), (job.State, job.HasLostOld));
         Assert.Equal(oldData, File.ReadAllBytes(path));
+    }
+
+    /// <summary>macOS tells the old number for a moment after a file is deleted.</summary>
+    private static Func<string, long?> SpaceCountedLater(string deleted, long before)
+    {
+        var size = new FileInfo(deleted).Length;
+        Stopwatch? gone = null;
+        return _ =>
+        {
+            if (!File.Exists(deleted)) gone ??= Stopwatch.StartNew();
+            return before + (gone?.ElapsedMilliseconds > 200 ? size : 0);
+        };
+    }
+
+    [Fact]
+    public async Task Update_NoRoomForBoth_WaitsUntilTheRoomOfTheOldVersionIsCounted()
+    {
+        var newData = Data(2, 4 << 20);
+        var path = OnPen("kniha.bnl", Data(1, 4 << 20));
+
+        var (job, _) = await UpdateAsync(newData, new PenWriter(SpaceCountedLater(path, before: 2 << 20)));
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
+        Assert.Equal(newData, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Upload_RightAfterADeletionThatMadeRoomForIt()
+    {
+        var old = OnPen("stara.bnl", Data(1, 4 << 20));
+        var (queue, _, _) = Queue(new() { ["kniha.bnl"] = Data(2, 4 << 20) }, SpaceCountedLater(old, before: 2 << 20));
+        await using var _q = queue;
+
+        queue.EnqueueDelete(_drive, new PenFileRef("stara.bnl", "Stará"), 4 << 20);
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", Data(2, 4 << 20)), _drive)!);
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
     }
 
     [Theory]

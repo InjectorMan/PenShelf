@@ -587,12 +587,24 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             ApplyFilter();
 
             StartMatching();
+            _ = ReadSpaceAgainAsync(pen, content);
         }
         catch (PenUnavailableException)
         {
             if (version != _loadVersion) return;
             ShowDisconnected();
         }
+    }
+
+    /// <summary>macOS needs a moment to count the room of a file that has just been deleted.</summary>
+    private async Task ReadSpaceAgainAsync(PenDrive pen, PenContent content)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        if (!ReferenceEquals(_content, content)) return; // read again, or the pen is gone
+        var (total, free) = await Task.Run(() => PenContentReader.ReadSpace(pen));
+        if (!ReferenceEquals(_content, content) || free == content.FreeBytes) return;
+        _content = content with { TotalBytes = total, FreeBytes = free };
+        UpdateCapacity(_content);
     }
 
     /// <summary>Pairs the listed files with the catalog in the background; rows are updated when it finishes.</summary>
