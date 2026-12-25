@@ -168,6 +168,58 @@ public sealed class KeyboardTests
     }
 
     [AvaloniaFact]
+    public async Task SwitchingThePage_MovesTheFocusToItsList_AndBackToTheSameRow()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(SwitchingThePage_MovesTheFocusToItsList_AndBackToTheSameRow));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var row = ui.CatalogRow(VelkaKnihaHer);
+        ui.FocusRow(row);
+
+        ui.PressKey(Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Focused is ListBoxItem { DataContext: ViewModels.PenFileViewModel }, "focus in the list of the pen");
+        ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        Assert.Equal(1, ui.PenList.SelectedIndex);
+
+        ui.PressKey(Key.D3, PhysicalKey.Digit3, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Focused is ListBoxItem { DataContext: ViewModels.SoundItemViewModel }, "focus on a sticker");
+
+        ui.PressKey(Key.D1, PhysicalKey.Digit1, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ReferenceEquals(ui.Focused, row), "back on the same card");
+
+        // Without a pen there is no list; the focus is at least on the page.
+        await ui.DisconnectAsync(pen);
+        ui.PressKey(Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "focus on the page of the pen");
+    }
+
+    [AvaloniaFact]
+    public async Task TheResult_StaysWhileItsButtonHasTheFocus_AndPassesItOnToThePage()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheResult_StaysWhileItsButtonHasTheFocus_AndPassesItOnToThePage));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.FocusRow(ui.PenRow("neznama.bnl"));
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        ui.PressKey(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.CanUndo, "undo offered");
+
+        ui.ButtonWithText("Vrátit zpět").Focus(NavigationMethod.Tab);
+        transfers.HideMessage(); // its time is up
+        Assert.True(transfers.HasMessage);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+
+        await ui.WaitUntil(() => ui.PenFileNames().Contains("neznama.bnl"), "restored");
+        await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "focus on the page");
+        transfers.HideMessage();
+        Assert.False(transfers.HasMessage);
+    }
+
+    [AvaloniaFact]
     public async Task F5_ReloadsTheCatalog()
     {
         await using var ui = await UiSession.StartAsync(nameof(F5_ReloadsTheCatalog));

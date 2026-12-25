@@ -163,14 +163,22 @@ public static class ListKeyboard
     {
         if (list.GetValue(PendingIndexProperty) is not { } index || !list.IsEffectivelyVisible) return;
         list.ClearValue(PendingIndexProperty);
-        if (FocusedVisual(list) is not null) return;
+        if (FocusedVisual(list) is null) FocusRow(list, index);
+    }
 
+    /// <summary>Moves the focus to the selected row of the list, or to the list itself when no row is selected.</summary>
+    /// <param name="selects">Selects the first row when none is, as Tab into the list does.</param>
+    public static bool Focus(ListBox list, bool selects) =>
+        list.SelectedIndex >= 0 || selects ? FocusRow(list, Math.Max(list.SelectedIndex, 0)) : list.Focus(NavigationMethod.Pointer);
+
+    private static bool FocusRow(ListBox list, int index)
+    {
         if (list.ItemCount > 0)
         {
             list.SelectedIndex = Math.Min(index, list.ItemCount - 1);
             list.ScrollIntoView(list.SelectedIndex);
-            if (list.ContainerFromIndex(list.SelectedIndex) is { } row && row.Focus(NavigationMethod.Directional)) return;
+            if (list.ContainerFromIndex(list.SelectedIndex) is { } row && row.Focus(NavigationMethod.Directional)) return true;
         }
-        list.Focus(NavigationMethod.Directional);
+        return list.Focus(NavigationMethod.Directional);
     }
 }

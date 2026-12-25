@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(LostFocusEvent, OnFocusLost, RoutingStrategies.Bubble, handledEventsToo: true);
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
@@ -109,6 +110,38 @@ public partial class MainWindow : Window
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainWindowViewModel.Zoom)) ApplyZoom();
+        else if (e.PropertyName == nameof(MainWindowViewModel.Page)) AfterLayout(FocusPage);
+    }
+
+    private Control ShownPage => _viewModel?.Page switch
+    {
+        AppPage.Pen => PenPage,
+        AppPage.Sounds => SoundsPage,
+        _ => LibraryPage,
+    };
+
+    /// <summary>
+    /// A control that is hidden or disabled in the moment it is used (a button of the transfer result, or the whole page)
+    /// leaves the focus nowhere: the keys of the lists stop working and Tab starts again at the top of the window.
+    /// </summary>
+    private void OnFocusLost(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is not Visual lost || OverlayPanel.IsVisualAncestorOf(lost)) return; // that is up to OnOverlayChanged
+        AfterLayout(() =>
+        {
+            // A list that is being read again gets it back by itself, see ListKeyboard.
+            if (lost.FindAncestorOfType<ListBox>(includeSelf: true) is { } list && ShownPage.IsVisualAncestorOf(list)) return;
+            FocusPage();
+        });
+    }
+
+    /// <summary>Moves to the list of the page, unless something visible has the focus.</summary>
+    private void FocusPage()
+    {
+        if (_overlay is not { IsOpen: false }) return;
+        if (FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree()) return;
+        var list = ShownPage.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.IsEffectivelyVisible);
+        if (list is null || !ListKeyboard.Focus(list, selects: _usesKeyboard)) FocusFirst(ShownPage);
     }
 
     private void ApplyZoom()
@@ -166,15 +199,11 @@ public partial class MainWindow : Window
     /// <summary>Runs once the visibility change has been laid out, so the new controls can take the focus.</summary>
     private static void AfterLayout(Action action) => Dispatcher.UIThread.Post(action, DispatcherPriority.Loaded);
 
-    /// <summary>Focuses the default button of the layer (the safe choice in a confirmation), else its first control.</summary>
-    private void FocusFirst(Control layer)
-    {
-        var candidates = layer.GetVisualDescendants().OfType<Control>()
-            .Where(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)
-            .ToList();
-        var target = candidates.OfType<Button>().FirstOrDefault(b => b.IsDefault) ?? candidates.FirstOrDefault();
-        target?.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
-    }
+    /// <summary>Focuses the first control of the layer: the safe choice in a confirmation, the name of a new sound.</summary>
+    private void FocusFirst(Control layer) =>
+        layer.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)
+            ?.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
 
     /// <summary>The focused control before an overlay opened, plus the list it is in, in case the row is gone.</summary>
     private sealed record FocusTarget(Control Control, ListBox? List)

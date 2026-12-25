@@ -151,7 +151,7 @@
               <views:PenPanel Name="PenPage" DataContext="{Binding Pen}" />
             </Panel>
             <Panel IsVisible="{Binding IsSoundsPage}">
-              <views:SoundsPanel DataContext="{Binding Sounds}" />
+              <views:SoundsPanel Name="SoundsPage" DataContext="{Binding Sounds}" />
             </Panel>
           </Panel>
         </DockPanel>

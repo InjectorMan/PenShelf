@@ -6,7 +6,7 @@ This page is for users and contributors: what the app supports, how to keep it t
 
 ## Keyboard
 
-Every action works without a mouse. Tab moves between the parts of the window, the arrow keys move within a list, and the focus is always visible.
+Every action works without a mouse. Tab moves between the parts of the window, the arrow keys move within a list, and the focus is always visible. Switching the page moves it to the list there, and when the control that has it disappears (for example **Undo** once it is used), the page takes it over.
 
 | Where | Key | Action |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 
 On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete, and most of them are listed in the menu bar.
 
-Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.
+Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything. The result of a transfer goes away by itself, but not while its buttons are in use.
 
 ## Screen readers
 

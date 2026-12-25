@@ -40,11 +40,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _failed = failed;
         _queue = queue;
         _hideTimer = new DispatcherTimer { Interval = SuccessMessageTime };
-        _hideTimer.Tick += (_, _) =>
-        {
-            _hideTimer.Stop();
-            DismissMessage();
-        };
+        _hideTimer.Tick += (_, _) => HideMessage();
         _queue.JobChanged += (_, job) =>
         {
             if (job.IsFinished) _finished.Enqueue(job);
@@ -94,6 +90,17 @@ public sealed partial class TransferBarViewModel : ObservableObject
     public partial TransferJob? UndoJob { get; private set; }
 
     public bool CanUndo => UndoJob is not null;
+
+    /// <summary>The user is about to press a button of the result; it must not disappear in that moment.</summary>
+    public bool IsResultInUse { get; set; }
+
+    /// <summary>The time of the result is up; one in use gets another round.</summary>
+    public void HideMessage()
+    {
+        if (IsResultInUse) return;
+        _hideTimer.Stop();
+        DismissMessage();
+    }
 
     /// <summary>
     /// The transfers that are doing something, for the cards and the rows of the books: the running one, and the next
