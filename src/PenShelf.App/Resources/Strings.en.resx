@@ -136,6 +136,8 @@
   <data name="A11yPenCapacity" xml:space="preserve"><value>Pen space used</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Transfer progress</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Dismiss message</value></data>
+  <data name="A11yFoldMessage" xml:space="preserve"><value>Make the message smaller</value></data>
+  <data name="A11yWholeMessage" xml:space="preserve"><value>Show the whole message</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Restore to pen: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Report text</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Delete backup: {0}</value></data>

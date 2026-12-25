@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -422,6 +423,8 @@ public sealed class ResultsTests
         await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
     }
 
+    private static Button? Find(UiSession ui, string name) => ui.Visible<Button>().SingleOrDefault(b => b.Name == name);
+
     private static Rect Place(UiSession ui, Visual control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(ui.Window)!.Value);
 
     /// <summary>A Full HD screen scaled to 200 %, and the smallest window there is.</summary>
@@ -620,6 +623,153 @@ public sealed class ResultsTests
         ui.Window.MouseDown(point, MouseButton.Left);
         ui.Window.MouseUp(point, MouseButton.Left);
         await ui.WaitUntil(() => File.Exists(pen.PathOf(wanted)), "the right one");
+    }
+
+    /// <summary>
+    /// A recording waits for another attempt, and closing the message would throw it away. Meanwhile everything else must work: the
+    /// buttons of the last books and files, and those at the bottom of the sidebar.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(1180, 800, 1.0, AppPage.Library, AppPage.Pen)]
+    [InlineData(1180, 800, 2.0, AppPage.Library, AppPage.Pen)]
+    [InlineData(944, 700, 2.0, AppPage.Library)] // on the other page there is hardly any room for the list anyway
+    [InlineData(944, 480, 1.5, AppPage.Library)]
+    [InlineData(720, 480, 1.0, AppPage.Library, AppPage.Pen)]
+    [InlineData(944, 480, 2.0)]
+    public async Task AFailure_LeavesEverythingElseWithinReach(int width, int height, double zoom, params AppPage[] pages)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(AFailure_LeavesEverythingElseWithinReach)}-{width}x{height}-{zoom}",
+            catalog: new TestCatalog(more: 30), ejector: new FakeEjector());
+        var pen = FirstPen(ui);
+        for (var i = 0; i < 20; i++) pen.WithFile($"soubor{i:00}.bnl", Bytes($"x{i}", 1_000 + i));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+        await RecordAsync(ui, 304, "Pohádka o Smolíčkovi");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Host.MainViewModel.Zoom = zoom;
+        await ui.SettleAsync();
+        ui.Screenshot("whole");
+        if (Find(ui, "FoldButton") is { } fold) ui.Click(fold); // it would do so itself after a while
+
+        foreach (var page in pages)
+        {
+            ui.Show(page);
+            await ui.SettleAsync();
+            var scroll = page == AppPage.Library ? Named<ScrollViewer>(ui, "CardsScroller")
+                : ui.PenList.GetVisualDescendants().OfType<ScrollViewer>().First();
+            for (var i = 0; i < 3; i++) // a list learns how long it is on the way
+            {
+                scroll.ScrollToEnd();
+                await ui.SettleAsync();
+            }
+            ui.Screenshot(page.ToString());
+            var row = page == AppPage.Library ? ui.CatalogRow(Zverolekar) : ui.PenRow("Zverolekar.bnl");
+            foreach (var button in row.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled))
+                AssertReachable(ui, button);
+        }
+
+        var sidebar = Named<Border>(ui, "Sidebar").GetVisualDescendants().OfType<Control>()
+            .Where(c => c is Button or ComboBox or RadioButton && c.TemplatedParent is null && c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
+        Assert.Contains(sidebar, c => c.Name == "AboutButton");
+        foreach (var control in sidebar)
+        {
+            control.BringIntoView();
+            await ui.SettleAsync();
+            AssertReachable(ui, control);
+        }
+
+        ui.Host.Failed.GiveUp(ui.Host.Failed.All.ToList());
+        ui.Host.MainViewModel.Transfers.RefreshTexts();
+        await ui.SettleAsync();
+        Assert.Equal(default, Named<Panel>(ui, "Pages").Margin);
+        Assert.Equal(default, MainWindow.GetRoomAtTheEnd(ui.PenList));
+    }
+
+    /// <summary>There it would cover half of the page for as long as the user does nothing about it.</summary>
+    [AvaloniaFact]
+    public async Task InASmallWindow_AFailureTakesOneLineAfterAWhile_AndAllOfItCanBeShownAgain()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(InASmallWindow_AFailureTakesOneLineAfterAWhile_AndAllOfItCanBeShownAgain));
+        await ui.ConnectAsync(FirstPen(ui));
+        var time = TransferBar.FoldsAfter;
+        TransferBar.FoldsAfter = TimeSpan.FromSeconds(0.7);
+        try
+        {
+            ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+            await RecordAsync(ui, 304, "Pohádka o Smolíčkovi");
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+            ui.Window.MouseMove(new Point(5, 5));
+            await Task.Delay(900);
+            await ui.SettleAsync();
+            var text = Named<TextBlock>(ui, "FailureText");
+            Assert.Null(Find(ui, "FoldButton")); // there is room for all of it
+            var whole = text.Bounds.Height;
+
+            (ui.Window.Width, ui.Window.Height) = (944, 480);
+            ui.Host.MainViewModel.Zoom = 2;
+            await ui.SettleAsync();
+            var line = text.TextLayout.TextLines[0].Height;
+            Assert.True(text.Bounds.Height > 2 * line);
+            await ui.WaitUntil(() => text.Bounds.Height < 1.5 * line, "one line");
+            ui.Screenshot("folded");
+            var fold = Named<Button>(ui, "FoldButton");
+            Assert.Equal("Zobrazit celou zprávu", AutomationProperties.GetName(fold));
+            foreach (var name in new[] { "FoldButton", "RetryButton", "DismissFailureButton" }) AssertWhole(ui, Named<Button>(ui, name));
+
+            fold.Focus(NavigationMethod.Tab);
+            ui.PressKey(Key.Enter, PhysicalKey.Enter);
+            await ui.SettleAsync();
+            Assert.True(text.Bounds.Height > 2 * line);
+            Assert.Equal("Zmenšit zprávu", AutomationProperties.GetName(fold));
+            Assert.Same(fold, ui.Focused);
+            await Task.Delay(900);
+            await ui.SettleAsync();
+            Assert.True(text.Bounds.Height > 2 * line, "folded while it is in use");
+            Named<RadioButton>(ui, "LibraryNav").Focus(NavigationMethod.Tab);
+            await ui.WaitUntil(() => text.Bounds.Height < 1.5 * line, "one line again");
+
+            ui.Host.MainViewModel.Zoom = 1;
+            (ui.Window.Width, ui.Window.Height) = (1180, 800);
+            await ui.SettleAsync();
+            Assert.Equal(whole, text.Bounds.Height);
+        }
+        finally
+        {
+            TransferBar.FoldsAfter = time;
+        }
+    }
+
+    /// <summary>The buttons of the failure are more important than a result that goes away in a few seconds.</summary>
+    [AvaloniaTheory]
+    [InlineData("cs")]
+    [InlineData("pl")]
+    [InlineData("en")]
+    public async Task ALongFailure_HasItsButtonsWithinReach_AlsoBelowAnotherResult(string language)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(ALongFailure_HasItsButtonsWithinReach_AlsoBelowAnotherResult)}-{language}", language);
+        await ui.ConnectAsync(FirstPen(ui));
+        await RecordAsync(ui, 304, "Pohádka o Smolíčkovi a jeskyňkách, čte dědeček");
+        await ui.WaitUntil(() => Item(ui, 304) is { HasSound: true, IsBusy: false }, "the first one is there");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        await RecordAsync(ui, 304, "Pohádka o Smolíčkovi a jeskyňkách, čte babička", 5);
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.LosesOld = false;
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => transfers.HasMessage && ui.Host.Pen.IsIdle, "a book is uploaded");
+        transfers.IsResultInUse = true; // otherwise it goes away
+        ui.Show(AppPage.Library);
+
+        foreach (var (width, height, zoom) in new[] { (720, 480, 1.0), (720, 480, 1.5), (720, 480, 2.0), (800, 500, 2.0), (944, 480, 2.0), (1008, 560, 2.0) })
+        {
+            (ui.Window.Width, ui.Window.Height) = (width, height);
+            ui.Host.MainViewModel.Zoom = zoom;
+            await ui.SettleAsync();
+            ui.Screenshot($"{width}x{height}-{zoom}");
+            foreach (var name in new[] { "RetryButton", "DismissFailureButton" }) AssertWhole(ui, Named<Button>(ui, name));
+        }
     }
 
     /// <summary>The top edge stays only as long as the same panel is open in a window of the same size.</summary>

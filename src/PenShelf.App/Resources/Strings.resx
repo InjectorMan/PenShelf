@@ -136,6 +136,8 @@
   <data name="A11yPenCapacity" xml:space="preserve"><value>Zaplnění tužky</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Průběh přenosu</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Zavřít zprávu</value></data>
+  <data name="A11yFoldMessage" xml:space="preserve"><value>Zmenšit zprávu</value></data>
+  <data name="A11yWholeMessage" xml:space="preserve"><value>Zobrazit celou zprávu</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Obnovit do tužky: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Text reportu</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Smazat zálohu: {0}</value></data>

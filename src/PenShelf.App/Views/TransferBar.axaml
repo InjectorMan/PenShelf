@@ -24,12 +24,34 @@
       <Setter Property="SmallestHeading" Value="240" />
       <Setter Property="RowSpacing" Value="8" />
     </Style>
+    <Style Selector="Border.result TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- In a small window what has failed takes only one line after a while, see TransferBar.axaml.cs. -->
+    <Style Selector="Button#FoldButton">
+      <Setter Property="AutomationProperties.Name" Value="{loc:Tr A11yFoldMessage}" />
+      <Setter Property="ToolTip.Tip" Value="{loc:Tr A11yFoldMessage}" />
+    </Style>
+    <Style Selector="Border.folded Button#FoldButton">
+      <Setter Property="AutomationProperties.Name" Value="{loc:Tr A11yWholeMessage}" />
+      <Setter Property="ToolTip.Tip" Value="{loc:Tr A11yWholeMessage}" />
+    </Style>
+    <Style Selector="Border.folded Path#FoldMark">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="Border.folded views|HeaderPanel">
+      <Setter Property="SmallestHeading" Value="40" />
+    </Style>
+    <Style Selector="Border.folded TextBlock#FailureText">
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
   </UserControl.Styles>
   <!-- The margin is room for the shadows, which would be cut off at the edge of the control. -->
-  <StackPanel Name="Frame" Spacing="8" Margin="24">
+  <views:BottomStack x:Name="Frame" Spacing="8" Margin="24">
     <Border Name="Result" Classes="result" IsVisible="{Binding HasMessage}">
       <views:HeaderPanel>
-        <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" TextWrapping="Wrap" />
+        <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" />
         <Button Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
                 IsVisible="{Binding CanUndo}" Margin="6,0,0,0" />
         <Button Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}" Padding="10,0"
@@ -39,7 +61,11 @@
     <!-- At the bottom, so that its buttons do not move under the mouse when a result comes or goes. -->
     <Border Name="FailureBox" Classes="result" IsVisible="{Binding HasFailure}">
       <views:HeaderPanel>
-        <TextBlock Name="FailureText" Text="{Binding Failure}" Classes="error" TextWrapping="Wrap" />
+        <TextBlock Name="FailureText" Text="{Binding Failure}" Classes="error" />
+        <Button Name="FoldButton" Classes="quiet" MinHeight="30" Padding="9,0" IsVisible="False" Click="OnFold">
+          <Path Name="FoldMark" Data="M1,1 L6,6 L11,1" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+        </Button>
         <Button Name="RetryButton" Classes="quiet" MinHeight="30" Content="{loc:Tr RetryButton}"
                 Command="{Binding RetryCommand}" Margin="6,0,0,0" />
         <!-- The "×" glyph alone would be read as "multiplication sign". -->
@@ -48,5 +74,5 @@
                 AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
       </views:HeaderPanel>
     </Border>
-  </StackPanel>
+  </views:BottomStack>
 </UserControl>

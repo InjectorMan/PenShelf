@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using PenShelf.App.ViewModels;
 
@@ -11,6 +12,10 @@ public partial class TransferBar : UserControl
     /// </summary>
     public static TimeSpan ClicksPass { get; set; } = TimeSpan.FromMilliseconds(500);
     private readonly Dictionary<Border, int> _times = [];
+
+    /// <summary>How long all of a failure is shown in a small window.</summary>
+    public static TimeSpan FoldsAfter { get; set; } = TimeSpan.FromSeconds(10);
+    private readonly DispatcherTimer _foldTimer = new();
 
     public TransferBar()
     {
@@ -30,6 +35,41 @@ public partial class TransferBar : UserControl
             if ((e.Property == IsKeyboardFocusWithinProperty || e.Property == IsPointerOverProperty) && DataContext is TransferBarViewModel transfers)
                 transfers.IsResultInUse = Result.IsKeyboardFocusWithin || Result.IsPointerOver;
         };
+        FailureText.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty) Fold(false);
+        };
+        _foldTimer.Tick += (_, _) =>
+        {
+            if (!FailureBox.IsKeyboardFocusWithin && !FailureBox.IsPointerOver) Fold(true);
+        };
+    }
+
+    /// <summary>
+    /// The window is small, and a failure that stays would cover half of the page. After a while it takes only one line there; a
+    /// button shows all of it again.
+    /// </summary>
+    public bool IsCrowded
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            FoldButton.IsVisible = value;
+            Fold(false);
+        }
+    }
+
+    private void OnFold(object? sender, RoutedEventArgs e) => Fold(!FailureBox.Classes.Contains("folded"));
+
+    private void Fold(bool isFolded)
+    {
+        FailureBox.Classes.Set("folded", isFolded && IsCrowded);
+        _foldTimer.Stop();
+        if (isFolded || !IsCrowded || string.IsNullOrEmpty(FailureText.Text)) return;
+        _foldTimer.Interval = FoldsAfter;
+        _foldTimer.Start();
     }
 
     /// <summary>All of it has just come into sight.</summary>
@@ -51,4 +91,7 @@ public partial class TransferBar : UserControl
     /// What can be seen of it, without the room for the shadows; that at the bottom reaches out of the window a bit.
     /// </summary>
     public double VisibleHeight => IsVisible ? Bounds.Height - Frame.Margin.Top + Margin.Bottom : 0;
+
+    /// <summary>The same only for what has failed: that stays until the user does something about it.</summary>
+    public double FailureHeight => FailureBox.IsVisible ? FailureBox.Bounds.Height + Frame.Margin.Bottom + Margin.Bottom : 0;
 }

@@ -103,7 +103,7 @@
               </StackPanel>
 
               <!-- At the bottom; scrolls when the window is too low for all of it (WCAG 1.4.4). -->
-              <ScrollViewer VerticalAlignment="Bottom" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
+              <ScrollViewer Name="SidebarScroller" VerticalAlignment="Bottom" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                   <!-- Shown only when there is a newer version of the app, and why it cannot be updated now. -->
                   <StackPanel Spacing="6" Margin="0,0,0,10">
@@ -150,7 +150,7 @@
             </DockPanel>
           </Border>
 
-          <Panel>
+          <Panel Name="Pages">
             <Border Name="DragArea" Height="28" VerticalAlignment="Top" Background="Transparent" />
             <!-- The page not shown stays alive: its list keeps the scroll position, the selection and the search. -->
             <Panel IsVisible="{Binding IsLibrary}">

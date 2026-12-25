@@ -258,6 +258,8 @@
   <!-- Cards of the library: no fill of their own, a soft one under the mouse and a ring for the selected card. -->
   <Style Selector="ListBox.cards, ListBox.rows">
     <Setter Property="Background" Value="Transparent" />
+    <!-- So that also the last items can be scrolled above what covers the bottom of the page. -->
+    <Setter Property="Padding" Value="{Binding $self.(views:MainWindow.RoomAtTheEnd)}" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
   <Style Selector="ListBox.cards">

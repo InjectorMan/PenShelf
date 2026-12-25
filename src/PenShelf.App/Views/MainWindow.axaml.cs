@@ -14,6 +14,13 @@ namespace PenShelf.App.Views;
 
 public partial class MainWindow : Window
 {
+    /// <summary>Lists have this much empty room after their last item.</summary>
+    public static readonly AttachedProperty<Thickness> RoomAtTheEndProperty =
+        AvaloniaProperty.RegisterAttached<MainWindow, Control, Thickness>("RoomAtTheEnd", inherits: true);
+
+    public static Thickness GetRoomAtTheEnd(Control control) => control.GetValue(RoomAtTheEndProperty);
+    public static void SetRoomAtTheEnd(Control control, Thickness value) => control.SetValue(RoomAtTheEndProperty, value);
+
     private OverlayHost? _overlay;
     private MainWindowViewModel? _viewModel;
     /// <summary>Everybody has been asked and the pen is in order.</summary>
@@ -43,10 +50,11 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
-        Results.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) PlaceOverlays();
-        };
+        foreach (var part in new Control[] { Results, Results.FailureBox })
+            part.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) PlaceOverlays();
+            };
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
@@ -290,9 +298,18 @@ public partial class MainWindow : Window
         Classes.Set("small", isSmall);
         OverlayRoom.PanelMargin = isSmall ? 8 : 24;
 
+        const double gap = 8, statusLine = 40; // below the lists
         var page = width - Sidebar.Width;
-        var isWide = page < 400 || page < Results.MaxWidth && overlay.IsOpen;
-        Results.Margin = new Thickness(isWide ? 0 : Sidebar.Width, 0, 0, -6);
+        var isNarrow = page < 320;
+        Results.Margin = new Thickness(isNarrow || page < Results.MaxWidth && overlay.IsOpen ? 0 : Sidebar.Width, 0, 0, -6);
+        // What has failed stays, and perhaps it must stay because of a recording. So nothing may be out of reach below it: the page
+        // ends above it, or the lists can be scrolled above it when there is not enough room for that. So does the sidebar.
+        Results.IsCrowded = height < 500 || isNarrow;
+        var failure = Results.FailureHeight > 0 ? Results.FailureHeight + gap : 0;
+        var isEnough = height - failure >= 360;
+        Pages.Margin = new Thickness(0, 0, 0, isEnough ? failure : 0);
+        SetRoomAtTheEnd(Pages, new Thickness(0, 0, 0, isEnough ? 0 : Math.Max(0, failure - statusLine)));
+        SidebarScroller.Margin = new Thickness(0, 10, 0, isNarrow ? Math.Max(0, Results.VisibleHeight + gap - 14) : 0);
 
         const double oneLine = 66;
         _resultsHeight = overlay.HasPanel ? Math.Max(_resultsHeight, Results.VisibleHeight) : 0;

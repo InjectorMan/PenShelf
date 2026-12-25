@@ -136,6 +136,8 @@
   <data name="A11yPenCapacity" xml:space="preserve"><value>Zajęte miejsce w piórze</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Postęp przesyłania</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Zamknij komunikat</value></data>
+  <data name="A11yFoldMessage" xml:space="preserve"><value>Zmniejsz komunikat</value></data>
+  <data name="A11yWholeMessage" xml:space="preserve"><value>Pokaż cały komunikat</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Przywróć do pióra: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Treść raportu</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Usuń kopię zapasową: {0}</value></data>
