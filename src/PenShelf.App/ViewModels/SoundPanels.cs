@@ -116,6 +116,18 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     /// <summary>The user wants this place. Otherwise it is only the first free one, and may be another one later.</summary>
     internal bool IsTargetChosen { get; private set; }
 
+    /// <summary>This one was made instead of another recording: it has the same name and goes to the same place, or still to none.</summary>
+    internal void TakePlaceOf(SoundEditorViewModel first, IReadOnlyList<SoundTarget> targets)
+    {
+        Behind = first;
+        Title = first.Title;
+        _isRefreshing = true;
+        (Targets, Target) = (first.Targets, first.Target);
+        _isRefreshing = false;
+        (IsTargetChosen, _wanted) = (first.IsTargetChosen, first._wanted);
+        ShowTargets(targets);
+    }
+
     /// <summary>
     /// The pen, or what is on it, has changed. The chosen place stays, unless something is happening to it. One that was only
     /// offered must be free: without the pen nobody knew that there is something on it.

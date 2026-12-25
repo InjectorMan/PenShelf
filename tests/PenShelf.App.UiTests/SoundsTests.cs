@@ -533,6 +533,108 @@ public sealed class SoundsTests
         Assert.Null(ui.Dialog);
     }
 
+    /// <summary>The song is ready before the user has answered whether to throw the recording away.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CancelWhileASongIsBeingMade_WaitsForTheAnswer(bool throwsAway, bool hasFirstTake)
+    {
+        await using var ui = await StartAsync($"{nameof(CancelWhileASongIsBeingMade_WaitsForTheAnswer)}-{throwsAway}-{hasFirstTake}");
+        var songs = Sounds(ui).Music.Count;
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        ui.Click(Named<Button>(ui, "AddSoundButton"));
+        var first = await SpeakAsync(ui);
+        ui.Type("Pohádka");
+        var file = first.Prepared!.File;
+        if (hasFirstTake)
+        {
+            ui.Click(Named<Button>(ui, "AgainButton"));
+            await RecorderAsync(ui);
+            ui.Click(Named<Button>(ui, "RecordButton"));
+            await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+            ui.Microphone.IsStuck = true;
+            Assert.Same(first, (await EditorAsync(ui)).Behind);
+        }
+        var made = new TaskCompletionSource();
+        ui.SoundTools.Encoding = made.Task;
+        ui.Click(Named<Button>(ui, "UploadButton"));
+        await ui.WaitUntil(() => ui.ShowsText("Připravuji zvuk…"), "makes the MP3");
+
+        ui.Click(Named<Button>(ui, "CancelButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        made.SetResult();
+        await Task.Delay(200);
+        await ui.SettleAsync();
+        Assert.NotNull(ui.Dialog);
+        Assert.True(ui.Host.Pen.IsIdle); // nothing is sent yet
+        ui.ConfirmDialog(confirm: throwsAway);
+
+        if (!throwsAway)
+        {
+            await ui.WaitUntil(() => Sounds(ui).Music.Any(m => m is { Title: "Pohádka", IsBusy: false }), "goes on");
+            await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
+            return;
+        }
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel == (hasFirstTake ? first : null), "thrown away");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == (hasFirstTake ? 1 : 0), "only the first take is left");
+        Assert.Equal(hasFirstTake, File.Exists(file));
+        Assert.Equal(songs, Sounds(ui).Music.Count);
+    }
+
+    /// <summary>Another sound has got to the sticker, so the user has to choose a place, and records again before that.</summary>
+    [AvaloniaFact]
+    public async Task RecordingAgain_WithoutAPlace_DoesNotChooseTheSongs()
+    {
+        await using var ui = await StartAsync(nameof(RecordingAgain_WithoutAPlace_DoesNotChooseTheSongs));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+        ui.Click(Sticker(ui, 304));
+        await SpeakAsync(ui);
+        ui.Type("Napoprvé");
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => transfers.HasFailure && !ui.Host.MainViewModel.Overlay.IsOpen, "failed");
+        ui.Writer.Failing.Clear();
+        Item(ui, 304).OpenCommand.Execute(null);
+        var first = await SpeakAsync(ui);
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Napoprvé", IsBusy: false } && first.Target is null, "the place is taken");
+
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        var second = await SpeakAsync(ui);
+        await ui.SettleAsync();
+
+        Assert.NotSame(first, second);
+        Assert.Null(second.Target);
+        Assert.Equal("Vyberte, kam se má zvuk uložit.", second.Problem);
+        Assert.False(Named<Button>(ui, "UploadButton").IsEffectivelyEnabled);
+    }
+
+    /// <summary>A sticker of another set is known only from the pen, and the cable has come loose.</summary>
+    [AvaloniaFact]
+    public async Task RecordingAgain_WithoutThePen_KeepsAStickerOfAnotherSet()
+    {
+        await using var ui = await StartAsync(nameof(RecordingAgain_WithoutThePen_KeepsAStickerOfAnotherSet), connect: false);
+        var pen = PenWithSounds(ui).WithFile("Rec/Rec210.wav", Old);
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => Sounds(ui).CanReadPen, "sounds read");
+        Item(ui, 210).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        Assert.Equal(210, (await SpeakAsync(ui)).Target?.Number);
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => !Sounds(ui).HasPen, "no pen");
+
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        var second = await SpeakAsync(ui);
+        Assert.Equal(210, second.Target?.Number);
+        await ui.ConnectAsync(pen);
+        await ui.WaitUntil(() => Sounds(ui).HasPen, "it is back");
+        await ui.SettleAsync();
+        Assert.Equal(210, second.Target?.Number);
+    }
+
     [AvaloniaFact]
     public async Task WhileASongIsBeingMade_ItsNameAndPlaceCannotBeChanged()
     {

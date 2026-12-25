@@ -38,6 +38,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
         private readonly HashSet<int> _agreed = [];
         /// <summary>What the open question is about; a recording may end by itself before the answer.</summary>
         private Func<HashSet<int>> _asked = () => [];
+        /// <summary>An editor whose recording was sent, and the panel with the earlier recording behind it.</summary>
+        private (SoundEditorViewModel Editor, object? Behind, HashSet<int> Recordings)? _sent;
         private readonly List<TaskCompletionSource> _held = [];
         private readonly bool[] _isPlugged = [false, false];
         private int _lengths;
@@ -91,7 +93,7 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
             output.WriteLine($"{_log.Count} clicks, {_recordings.Count} recordings, {_agreed.Count} not wanted any more");
         }
 
-        /// <summary>Some writes wait until something else has happened, or fail then.</summary>
+        /// <summary>Some writes and songs wait until something else has happened, or fail then.</summary>
         private Task HoldAsync(string file)
         {
             if (_random.Next(3) > 0) return Task.CompletedTask;
@@ -283,8 +285,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
                 case 4: editor.Title = "N" + _random.Next(100); break;
                 case 5: Click("play", editor.PlayCommand); break;
                 default:
-                    // The one behind it was not good enough.
-                    if (editor.UploadCommand.CanExecute(null)) _agreed.UnionWith(RecordingsIn(editor.Behind));
+                    if (editor.UploadCommand.CanExecute(null)) _sent = (editor, editor.Behind, RecordingsIn(editor.Behind));
+                    _ui.SoundTools.Encoding = HoldAsync("a song");
                     Click($"upload to {editor.Target?.Number}", editor.UploadCommand);
                     break;
             }
@@ -329,6 +331,12 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
         private async Task CheckAsync(string when)
         {
             foreach (var id in RecordingsIn(Overlay.Panel)) _recordings.TryAdd(id, $"recorded before {when}");
+            // Once it is on its way, the one behind it was not good enough. But "Cancel" may have led back to that one.
+            if (_sent is { } sent && Overlay.Panel != sent.Editor)
+            {
+                if (Overlay.Panel is null || Overlay.Panel != sent.Behind) _agreed.UnionWith(sent.Recordings);
+                _sent = null;
+            }
             foreach (var job in _ui.Host.Failed.All)
                 if (job.Sound is { } waits && !File.Exists(waits.LocalPath)) Fail($"{when}: the file of '{job.Title}', which waits for another attempt, is gone");
 
@@ -342,6 +350,7 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
         {
             _ui.Writer.Hold = null;
             LetWritesGoOn(fails: false);
+            _ui.SoundTools.Encoding = Task.CompletedTask;
             await _ui.WaitUntil(() => _ui.Host.Pen.IsIdle, "idle");
             await _ui.SettleAsync();
             await CheckAsync("at the end");

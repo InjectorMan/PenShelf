@@ -48,7 +48,7 @@ public sealed class FakeSoundTools : ISoundTools
 
     public async Task PlayAsync(string file, CancellationToken ct)
     {
-        Assert.True(File.Exists(file));
+        if (!File.Exists(file)) throw new SoundException("The file is gone."); // the cable has come loose right after the click
         Playing = file;
         Played.Add(file);
         _end = new TaskCompletionSource();

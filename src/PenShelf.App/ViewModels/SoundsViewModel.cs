@@ -439,14 +439,14 @@ public sealed partial class SoundsViewModel : ObservableObject
     private void OpenEditor(int? sticker, bool isRecording = false, string? warningKey = null, SoundEditorViewModel? first = null)
     {
         var targets = Targets();
-        var isChosen = first?.IsTargetChosen ?? (sticker is not null || IsMusicTab);
-        if (first is { Target: { } before }) sticker = before.Number;
+        var isChosen = sticker is not null || IsMusicTab;
         var target = isChosen ? targets.Find(t => t.Number == sticker) : FirstFree(targets);
 
         var source = _waitingFiles.Dequeue();
         var editor = new SoundEditorViewModel(this, source, targets, target, isChosen, _fileCount - _waitingFiles.Count, _fileCount,
-            isRecording, warningKey) { Behind = first };
-        if (first is not null) editor.Title = first.Title;
+            isRecording, warningKey);
+        // Without the pen nobody knows which stickers of another set are on it.
+        if (first is not null) editor.TakePlaceOf(first, HasPen ? targets : first.Targets);
         var replaced = _editor;
         _editor = editor;
         if (replaced is not null) _ = DiscardAsync(replaced);
@@ -546,6 +546,12 @@ public sealed partial class SoundsViewModel : ObservableObject
         var title = PenSounds.CleanTitle(editor.Title);
         var file = await FileForAsync(editor, prepared, target, title);
         if (file is null) return;
+        // "Cancel" may have been pressed meanwhile, and the user is just asked whether to throw the recording away.
+        while (_overlay.Dialog is { } question)
+        {
+            await question.Result;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background); // the answer takes effect first
+        }
         if (_editor != editor)
         {
             if (file != prepared.File) FileHashing.TryDelete(file);
