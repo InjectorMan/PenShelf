@@ -11,6 +11,7 @@
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16">
           <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Name="WarningText" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" Classes="error" TextWrapping="Wrap" />
           <StackPanel Spacing="6">
             <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
             <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"

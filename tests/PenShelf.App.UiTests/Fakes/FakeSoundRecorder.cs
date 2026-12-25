@@ -10,6 +10,8 @@ public sealed class FakeSoundRecorder : ISoundRecorder
     /// <summary>Length and loudness the next recording is going to have.</summary>
     public TimeSpan Length { get; set; } = TimeSpan.FromSeconds(3);
     public double Loudness { get; set; } = 0.1;
+    /// <summary>It was unplugged: nothing comes from it any more.</summary>
+    public bool IsStuck { get; set; }
 
     /// <summary>The microphone is on.</summary>
     public bool IsOn { get; private set; }
@@ -31,7 +33,10 @@ public sealed class FakeSoundRecorder : ISoundRecorder
 
     private sealed class Recording(FakeSoundRecorder microphone) : IRecording
     {
-        public TimeSpan Length => microphone.Length;
+        private int _asked;
+
+        /// <summary>Grows with every look, like that of a real one.</summary>
+        public TimeSpan Length => microphone.Length + TimeSpan.FromTicks(microphone.IsStuck ? _asked : ++_asked);
         public double Level => microphone.Loudness;
         public double Peak => microphone.Loudness;
         public void Stop() => microphone.IsOn = false;

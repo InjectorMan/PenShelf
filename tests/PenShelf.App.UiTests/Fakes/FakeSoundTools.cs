@@ -10,6 +10,8 @@ public sealed class FakeSoundTools : ISoundTools
     public const string Unreadable = "not a sound";
 
     public bool CanEncodeMp3 { get; set; } = true;
+    /// <summary>The program for that is there, but broken.</summary>
+    public bool FailsToEncode { get; set; }
     public bool HasMedia { get; set; } = true;
 
     /// <summary>The file being played now.</summary>
@@ -31,7 +33,8 @@ public sealed class FakeSoundTools : ISoundTools
         await File.WriteAllBytesAsync(wav, Tone(TimeSpan.FromSeconds(4), 0.02), ct);
     }
 
-    public Task EncodeMp3Async(string wav, string mp3, CancellationToken ct) => File.WriteAllTextAsync(mp3, "encoded mp3", ct);
+    public Task EncodeMp3Async(string wav, string mp3, CancellationToken ct) =>
+        FailsToEncode ? throw new SoundException("broken") : File.WriteAllTextAsync(mp3, "encoded mp3", ct);
 
     public async Task PlayAsync(string file, CancellationToken ct)
     {

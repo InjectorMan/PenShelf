@@ -124,6 +124,15 @@ public sealed class SoundTests : IDisposable
     }
 
     [Fact]
+    public void CleanTitle_DropsHalvesOfCharacters()
+    {
+        Assert.Equal("Pes 🐶", PenSounds.CleanTitle("  Pes 🐶 "));
+        var cut = PenSounds.CleanTitle("Pes 🐶"[..^1]);
+        Assert.Equal("Pes", cut);
+        Assert.Equal("Pes.mp3", PenSounds.MusicName(cut, []));
+    }
+
+    [Fact]
     public void MusicName_AvoidsTheTakenOnes()
     {
         Assert.Equal("Kouzelnic2.mp3", PenSounds.MusicName("Kouzelníci", ["kouzelnici.mp3"]));

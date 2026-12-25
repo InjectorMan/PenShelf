@@ -137,8 +137,10 @@ public sealed class TransferJob
         _cts.Cancel();
     }
 
-    /// <summary>The job wrote to the pen or removed something from it, although it may have failed later.</summary>
-    public bool HasTouchedPen { get; internal set; }
+    /// <summary>The job began to write to the pen or to remove something from it.</summary>
+    internal bool HasTouchedPen { get; set; }
+    /// <summary>The pen has to be read again: something is different there, perhaps also after a failure.</summary>
+    public bool HasChangedPen => HasTouchedPen && (!AlreadyPresent || Backups.Count > 0);
 
     internal void AddBackup(BackupEntry entry)
     {

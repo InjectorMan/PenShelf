@@ -1,7 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PenShelf.App.Localization;
 
 namespace PenShelf.App.ViewModels;
+
+/// <summary>A panel that may hold a recording which exists nowhere else.</summary>
+public interface IRecordingPanel
+{
+    /// <summary>The recording would be lost with the panel.</summary>
+    bool HasUnsavedRecording { get; }
+}
 
 /// <summary>
 /// Dialogs drawn inside the main window over its content (no extra OS windows): a panel such as the backup list,
@@ -23,8 +31,18 @@ public sealed partial class OverlayHost : ObservableObject
 
     public void ShowPanel(ObservableObject panel) => Panel = panel;
 
-    [RelayCommand]
     public void ClosePanel() => Panel = null;
+
+    /// <summary>The user wants to close the panel; asks first when that would throw away a recording.</summary>
+    public async Task LeavePanelAsync()
+    {
+        var panel = Panel;
+        if (panel is IRecordingPanel { HasUnsavedRecording: true }
+            && !await ConfirmAsync(Loc.Get("RecordingLeaveTitle"), Loc.Get("RecordingLeaveText"),
+                Loc.Get("RecordingLeaveConfirm"), destructive: true))
+            return;
+        if (Panel == panel) Panel = null; // not another one that came meanwhile
+    }
 
     /// <summary>Asks a yes/no question; completes with false when the user cancels or presses Esc.</summary>
     /// <param name="destructive">Something gets deleted: the confirming button is red.</param>
@@ -43,11 +61,12 @@ public sealed partial class OverlayHost : ObservableObject
     private void ConfirmTop() => Dialog?.ConfirmCommand.Execute(null);
 
     /// <summary>Esc: closes the topmost layer.</summary>
-    [RelayCommand]
-    private void CloseTop()
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task CloseTopAsync()
     {
-        if (Dialog is { } dialog) dialog.Cancel();
-        else Panel = null;
+        if (Dialog is not { } dialog) return LeavePanelAsync();
+        dialog.Cancel();
+        return Task.CompletedTask;
     }
 }
 

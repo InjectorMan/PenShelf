@@ -225,6 +225,12 @@
   <data name="SoundUpload" xml:space="preserve"><value>Nahrát do tužky</value></data>
   <data name="SoundUnreadable" xml:space="preserve"><value>Tenhle soubor neumím přečíst. Zkuste nahrávku z Diktafonu, MP3, M4A nebo WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Na samolepku jde každý zvuk, ale do MP3 ho bez programu ffmpeg převést neumím. Vyberte samolepku, nebo soubor, který už MP3 je.</value></data>
+  <data name="SoundWaitsForPen" xml:space="preserve"><value>Tužka se odpojila. Zvuk tu počká, než ji zase připojíte.</value></data>
+  <data name="SoundNotMade" xml:space="preserve"><value>Soubor pro tužku se nepodařilo připravit. Zkuste to znovu, nebo vyberte jiné místo.</value></data>
+  <data name="SoundInterrupted" xml:space="preserve"><value>Mikrofon přestal nahrávat. Poslechněte si, jestli je tam všechno.</value></data>
+  <data name="RecordingLeaveTitle" xml:space="preserve"><value>Zahodit nahrávku?</value></data>
+  <data name="RecordingLeaveText" xml:space="preserve"><value>Ještě není v tužce a nepůjde vrátit.</value></data>
+  <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Zahodit</value></data>
   <data name="SoundNoMedia" xml:space="preserve"><value>Tenhle systém Windows je bez multimediálních funkcí. V Nastavení mezi volitelnými funkcemi přidejte Media Feature Pack.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Zvukové soubory</value></data>
   <data name="SoundRecord" xml:space="preserve"><value>Namluvit</value></data>

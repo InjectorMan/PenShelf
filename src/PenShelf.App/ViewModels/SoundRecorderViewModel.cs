@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,11 +12,16 @@ namespace PenShelf.App.ViewModels;
 /// Panel where a new sound begins: records it with the microphone, or lets the user choose a file instead. The
 /// microphone is on only between the two clicks on the button.
 /// </summary>
-public sealed partial class SoundRecorderViewModel : ObservableObject
+public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordingPanel
 {
     /// <summary>Longer recordings are most likely forgotten ones.</summary>
     public static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(0.4);
+    /// <summary>
+    /// The microphone gives something every 50 ms. This long without anything means that it was unplugged or that the disk is
+    /// full; one that has just been turned on may need a while.
+    /// </summary>
+    private static readonly TimeSpan Standstill = TimeSpan.FromSeconds(3);
     /// <summary>-60 dB: less than any working microphone hears in a quiet room.</summary>
     private const double Nothing = 0.001;
 
@@ -26,6 +32,8 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
     private readonly CancellationTokenSource _closed = new();
     private IRecording? _recording;
     private string _file = "";
+    /// <summary>Length of the recording when it grew the last time.</summary>
+    private (TimeSpan Length, long At) _last;
 
     public SoundRecorderViewModel(SoundsViewModel owner, ISoundRecorder microphone, int? sticker)
     {
@@ -43,6 +51,8 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Hint), nameof(ButtonName))]
     [NotifyCanExecuteChangedFor(nameof(PickCommand))]
     public partial bool IsRecording { get; private set; }
+
+    public bool HasUnsavedRecording => IsRecording;
 
     [ObservableProperty]
     public partial string TimeText { get; private set; } = "0:00";
@@ -97,6 +107,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
             return;
         }
         IsRecording = true;
+        _last = (TimeSpan.Zero, Stopwatch.GetTimestamp());
         Refresh();
         _timer.Start();
     }
@@ -108,20 +119,23 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
         TimeText = $"{(int)length.TotalMinutes}:{length.Seconds:00}";
         // -50 dB to 0 dB; the ear does not hear in a straight line either.
         Level = Math.Clamp(100 + 40 * Math.Log10(Math.Max(recording.Level, 1e-6)), 0, 100);
+        if (length > _last.Length) _last = (length, Stopwatch.GetTimestamp());
         if (length >= Longest) Finish();
+        else if (Stopwatch.GetElapsedTime(_last.At) > Standstill) Finish(byItself: true);
     }
 
-    private void Finish()
+    /// <param name="byItself">The microphone stopped although the user may still be talking.</param>
+    private void Finish(bool byItself = false)
     {
         if (StopRecording() is not { } recording) return;
         if (recording.Length < Shortest || recording.Peak < Nothing)
         {
-            Problem = Loc.Get(recording.Length < Shortest ? "SoundTooShort"
+            Problem = Loc.Get(byItself ? "SoundNoMicrophone" : recording.Length < Shortest ? "SoundTooShort"
                 : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard");
             FileHashing.TryDelete(_file);
             return;
         }
-        _owner.UseRecording(_file, _sticker);
+        _owner.UseRecording(_file, _sticker, byItself ? Loc.Get("SoundInterrupted") : null);
     }
 
     private IRecording? StopRecording()
@@ -145,7 +159,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
     private void OpenSettings() => _microphone.OpenSettings();
 
     [RelayCommand]
-    private void Cancel() => _owner.ClosePanel();
+    private Task CancelAsync() => _owner.LeavePanelAsync();
 
     /// <summary>The panel is gone, whichever way; an unfinished recording is thrown away.</summary>
     internal void Abandon()

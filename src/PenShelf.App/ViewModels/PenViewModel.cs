@@ -50,6 +50,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private IReadOnlyDictionary<string, IReadOnlyList<PenFile>> _replaceable =
         new Dictionary<string, IReadOnlyList<PenFile>>();
     private List<PenFileViewModel> _allFiles = [];
+    /// <summary>What transfers changed since the pen was read; until the next reading nobody knows what is there.</summary>
+    private readonly HashSet<string> _changedFiles = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The pen <see cref="_allFiles"/> were read from.</summary>
     private string? _filesRoot;
     /// <summary>Builds the status line; kept as a function so a language change can rebuild it.</summary>
@@ -104,6 +106,13 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     /// <summary>The user's own sounds on the pen.</summary>
     public IReadOnlyList<Core.Sounds.PenSound> Sounds => HasContent ? _content!.Sounds : [];
+
+    /// <summary>Files a transfer is going to change, or has changed since the pen was read.</summary>
+    public IReadOnlySet<string> BusyFiles =>
+        PendingHere().Select(FileOf).OfType<string>().Concat(_changedFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The one file the job is about; an upload is about a book.</summary>
+    internal static string? FileOf(TransferJob job) => job.Sound?.PenPath ?? job.Target?.FileName ?? job.Source?.FileName;
 
     /// <summary>Lets go of the files on the pen (a sound may be playing).</summary>
     public Func<Task>? BeforeEject { get; set; }
@@ -277,11 +286,10 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         if (shownPen && job is { State: TransferState.Done, Target: { } target } && FileNamed(target.FileName) is { } gone)
             foreach (var key in gone.CurrentBookKeys)
                 if (FilesOf(key).All(f => f == gone)) _currentBookKeys.Remove(key);
+        var reads = shownPen && job is { IsFinished: true, HasChangedPen: true };
+        if (reads && FileOf(job) is { } changed) _changedFiles.Add(changed);
         RaiseChanged();
-        // Show the new content (and its match) once files were written to or removed from the displayed pen; that may have
-        // happened before a failure as well.
-        var penChanged = job.HasTouchedPen && (!job.AlreadyPresent || job.Backups.Count > 0);
-        if (shownPen && job.IsFinished && penChanged) _ = LoadAsync(SelectedPen!);
+        if (reads) _ = LoadAsync(SelectedPen!); // shows the new content and its match
     }
 
     /// <summary>Whether this system can eject a pen from the app at all.</summary>
@@ -547,6 +555,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             if (version != _loadVersion) return; // a newer load or a disconnect superseded this one
 
             _content = content;
+            _changedFiles.Clear();
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
             // Unchanged files keep their row with its title and cover, so that a reload after a transfer does not blink.
             var known = _filesRoot == pen.Root ? _allFiles.ToDictionary(f => f.File) : [];
@@ -649,6 +658,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         CancelMatching();
         ForgetMatches();
         _content = null;
+        _changedFiles.Clear();
         _allFiles = [];
         SetStatus(() => "");
         ApplyFilter();
@@ -665,6 +675,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         CancelMatching();
         ForgetMatches();
         _content = null;
+        _changedFiles.Clear();
         _allFiles = [];
         CapacityText = "";
         UsedPercent = 0;

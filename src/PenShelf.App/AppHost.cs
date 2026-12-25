@@ -160,9 +160,12 @@ public sealed class AppHost : IAsyncDisposable
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>
     public static AppHost Create(AppHostOptions options, Func<TopLevel?> mainWindow) => new(options, mainWindow);
 
-    private void ShowAbout() =>
+    private void ShowAbout()
+    {
+        if (_overlay.IsOpen) return; // it could be a recording that is not saved yet
         _overlay.ShowPanel(new AboutViewModel(MainViewModel.Update, _paths.Root, _launcher, _shell,
             () => ShowProblemReport(ProblemReportKind.UserReport), _overlay.ClosePanel));
+    }
 
     /// <summary>Shows the problem report as a panel over the main window; a fresh report unless one is given.</summary>
     public void ShowProblemReport(ProblemReportKind kind, string? report = null) =>

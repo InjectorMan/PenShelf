@@ -225,6 +225,12 @@
   <data name="SoundUpload" xml:space="preserve"><value>Wgraj do pióra</value></data>
   <data name="SoundUnreadable" xml:space="preserve"><value>Nie można odczytać tego pliku. Spróbuj nagrania z Dyktafonu, MP3, M4A albo WAV.</value></data>
   <data name="SoundNoEncoder" xml:space="preserve"><value>Na naklejkę można wgrać każdy dźwięk, ale bez programu ffmpeg nie da się go zamienić na MP3. Wybierz naklejkę albo plik, który już jest MP3.</value></data>
+  <data name="SoundWaitsForPen" xml:space="preserve"><value>Pióro zostało odłączone. Dźwięk poczeka tutaj, aż podłączysz je ponownie.</value></data>
+  <data name="SoundNotMade" xml:space="preserve"><value>Nie udało się przygotować pliku dla pióra. Spróbuj ponownie albo wybierz inne miejsce.</value></data>
+  <data name="SoundInterrupted" xml:space="preserve"><value>Mikrofon przestał nagrywać. Posłuchaj, czy wszystko się nagrało.</value></data>
+  <data name="RecordingLeaveTitle" xml:space="preserve"><value>Odrzucić nagranie?</value></data>
+  <data name="RecordingLeaveText" xml:space="preserve"><value>Nie ma go jeszcze w piórze i nie da się go odzyskać.</value></data>
+  <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Odrzuć</value></data>
   <data name="SoundNoMedia" xml:space="preserve"><value>Ta edycja systemu Windows nie ma funkcji multimedialnych. W Ustawieniach, wśród funkcji opcjonalnych, dodaj Media Feature Pack.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Pliki dźwiękowe</value></data>
   <data name="SoundRecord" xml:space="preserve"><value>Nagraj</value></data>
