@@ -4,6 +4,7 @@ using PenShelf.Core;
 using Serilog;
 using Serilog.Events;
 using Serilog.Extensions.Logging;
+using Serilog.Formatting.Display;
 
 namespace PenShelf.App.Diagnostics;
 
@@ -14,6 +15,8 @@ namespace PenShelf.App.Diagnostics;
 public static class AppLog
 {
     public const string FilePrefix = "penshelf-";
+    public const string OutputTemplate =
+        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
     private const long MaxFileBytes = 5 * 1024 * 1024;
 
     /// <summary>Loggers for the app and the core; a null factory until <see cref="Start"/> runs (previewer, tests).</summary>
@@ -39,15 +42,14 @@ public static class AppLog
             .MinimumLevel.Is(args.Contains("--verbose") ? LogEventLevel.Debug : LogEventLevel.Information)
             .MinimumLevel.Override("System.Net.Http", LogEventLevel.Warning)
             .WriteTo.File(
+                new PrivateNames.Formatter(new MessageTemplateTextFormatter(OutputTemplate)),
                 Path.Combine(dir, FilePrefix + ".log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7,
                 fileSizeLimitBytes: MaxFileBytes,
                 rollOnFileSizeLimit: true,
                 // A second running instance must not fail on the locked file.
-                shared: true,
-                outputTemplate:
-                "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+                shared: true)
             .CreateLogger();
 
         Directory = dir;

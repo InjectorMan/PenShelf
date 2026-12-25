@@ -516,7 +516,7 @@ public sealed class TransferQueue : IAsyncDisposable
 
     /// <summary>
     /// The log may be sent with a problem report, so it must not tell what the user calls their own sounds. The file of
-    /// a song is named after its title.
+    /// a song is named after its title; the errors of the system contain it too, but there the log of the app hides it.
     /// </summary>
     private static string NameForLog(TransferJob job)
     {
