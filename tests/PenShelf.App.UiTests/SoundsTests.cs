@@ -836,8 +836,16 @@ public sealed class SoundsTests
         await ui.WaitUntil(() => ui.BackupRows().Count == 1, "backup listed");
         Assert.False(Named<Button>(ui, "DeleteAllButton").IsEffectivelyEnabled);
 
+        // One that nothing waits for can go, but not when it is to be restored.
+        var row = ui.BackupRows().Single();
+        Assert.True(WithClass(row, "icon").IsEffectivelyEnabled);
+        ui.Click(ui.ButtonWithText("Obnovit", row));
+        await ui.WaitUntil(() => !WithClass(row, "icon").IsEffectivelyEnabled, "needed");
+        Assert.Equal("Tuhle zálohu teď potřebuje přenos do tužky.", ToolTip.GetTip(WithClass(row, "icon")));
+
         ui.Host.MainViewModel.Transfers.CancelCurrentCommand.Execute(null);
         await ui.WaitUntil(() => Named<Button>(ui, "DeleteAllButton").IsEffectivelyEnabled, "possible again");
+        Assert.True(WithClass(row, "icon").IsEffectivelyEnabled);
     }
 
     [AvaloniaFact]

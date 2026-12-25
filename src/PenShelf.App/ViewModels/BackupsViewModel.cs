@@ -89,10 +89,14 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     internal void Restore(BackupItemViewModel item) => _pen.Restore(item.Entry);
 
+    /// <summary>Not the one a transfer is just working with: it may be the only copy of the file.</summary>
+    internal bool CanDelete(BackupItemViewModel item) => !_pen.NeedsBackup(item.Entry);
+
     internal async Task DeleteAsync(BackupItemViewModel item)
     {
         if (await _overlay.ConfirmAsync(Loc.Get("DeleteBackupConfirmTitle"),
-                Loc.Format("DeleteBackupConfirmText", item.Title), Loc.Get("DeleteBackup"), destructive: true))
+                Loc.Format("DeleteBackupConfirmText", item.Title), Loc.Get("DeleteBackup"), destructive: true)
+            && CanDelete(item))
             _store.Delete(item.Entry.Id);
     }
 
@@ -119,7 +123,7 @@ public sealed partial class BackupsViewModel : ObservableObject
         OnPropertyChanged(nameof(DeleteAllTip));
         OnPropertyChanged(nameof(RestoreHint));
         OnPropertyChanged(nameof(HasRestoreHint));
-        foreach (var item in Items) item.RestoreCommand.NotifyCanExecuteChanged();
+        foreach (var item in Items) item.RefreshActions();
     }
 }
 
@@ -198,6 +202,7 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
         OnPropertyChanged(nameof(AccessibleName));
         OnPropertyChanged(nameof(RestoreName));
         OnPropertyChanged(nameof(DeleteName));
+        OnPropertyChanged(nameof(DeleteTip));
     }
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
@@ -205,6 +210,18 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
 
     private bool CanRestore() => owner.CanRestore;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDelete))]
     private Task DeleteAsync() => owner.DeleteAsync(this);
+
+    private bool CanDelete() => owner.CanDelete(this);
+
+    public string DeleteTip => Loc.Get(CanDelete() ? "DeleteBackup" : "BackupInUse");
+
+    /// <summary>The pen or the transfers changed.</summary>
+    internal void RefreshActions()
+    {
+        RestoreCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(DeleteTip));
+    }
 }

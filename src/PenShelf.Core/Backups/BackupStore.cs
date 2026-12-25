@@ -193,11 +193,33 @@ public sealed class BackupStore
             _entries = File.Exists(_indexFile) ? ReadIndex() : [];
             _entries.RemoveAll(e => e is null || !PenWriter.IsSafePenPath(e.FileName) || !IsId(e.Id));
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException ex)
+        {
+            _log.LogError(ex, "Backup index is damaged; {Count} backups are known from before", _entries.Count);
+            SetIndexAside();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogWarning(ex, "Backup index is unreadable; {Count} backups are known from before", _entries.Count);
         }
         return _entries;
+    }
+
+    /// <summary>
+    /// The next backup would write a new index over the damaged one. The copies are still in the folder, and what is left of
+    /// the index says what they are.
+    /// </summary>
+    private void SetIndexAside()
+    {
+        try
+        {
+            File.Move(_indexFile, Path.Combine(_dir, $"index-damaged-{_time.GetUtcNow():yyyyMMdd-HHmmss}.json"), overwrite: true);
+            if (_entries.Count > 0) Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "The damaged index could not be set aside");
+        }
     }
 
     private List<BackupEntry> ReadIndex()
@@ -213,7 +235,11 @@ public sealed class BackupStore
     {
         Directory.CreateDirectory(_dir);
         var tmp = _indexFile + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, JsonOptions));
+        using (var stream = File.Create(tmp))
+        {
+            JsonSerializer.Serialize(stream, _entries, JsonOptions);
+            stream.Flush(flushToDisk: true); // a power failure could leave an empty file under the new name
+        }
         File.Move(tmp, _indexFile, overwrite: true);
     }
 

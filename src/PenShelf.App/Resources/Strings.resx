@@ -271,5 +271,6 @@
   <data name="BackupsDeleteAllText" xml:space="preserve"><value>Trvale se smažou všechny zálohy z tohoto počítače. Je jich {0}, celkem {1}. Vrátit to nepůjde.</value></data>
   <data name="BackupsDeleteAllSounds" xml:space="preserve"><value>Pozor, jsou mezi nimi i vaše vlastní zvuky ({0}). Ty na rozdíl od knížek znovu stáhnout nejde.</value></data>
   <data name="BackupsDeleteAllConfirm" xml:space="preserve"><value>Smazat vše</value></data>
+  <data name="BackupInUse" xml:space="preserve"><value>Tuhle zálohu teď potřebuje přenos do tužky.</value></data>
   <data name="BackupsBusy" xml:space="preserve"><value>Tužka teď pracuje. Smazat všechny zálohy půjde, jakmile skončí.</value></data>
 </root>

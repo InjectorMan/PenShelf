@@ -197,6 +197,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>No transfer waits or runs, so nothing needs the backups right now.</summary>
     public bool IsIdle => _transfers.Pending.Count == 0;
 
+    public bool NeedsBackup(BackupEntry backup) => _transfers.NeedsBackup(backup.Id);
+
     /// <summary>A pen is selected, so a backup can be written to it.</summary>
     public bool CanRestore => SelectedPen is not null;
 

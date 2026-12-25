@@ -204,6 +204,43 @@ public sealed class BackupTests : IDisposable
 
         Assert.Empty(store.List());
         Assert.True(File.Exists(store.PathOf(entry))); // a damaged index never deletes a recent copy
+
+        // The next backup does not write over what is left of it.
+        await store.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+        Assert.Single(store.List());
+        Assert.Equal("{ not json", File.ReadAllText(Assert.Single(Directory.GetFiles(_paths.BackupsDirectory, "index-damaged-*.json"))));
+    }
+
+    [Fact]
+    public async Task DamagedIndex_IsWrittenAgain_FromWhatTheRunningAppKnows()
+    {
+        OnPen("a.bnl", Data(1));
+        var store = Store();
+        var entry = await store.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+        File.WriteAllText(Path.Combine(_paths.BackupsDirectory, "index.json"), "");
+
+        Assert.Equal([entry], store.List());
+        Assert.Equal([entry], Store().List());
+    }
+
+    [Fact]
+    public async Task ABackup_IsNeeded_WhileARestoreWaitsForItsTurn()
+    {
+        OnPen("a.bnl", Data(1));
+        OnPen("b.bnl", Data(2));
+        var (queue, store, _) = Queue();
+        await using var _q = queue;
+        var (a, b) = (await store.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None),
+            await store.CreateAsync(_pen, "b.bnl", Deleted, null, CancellationToken.None));
+        var gate = new ManualResetEventSlim();
+        queue.JobChanged += (_, j) => { if (j.State == TransferState.Copying) gate.Wait(); };
+
+        var restore = queue.EnqueueRestore(_drive, a)!;
+        Assert.Equal((true, false), (queue.NeedsBackup(a.Id), queue.NeedsBackup(b.Id)));
+        gate.Set();
+        await Finished(restore);
+        for (var i = 0; i < 100 && queue.NeedsBackup(a.Id); i++) await Task.Delay(10);
+        Assert.False(queue.NeedsBackup(a.Id));
     }
 
     [Fact]

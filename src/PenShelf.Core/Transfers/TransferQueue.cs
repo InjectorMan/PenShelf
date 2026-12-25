@@ -149,6 +149,12 @@ public sealed class TransferJob
         lock (_backups) _backups.Add(entry);
     }
 
+    /// <summary>The file is still on the pen, so nothing needs the copy any more.</summary>
+    internal void ForgetBackup(BackupEntry entry)
+    {
+        lock (_backups) _backups.Remove(entry);
+    }
+
     internal static TransferJob ForUpload(Book book, PenDrive pen, IReadOnlyList<PenFileRef> replaces) =>
         new(TransferKind.Upload, pen, book.Title, book.TotalSize) { Book = book, Replaces = replaces };
 
@@ -228,6 +234,12 @@ public sealed class TransferQueue : IAsyncDisposable
         lock (_lock)
             return _pending.Any(j => j.Pen.Root == penRoot && TouchedFiles(j)
                 .Contains(fileName, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A job is going to read the backup, or may have to put it back; it must not be deleted now.</summary>
+    public bool NeedsBackup(string id)
+    {
+        lock (_lock) return _pending.Any(j => j.Source?.Id == id || j.Backups.Any(b => b.Id == id));
     }
 
     private static IEnumerable<string> TouchedFiles(TransferJob job) => job.Kind switch
@@ -574,7 +586,7 @@ public sealed class TransferQueue : IAsyncDisposable
         }
         catch
         {
-            _backups!.Delete(copies.Select(c => c.Id).ToList()); // the files are still on the pen
+            foreach (var copy in copies) DropCopy(job, copy);
             throw;
         }
         foreach (var copy in copies) await RemoveAsync(job, copy).ConfigureAwait(false);
@@ -607,13 +619,18 @@ public sealed class TransferQueue : IAsyncDisposable
     private async Task NameAsync(TransferJob job, CancellationToken ct)
     {
         var file = job.Target!;
-        Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
-        var backup = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
-            new BackupInfo(file.Title, job.Pen.Label, BackupReason.Replaced), Progress(job), ct).ConfigureAwait(false);
-
+        var backup = await BackUpAsync(job, file, BackupReason.Replaced, ct).ConfigureAwait(false)
+            ?? throw new FileNotFoundException($"'{file.FileName}' is not on the pen any more.");
         Set(job, TransferState.Verifying, 0);
         await _writer.NameSoundAsync(job.Pen.Root, file.FileName, job.NewName!, CancellationToken.None).ConfigureAwait(false);
-        _backups.Delete(backup.Id);
+        DropCopy(job, backup);
+    }
+
+    /// <summary>The file it was made of is on the pen as it should be.</summary>
+    private void DropCopy(TransferJob job, BackupEntry copy)
+    {
+        job.ForgetBackup(copy);
+        _backups!.Delete(copy.Id);
     }
 
     private async Task WriteSoundAsync(TransferJob job, CancellationToken ct)
@@ -704,14 +721,15 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         if (Directory.Exists(job.Pen.Root) && !File.Exists(Path.Combine(job.Pen.Root, file.FileName))) return null;
         Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
-        return await _backups!.CreateAsync(job.Pen.Root, file.FileName,
+        var copy = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);
+        job.AddBackup(copy);
+        return copy;
     }
 
     /// <summary>Not cancelable: the verified copy exists, and deleting is a single quick step.</summary>
     private async Task RemoveAsync(TransferJob job, BackupEntry copy)
     {
-        job.AddBackup(copy);
         Set(job, TransferState.Deleting, 0);
         await _writer.DeleteAsync(job.Pen.Root, copy.FileName, CancellationToken.None).ConfigureAwait(false);
     }

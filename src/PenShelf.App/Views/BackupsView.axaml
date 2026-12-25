@@ -60,7 +60,7 @@
                         VerticalAlignment="Center" />
                 <Button Grid.Column="3" Classes="icon" Margin="6,0,0,0" Command="{Binding DeleteCommand}"
                         AutomationProperties.Name="{Binding DeleteName}"
-                        ToolTip.Tip="{loc:Tr DeleteBackup}" AutomationProperties.AcceleratorKey="Delete">
+                        ToolTip.Tip="{Binding DeleteTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.AcceleratorKey="Delete">
                   <Path Data="M1,3.6 H13 M5,3.6 V1.6 H9 V3.6 M2.6,3.6 L3.4,13 H10.6 L11.4,3.6 M5.7,6.2 V10.4 M8.3,6.2 V10.4" />
                 </Button>
               </Grid>
