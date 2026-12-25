@@ -109,7 +109,7 @@ public sealed class SmallWindowTests
     }
 
     private static Task<bool> AskAsync(UiSession ui) => ui.Host.MainViewModel.Overlay.ConfirmAsync(Loc.Get("BackupsDeleteAllTitle"),
-        Loc.Format("BackupsDeleteAllText", 12, "1,5 GB") + " " + Loc.Format("BackupsDeleteAllSounds", 3), Loc.Get("BackupsDeleteAllConfirm"), true);
+        Loc.Format("BackupsDeleteAllText", 12, "1,5 GB") + " " + Loc.Format("BackupsDeleteAllSounds", 3) + " " + Loc.Format("BackupsDeleteAllSounds", 3), Loc.Get("BackupsDeleteAllConfirm"), true);
 
     /// <summary>The question says at its end that the user's own recordings are among the backups.</summary>
     [AvaloniaTheory]

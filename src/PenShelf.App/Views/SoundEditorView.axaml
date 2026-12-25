@@ -12,7 +12,13 @@
     </Style>
     <!-- What has happened to the recording must be seen at once, together with the name that has the focus. -->
     <Style Selector="Window.small StackPanel#Form">
-      <Setter Property="Spacing" Value="8" />
+      <Setter Property="Spacing" Value="6" />
+    </Style>
+    <Style Selector="views|HeaderPanel#Buttons">
+      <Setter Property="Margin" Value="0,16,0,0" />
+    </Style>
+    <Style Selector="Window.small views|HeaderPanel#Buttons">
+      <Setter Property="Margin" Value="0,10,0,0" />
     </Style>
     <Style Selector="Window.small StackPanel#Form.warns TextBlock.h2">
       <Setter Property="IsVisible" Value="False" />
@@ -62,7 +68,7 @@
                   IsVisible="{Binding CanPrepareAgain}" />
         </StackPanel>
       </ScrollViewer>
-      <views:HeaderPanel Grid.Row="1" RowSpacing="8" Margin="0,16,0,0">
+      <views:HeaderPanel Name="Buttons" Grid.Row="1" RowSpacing="8">
         <Button Name="AgainButton" Classes="quiet" Content="{loc:Tr SoundRecordAgain}" Command="{Binding RecordAgainCommand}"
                 IsVisible="{Binding IsRecording}" />
         <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />

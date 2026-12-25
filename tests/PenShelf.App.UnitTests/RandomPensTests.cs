@@ -359,7 +359,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             {
                 if (pen.Mount is not { } mount) return;
                 lock (_drives.Roots) _drives.Roots.Remove(mount);
-                Directory.Move(mount, pen.Home);
+                Cable.Unplug(mount, pen.Home);
                 for (var i = 0; i < 10; i++)
                     try
                     {
@@ -703,7 +703,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             lock (_lock)
             {
                 File.Delete(mount);
-                Directory.Move(pen.Home, mount);
+                Cable.PlugIn(pen.Home, mount);
                 pen.Mount = mount;
                 lock (_drives.Roots) _drives.Roots.Add(mount);
             }

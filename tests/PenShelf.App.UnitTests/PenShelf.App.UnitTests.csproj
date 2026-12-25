@@ -21,6 +21,8 @@
     <None Include="Sounds\tone.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Using Include="Xunit" />
+    <Using Include="PenShelf.Tests" />
   </ItemGroup>
 </Project>

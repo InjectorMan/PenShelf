@@ -59,7 +59,8 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         {
             (_random, _kind, _dir, _pen) = (new Random(seed), (Kind)(seed % 6), dir, Path.Combine(dir, "pen"));
             _log.Add($"{_kind}, seed {seed}");
-            Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+            Directory.CreateDirectory(Path.Combine(Away, "Rec"));
+            Cable.PlugIn(Away, _pen);
             _stranger = Data(500);
             string[] names = _kind switch
             {
@@ -143,14 +144,14 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         private void Unplug()
         {
             _isUnplugged = true;
-            Directory.Move(_pen, Away);
+            Cable.Unplug(_pen, Away);
         }
 
         private void PlugIn()
         {
             if (!_isUnplugged) return;
             if (_isReplaced) Directory.Delete(_pen, recursive: true);
-            Directory.Move(Away, _pen);
+            Cable.PlugIn(Away, _pen);
             (_isUnplugged, _isReplaced) = (false, false);
             _drive = _drive with { Connection = _drive.Connection + 1 };
             _queue.EndWithoutPen([_drive]);

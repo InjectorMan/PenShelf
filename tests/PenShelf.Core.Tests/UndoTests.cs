@@ -24,8 +24,13 @@ public sealed class UndoTests : IDisposable
     {
         _store = new BackupStore(new AppPaths(Path.Combine(_dir, "app")), freeSpace: _ => long.MaxValue);
         _drive = new PenDrive(Path.Combine(_dir, "pen"), "ALBI", 1000, 1000) { Connection = 1 };
-        Directory.CreateDirectory(OnPen("Rec"));
+        Directory.CreateDirectory(Path.Combine(Away, "Rec"));
+        PlugIn();
     }
+
+    private string Away => _drive.Root + "-away";
+    private void PlugIn() => Cable.PlugIn(Away, _drive.Root);
+    private void Unplug() => Cable.Unplug(_drive.Root, Away);
 
     public void Dispose()
     {
@@ -159,7 +164,7 @@ public sealed class UndoTests : IDisposable
         {
             if (where == "writing of b.bnl" && isUnplugged)
             {
-                Directory.Move(_drive.Root, _drive.Root + "-away");
+                Unplug();
                 throw new PenUnavailableException("unplugged");
             }
             if (where == "writing of b.bnl" && cancels) queue.CancelAll();
@@ -170,7 +175,7 @@ public sealed class UndoTests : IDisposable
         isUnplugged = true;
         var undo = await UndoAsync(queue, update);
         Assert.Equal((TransferError.PenGone, true), (undo.Error, undo.HasLostOld));
-        Directory.Move(_drive.Root + "-away", _drive.Root);
+        PlugIn();
         Assert.Equal("a.bnl=oldA b.bnl=newB", Content());
 
         (isUnplugged, cancels) = (false, true);
@@ -311,11 +316,13 @@ public sealed class UndoTests : IDisposable
     [Fact]
     public async Task NothingIsDeletedFromAnotherPen_ThatHasJustTakenThePlace()
     {
+        var isExchanged = false;
         TransferQueue queue = null!;
         var writer = new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
         {
-            if (where != "the end of deleting of old1.bnl" || Directory.Exists(_drive.Root + "-away")) return;
-            Directory.Move(_drive.Root, _drive.Root + "-away");
+            if (where != "the end of deleting of old1.bnl" || isExchanged) return;
+            isExchanged = true;
+            Unplug();
             Directory.CreateDirectory(_drive.Root);
             Put("old2.bnl", OldB);
             queue.EndWithoutPen([_drive with { Connection = 2 }]);
@@ -346,7 +353,7 @@ public sealed class UndoTests : IDisposable
         {
             if (attempt == 1 && where == "naming of b.bnl")
             {
-                Directory.Move(_drive.Root, _drive.Root + "-away");
+                Unplug();
                 throw new PenUnavailableException("unplugged");
             }
             if (attempt == 2 && isCanceled && where == "writing of b.bnl") queue.CancelAll();
@@ -357,7 +364,7 @@ public sealed class UndoTests : IDisposable
         Put("a.bnl", NewA);
         var first = await EndAsync(queue, queue.Enqueue(Both, _drive, [new PenFileRef("jina.bnl", "Kniha", OldA.Length)]));
         Assert.True(first.HasLostOld);
-        Directory.Move(_drive.Root + "-away", _drive.Root);
+        PlugIn();
         attempt = 2;
 
         var second = await EndAsync(queue, queue.EnqueueAgain(first, _drive));
@@ -381,14 +388,14 @@ public sealed class UndoTests : IDisposable
             if (attempt == 2) queue.CancelAll();
             else
             {
-                Directory.Move(_drive.Root, _drive.Root + "-away");
+                Unplug();
                 throw new PenUnavailableException("unplugged");
             }
         });
         queue = Queue(writer, BothFiles);
         await using var _q = queue;
         var first = await EndAsync(queue, queue.Enqueue(Both, _drive));
-        Directory.Move(_drive.Root + "-away", _drive.Root);
+        PlugIn();
         Assert.Equal((TransferError.PenGone, "a.bnl=newA"), (first.Error, Content()));
         attempt = 2;
         if (isFromCard)
@@ -413,11 +420,11 @@ public sealed class UndoTests : IDisposable
         await using var queue = Queue(new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
         {
             if (where != "writing of b.bnl" || !isUnplugged) return;
-            Directory.Move(_drive.Root, _drive.Root + "-away");
+            Unplug();
             throw new PenUnavailableException("unplugged");
         }), BothFiles);
         var first = await EndAsync(queue, queue.Enqueue(Both, _drive));
-        Directory.Move(_drive.Root + "-away", _drive.Root);
+        PlugIn();
         isUnplugged = false;
         Put("a.bnl", OldA);
 
@@ -433,14 +440,14 @@ public sealed class UndoTests : IDisposable
         await using var queue = Queue(new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
         {
             if (where != "naming of a.bnl") return;
-            Directory.Move(_drive.Root, _drive.Root + "-away");
+            Unplug();
             throw new PenUnavailableException("unplugged");
         }), ("a.bnl", NewA));
         var pending = new List<bool>();
         Put("a.bnl", OldA);
         var book = BookOf("Kniha", ("a.bnl", NewA));
         var first = await EndAsync(queue, queue.Enqueue(book, _drive, [new PenFileRef("a.bnl", "Kniha", OldA.Length)]));
-        Directory.Move(_drive.Root + "-away", _drive.Root);
+        PlugIn();
         var plain = await EndAsync(queue, queue.EnqueueDelete(_drive, new PenFileRef("neni.bnl", "Jiná", 1), 1));
         Assert.Equal((false, false), (first.IsBetweenVersions, plain.IsBetweenVersions)); // over
 

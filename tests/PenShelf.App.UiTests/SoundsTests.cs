@@ -1089,11 +1089,13 @@ public sealed class SoundsTests
         await using var ui = await StartAsync(nameof(QuickClicks_PlayOnlyTheLastSound));
         ui.Click(WithClass(Sticker(ui, 301), "play"));
         await ui.WaitUntil(() => ui.SoundTools.Playing is not null, "plays");
-        ui.SoundTools.TimeToStop = TimeSpan.FromMilliseconds(200);
+        var silence = new TaskCompletionSource();
+        ui.SoundTools.Silence = silence.Task;
 
         var (first, second) = (WithClass(Sticker(ui, 302), "play"), WithClass(Sticker(ui, 301), "play"));
         ui.Click(first);
         ui.Click(second); // before the first sound is silent
+        silence.SetResult();
         await ui.WaitUntil(() => ui.SoundTools.Played.Count == 2, "the last one plays");
         await ui.SettleAsync();
 

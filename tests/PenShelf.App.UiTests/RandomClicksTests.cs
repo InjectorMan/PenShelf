@@ -74,6 +74,7 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
                     _recordings[IdOf(length)] = $"{Path.GetFileName(FolderOf(pen))} {number}";
                 }
             }
+            foreach (var pen in _pens) Directory.Move(FolderOf(pen), AwayOf(pen));
             await PlugAsync(0);
             if (_random.Next(2) == 0) await PlugAsync(1);
             ui.Show(AppPage.Sounds);
@@ -106,14 +107,14 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
 
         private async Task PlugAsync(int i)
         {
-            if (Directory.Exists(AwayOf(_pens[i]))) Directory.Move(AwayOf(_pens[i]), FolderOf(_pens[i]));
+            Cable.PlugIn(AwayOf(_pens[i]), FolderOf(_pens[i]));
             _isPlugged[i] = true;
             await _ui.ConnectAsync(_pens[i]);
         }
 
         private async Task UnplugAsync(int i)
         {
-            Directory.Move(FolderOf(_pens[i]), AwayOf(_pens[i]));
+            Cable.Unplug(FolderOf(_pens[i]), AwayOf(_pens[i]));
             _isPlugged[i] = false;
             // The running write may notice before the watcher does.
             for (var k = _random.Next(6); k > 0; k--)

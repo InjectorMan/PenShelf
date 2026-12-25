@@ -26,6 +26,8 @@ public sealed class FakeSoundTools : ISoundTools
 
     /// <summary>How long it takes to let go of the file after it is stopped.</summary>
     public TimeSpan TimeToStop { get; set; }
+    /// <summary>A sound that was stopped is not silent until this completes.</summary>
+    public Task Silence { get; set; } = Task.CompletedTask;
 
     /// <summary>The sound that is playing reaches its end.</summary>
     public void EndOfSound() => _end.TrySetResult();
@@ -59,6 +61,7 @@ public sealed class FakeSoundTools : ISoundTools
         }
         finally
         {
+            await Silence;
             if (TimeToStop > TimeSpan.Zero) await Task.Delay(TimeToStop, CancellationToken.None);
             Playing = null;
         }

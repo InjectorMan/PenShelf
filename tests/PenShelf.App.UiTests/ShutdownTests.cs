@@ -64,7 +64,13 @@ public sealed class ShutdownTests
         await ui.WaitUntil(() => ui.Dialog is null, "stays");
         Assert.True(transfers.HasActive);
 
-        Assert.False(ui.CloseWindow(WindowCloseReason.ApplicationShutdown)); // quitting from the menu of a Mac
+        // Quitting from the menu of a Mac. In Windows it is somebody signing out, and that does not wait for an answer.
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(ui.CloseWindow(WindowCloseReason.ApplicationShutdown));
+            return;
+        }
+        Assert.False(ui.CloseWindow(WindowCloseReason.ApplicationShutdown));
         await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
         ui.ConfirmDialog(confirm: true);
         await ui.WaitUntil(() => closed, "closed by itself");

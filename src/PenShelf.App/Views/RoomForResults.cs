@@ -14,6 +14,8 @@ public sealed class RoomForResults : Decorator
 {
     /// <summary>Between the panel and the results.</summary>
     private const double Gap = 8;
+    /// <summary>What a panel that does not fit keeps of its margin.</summary>
+    private const double SmallestMargin = 8;
     /// <summary>With less than that a panel is of no use.</summary>
     private const double SmallestPanel = 230;
 
@@ -68,9 +70,12 @@ public sealed class RoomForResults : Decorator
         var needed = child.DesiredSize.Height;
         // The bottom margin of the panel is empty, so the results may be over it.
         var bottom = ResultsHeight > 0 ? availableSize.Height - ResultsHeight - Gap + PanelMargin : availableSize.Height;
-        if (!_isPlaced) _top = Math.Max(0, Math.Min((availableSize.Height - needed) / 2, bottom - needed));
+        // The text is higher in some systems and languages. Before anything is cut off, the panel takes the most of its margin as well.
+        var margin = Math.Clamp(ResultsHeight > 0 ? needed - bottom : (needed - bottom) / 2, 0, Math.Max(0, PanelMargin - SmallestMargin));
+        if (ResultsHeight <= 0) bottom += margin;
+        if (!_isPlaced) _top = Math.Max(-margin, Math.Min((availableSize.Height - needed) / 2, bottom - needed));
         // It says more than before, e.g. what is wrong. That must be seen, so it takes also the room above it when there is not enough below.
-        else if (needed > _needed + 1) _top = Math.Max(0, Math.Min(_top, bottom - needed));
+        else if (needed > _needed + 1) _top = Math.Max(-margin, Math.Min(_top, bottom - needed));
         _needed = needed;
         _height = Math.Min(needed, Math.Max(0, bottom - _top));
         if (_height < needed) child.Measure(availableSize.WithHeight(_height));

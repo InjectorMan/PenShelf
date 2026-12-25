@@ -19,6 +19,8 @@
     <ProjectReference Include="..\..\src\PenShelf.App\PenShelf.App.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Using Include="Xunit" />
+    <Using Include="PenShelf.Tests" />
   </ItemGroup>
 </Project>

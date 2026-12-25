@@ -30,6 +30,8 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 - All test projects use **xunit v3**, which Avalonia.Headless requires. They are `OutputType Exe` and suppress `xUnit1051`.
 - UI tests go through `UiSession`. It starts `AppHost` with fakes (`FakeServer` serving `TestCatalog`, `FakePen` folders, `FakeDriveProvider`, optional `TimeProvider`) and clicks, types and waits like a user would.
 - `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
+- Folders that stand for pens are unplugged with `Cable` (`tests/Shared`): Windows does not rename a folder with an open file in it.
+- Text is higher in Windows (Segoe UI) than in the fonts of most Linux systems. Do not test exact sizes of texts; after layout changes run the UI tests also with a high font, e.g. Noto Sans as the default one.
 - UI tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global; in the unit tests only `LocTests` runs alone.
 - `RandomFaultsTests` (one transfer and its "Undo"), `RandomPensTests` (two pens, many transfers, "Try again") and `RandomClicksTests` (the user's recordings) try random accidents and check that nothing disappears without a word. A few of them run every time; after a change of the queue, of the failed jobs or of the recordings run thousands, see their remarks.
 - Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
