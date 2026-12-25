@@ -132,6 +132,33 @@ public sealed class TransferTests : IDisposable
         Assert.Empty(Directory.GetFiles(_paths.BooksDirectory));
     }
 
+    [Fact]
+    public async Task Store_DownloadThatStandsStill_CountsAsFailed()
+    {
+        var data = Data(4, 200_000);
+        var file = FileFor("kniha.bnl", data, "https://mirror.test/kniha.bnl");
+        var server = new Server(r => r.RequestUri!.Host == "mirror.test" ? Ok(data)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StuckStream()) });
+        var store = new BookStore(new HttpClient(server), _paths, patience: TimeSpan.FromMilliseconds(100));
+
+        var path = await store.GetAsync(file, null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(data, File.ReadAllBytes(path)); // from the other address
+        Assert.Empty(Directory.GetFiles(_paths.BooksDirectory, "*.part"));
+        await Assert.ThrowsAsync<DownloadFailedException>(() =>
+            store.GetAsync(FileFor("jina.bnl", Data(5, 10)), null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    /// <summary>A connection that was lost without anybody noticing: the next bytes never come.</summary>
+    private sealed class StuckStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return 0;
+        }
+    }
+
     /// <summary>Endless stream that cancels the token after a number of bytes.</summary>
     private sealed class CancelingStream(CancellationTokenSource cts, int cancelAfter) : Stream
     {

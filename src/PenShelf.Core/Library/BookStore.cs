@@ -17,9 +17,14 @@ public interface IBookDownloader
 /// Local library of downloaded books (AppPaths.BooksDirectory). Files are stored as "&lt;sha256&gt;.bnl", so a book is
 /// downloaded once and reused for every pen, and identical files of different books share one copy.
 /// </summary>
+/// <param name="patience">
+/// How long a download may stand still before it counts as failed. The time limit of <see cref="HttpClient"/> ends with
+/// the headers, so without this a lost connection would hold up the whole queue for good.
+/// </param>
 public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long?>? freeSpace = null,
-    ILogger? logger = null) : IBookDownloader
+    ILogger? logger = null, TimeSpan? patience = null) : IBookDownloader
 {
+    private readonly TimeSpan _patience = patience ?? TimeSpan.FromMinutes(1);
     private readonly ILogger _log = logger ?? NullLogger.Instance;
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
 
@@ -56,8 +61,8 @@ public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long
                 _log.LogInformation("Downloaded {File} ({Size} B) from {Url}", file.FileName, size, url);
                 return path;
             }
-            // TaskCanceledException without our token being canceled is an HTTP timeout, i.e. a failed download.
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException
+            // Canceled, but not with our token: a timeout, i.e. a failed download.
+            catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException
                                        && !ct.IsCancellationRequested)
             {
                 _log.LogWarning(ex, "Download of {File} from {Url} failed", file.FileName, url);
@@ -78,14 +83,17 @@ public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long
             response.EnsureSuccessStatusCode();
 
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using var stalled = CancellationTokenSource.CreateLinkedTokenSource(ct);
             long total = 0;
             await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
             await using (var target = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
             {
                 var buffer = new byte[1 << 16];
-                int read;
-                while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                while (true)
                 {
+                    stalled.CancelAfter(_patience);
+                    var read = await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false);
+                    if (read == 0) break;
                     await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                     hash.AppendData(buffer, 0, read);
                     total += read;
