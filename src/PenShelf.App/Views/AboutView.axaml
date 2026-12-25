@@ -3,9 +3,9 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.AboutView"
-             x:DataType="vm:AboutViewModel">
-  <!-- MaxWidth, not Width: at 200 % zoom the window is narrower than the panel. -->
-  <Border Classes="dialog" MaxWidth="560" AutomationProperties.Name="{loc:Tr AboutTitle}">
+             x:DataType="vm:AboutViewModel"
+             AutomationProperties.Name="{loc:Tr AboutTitle}">
+  <Border Classes="dialog" MaxWidth="560">
     <!-- The bottom buttons come last, so that Tab follows what is on screen. -->
     <Grid RowDefinitions="*,Auto">
       <ScrollViewer>

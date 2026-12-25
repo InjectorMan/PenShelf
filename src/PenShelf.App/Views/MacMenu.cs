@@ -64,7 +64,7 @@ public static class MacMenu
                 Entry("PenPanelTitle", vm.ShowPenCommand, Key.D2),
                 Entry("SoundsTitle", vm.ShowSoundsCommand, Key.D3),
                 new NativeMenuItemSeparator(),
-                Entry("RefreshButton", vm.RefreshAllCommand, Key.R),
+                Entry("RefreshButton", vm.RefreshOrRestoreCommand, Key.R),
                 new NativeMenuItemSeparator(),
                 Entry("MenuZoomIn", vm.ZoomInCommand, Key.OemPlus),
                 Entry("MenuZoomOut", vm.ZoomOutCommand, Key.OemMinus),

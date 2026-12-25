@@ -4,8 +4,9 @@
              xmlns:loc="using:PenShelf.App.Localization"
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.SoundEditorView"
-             x:DataType="vm:SoundEditorViewModel">
-  <Border Classes="dialog" Width="440" AutomationProperties.Name="{Binding Heading}">
+             x:DataType="vm:SoundEditorViewModel"
+             AutomationProperties.Name="{Binding Heading}">
+  <Border Classes="dialog" MaxWidth="440" HorizontalAlignment="Stretch">
     <!-- The buttons stay in sight when the rest has to scroll (WCAG 1.4.4). -->
     <Grid RowDefinitions="*,Auto">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">

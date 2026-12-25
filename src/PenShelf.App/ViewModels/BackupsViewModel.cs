@@ -65,6 +65,9 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     private bool CanDeleteAll() => HasItems && _pen.IsIdle;
 
+    /// <summary>The keys of the list; those of a Mac are different.</summary>
+    public string KeysHint => Loc.Get(OperatingSystem.IsMacOS() ? "BackupsKeysHintMac" : "BackupsKeysHint");
+
     public string DeleteAllTip => Loc.Get(_pen.IsIdle ? "BackupsDeleteAll" : "BackupsBusy");
 
     public bool HasItems => Items.Count > 0;
@@ -107,6 +110,7 @@ public sealed partial class BackupsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasRestoreHint));
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(DeleteAllTip));
+        OnPropertyChanged(nameof(KeysHint));
         foreach (var item in Items) item.RefreshTexts();
     }
 

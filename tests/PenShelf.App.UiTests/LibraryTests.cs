@@ -285,6 +285,22 @@ public sealed class LibraryTests
         await ui.WaitUntil(() => ui.BackupsPanel is not null, "backups open");
         ui.PressKey(Key.Escape, PhysicalKey.Escape);
 
+        // ⌘R: refreshes, but in the backups it restores, as the hint there says.
+        var pen = ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234));
+        await ui.ConnectAsync(pen);
+        await ui.WaitUntil(() => ui.PenFileNames().Count == 1, "pen read");
+        await ui.Host.Backups.CreateAsync(pen.Root, "neznama.bnl", new Core.Backups.BackupInfo("Neznámá", "ALBI", Core.Backups.BackupReason.Deleted),
+            null, CancellationToken.None);
+        File.Delete(pen.PathOf("neznama.bnl"));
+        Item(bar[2], "Obnovit").Command!.Execute(null);
+        await ui.WaitUntil(() => ui.PenFileNames().Count == 0, "read again");
+        Item(bar[3], "Zálohy").Command!.Execute(null);
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "backup listed");
+        ui.Click(ui.BackupRows()[0]);
+        Item(bar[2], "Obnovit").Command!.Execute(null);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf("neznama.bnl")), "restored");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+
         ui.Host.MainViewModel.Language.Selected = Loc.Languages.Single(l => l.CultureName == "en-US");
         Assert.Equal(["File", "Edit", "View", "Pen", "Language"], bar.Select(i => i.Header));
         Assert.True(Item(bar[4], "English").IsChecked);

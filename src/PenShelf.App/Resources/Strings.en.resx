@@ -75,6 +75,7 @@
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Backups</value></data>
   <data name="BackupsTitle" xml:space="preserve"><value>Backups</value></data>
+  <data name="BackupsKeysHintMac" xml:space="preserve"><value>Keys: ⌘⌫ deletes the selected backup, ⌘R restores it to the pen, Esc closes.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Keys: Delete deletes the selected backup, Ctrl+R restores it to the pen, Esc closes.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when a book is deleted or updated on the pen.</value></data>
   <data name="BackupsRetention" xml:space="preserve"><value>Books deleted from the pen or replaced. Backups are removed after 30 days.</value></data>

@@ -172,10 +172,11 @@ public partial class MainWindow : Window
         ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
     }
 
-    /// <summary>Ctrl + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
+    /// <summary>Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || _viewModel is not { } vm || e.Delta.Y == 0) return;
+        var zooms = e.KeyModifiers.HasFlag(KeyModifiers.Control) || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0) return;
         var command = e.Delta.Y > 0 ? vm.ZoomInCommand : vm.ZoomOutCommand;
         if (command.CanExecute(null)) command.Execute(null);
         e.Handled = true;

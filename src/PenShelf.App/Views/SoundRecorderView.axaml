@@ -3,8 +3,9 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.SoundRecorderView"
-             x:DataType="vm:SoundRecorderViewModel">
-  <Border Classes="dialog" Width="400" AutomationProperties.Name="{Binding Heading}">
+             x:DataType="vm:SoundRecorderViewModel"
+             AutomationProperties.Name="{Binding Heading}">
+  <Border Classes="dialog" MaxWidth="400" HorizontalAlignment="Stretch">
     <!-- Scrolls when zoomed in (WCAG 1.4.4). -->
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="14">

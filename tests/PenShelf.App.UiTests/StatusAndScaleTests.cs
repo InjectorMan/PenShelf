@@ -167,6 +167,66 @@ public sealed class StatusAndScaleTests
         }
     }
 
+    /// <summary>A display set to 1024 points, or a window made smaller, at 200 %.</summary>
+    [AvaloniaTheory]
+    [InlineData("cs")]
+    [InlineData("pl")]
+    public async Task InANarrowWindow_EveryPanelFits_AndSaysItsNameToAScreenReader(string language)
+    {
+        await using var ui = await UiSession.StartAsync(
+            $"{nameof(InANarrowWindow_EveryPanelFits_AndSaysItsNameToAScreenReader)}-{language}", language, width: 1008);
+        var pen = FirstPen(ui);
+        Directory.CreateDirectory(pen.PathOf("Rec"));
+        pen.WithFile("Rec/Rec301.wav", Fakes.FakeSoundTools.Tone(TimeSpan.FromSeconds(2), 0.1));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, Loc.Get("BadgeOnPen"));
+        await ui.Host.Backups.CreateAsync(pen.Root, "doprava_1001.bnl", new Core.Backups.BackupInfo(Atlas, "ALBI", Core.Backups.BackupReason.Deleted),
+            null, CancellationToken.None);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        var overlay = ui.Host.MainViewModel.Overlay;
+        ui.Host.MainViewModel.Zoom = 2;
+        var source = Path.GetFullPath(Path.Combine(ui.Paths.Root, "..", "Lednice.m4a"));
+        await File.WriteAllTextAsync(source, "a voice");
+
+        (Type View, string Name, Action Open)[] panels =
+        [
+            (typeof(BackupsView), Loc.Get("BackupsTitle"), () => ui.Host.Pen.ShowBackupsCommand.Execute(null)),
+            (typeof(AboutView), Loc.Get("AboutTitle"), () => ui.Host.MainViewModel.AboutCommand.Execute(null)),
+            (typeof(ProblemReportView), Loc.Get("ReportTitle"), () => ui.Host.ShowProblemReport(ProblemReportKind.UserReport)),
+            (typeof(SoundRecorderView), "REC302", () => ui.Host.Sounds!.Stickers[1].OpenCommand.Execute(null)),
+            (typeof(SoundDetailView), "REC301", () => ui.Host.Sounds!.Stickers[0].OpenCommand.Execute(null)),
+            (typeof(SoundEditorView), Loc.Get("SoundNew"), () => ui.Host.Sounds!.Add([source])),
+            (typeof(ConfirmDialog), "Title", () => _ = overlay.ConfirmAsync("Title", "Text of the question", "OK")),
+        ];
+        foreach (var (type, name, open) in panels)
+        {
+            open();
+            await ui.WaitUntil(() => ui.Visible<UserControl>().Any(v => v.GetType() == type), type.Name);
+            await ui.WaitUntil(() => overlay.Panel is not SoundEditorViewModel { IsPreparing: true }, "sound prepared");
+            var view = ui.Visible<UserControl>().Single(v => v.GetType() == type);
+            ui.Screenshot(type.Name);
+
+            var outside = Interactive(view).Where(c => c.TransformToVisual(ui.Window) is { } m
+                    && new Rect(c.Bounds.Size).TransformToAABB(m) is var bounds && (bounds.Left < 0 || bounds.Right > ui.Window.Bounds.Width))
+                .Select(Describe).ToList();
+            Assert.True(outside.Count == 0, $"{type.Name}: {string.Join(Environment.NewLine, outside)}");
+            var peer = ControlAutomationPeer.CreatePeerForElement(view);
+            Assert.Equal((name, true), (peer.GetName(), peer.IsControlElement()));
+
+            if (overlay.HasDialog)
+            {
+                var safe = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CancelButton");
+                Assert.Equal("Text of the question", ControlAutomationPeer.CreatePeerForElement(safe).GetHelpText());
+                overlay.Dialog!.Cancel();
+            }
+            overlay.ClosePanel();
+            await ui.WaitUntil(() => !overlay.IsOpen, "closed");
+        }
+        var navigation = ui.Visible<StackPanel>().Single(p => AutomationProperties.GetName(p) == Loc.Get("A11yNavigation"));
+        Assert.True(ControlAutomationPeer.CreatePeerForElement(navigation).IsControlElement());
+    }
+
     private static bool IsScrolled(Control control) =>
         control.GetVisualAncestors().OfType<ScrollViewer>().Any();
 
@@ -263,9 +323,7 @@ public sealed class StatusAndScaleTests
         ((ScaleTransform)ui.Window.FindControl<LayoutTransformControl>("ZoomHost")!.LayoutTransform!).ScaleX;
 
     private static TextBlock StatusLine<TPanel>(UiSession ui) where TPanel : Visual =>
-        ui.PageOf<TPanel>().GetVisualDescendants().OfType<TextBlock>()
-            .Single(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite
-                         && t.Classes.Contains("secondary") && t.TextTrimming != TextTrimming.None);
+        ui.PageOf<TPanel>().GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageStatus");
 
     // Logical tree: the bar is hidden (not templated yet) until there is something to show.
     private static TextBlock TransferText(UiSession ui, string name) =>

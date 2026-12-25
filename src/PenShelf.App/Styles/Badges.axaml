@@ -242,7 +242,7 @@
     <Setter Property="Background" Value="{DynamicResource PenShelf.NavSelected}" />
   </Style>
   <Style Selector="RadioButton.nav:checked /template/ Border#PART_Mark">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.Edge}" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.AccentText}" />
   </Style>
   <Style Selector="RadioButton.nav:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
@@ -264,7 +264,7 @@
   </Style>
   <Style Selector="ListBox.cards ListBoxItem, ListBox.rows ListBoxItem">
     <Setter Property="CornerRadius" Value="16" />
-    <!-- The line of a selected item in high contrast, always there so that nothing moves. -->
+    <!-- The line of a selected item, always there so that nothing moves. The fill alone is too soft to be seen by everybody. -->
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="Padding" Value="6" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -280,7 +280,7 @@
   </Style>
   <Style Selector="ListBox.cards ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.CardSelected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.AccentText}" />
   </Style>
   <!-- A card that leaves the filter fades out; CatalogViewModel.LeaveTime waits for it. -->
   <Style Selector="DockPanel.card">

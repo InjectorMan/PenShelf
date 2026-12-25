@@ -75,6 +75,7 @@
   <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Zálohy</value></data>
   <data name="BackupsTitle" xml:space="preserve"><value>Zálohy</value></data>
+  <data name="BackupsKeysHintMac" xml:space="preserve"><value>Klávesy: ⌘⌫ smaže vybranou zálohu, ⌘R ji obnoví do tužky, Esc zavře.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klávesy: Delete smaže vybranou zálohu, Ctrl+R ji obnoví do tužky, Esc zavře.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vzniknou při smazání nebo aktualizaci knížky v tužce.</value></data>
   <data name="BackupsRetention" xml:space="preserve"><value>Smazané a nahrazené knížky z tužky. Po 30 dnech se zálohy samy smažou.</value></data>

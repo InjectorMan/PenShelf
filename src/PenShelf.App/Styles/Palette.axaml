@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:theme="using:PenShelf.App.Theming">
   <!-- The app's own colors, per theme. ContrastTests checks every text/background pair against WCAG 2.2:
-       4.5:1 for text (1.4.3), 3:1 for chip outlines and the dialog border (1.4.11).
+       4.5:1 for text (1.4.3), 3:1 for what shows the state of a control (1.4.11).
        Badge.*: fill behind BadgeText on the rows of the pen page, the same in light and dark.
        Sidebar, NavSelected, Surface: the sidebar, the page picked in it and the card of the pen.
        CoverFill, CoverMark: the white tile behind the photo of a book, and the note on it where there is no photo.
@@ -13,7 +13,8 @@
        StackNear, StackFar, StackEdge: the waiting transfers peeking out behind the running one; no text on them.
        Primary: the one action a card asks for (upload). Notice, UpdateButton: newer versions, nothing else is orange.
        Chip, ChipSelected: filter labels; the count and the check mark carry the state, not a color.
-       Edge: the line around what is selected and around fields; only high contrast needs it, where fills are all the same.
+       AccentText: also the line around the selected card and next to the shown page.
+       Edge: the line around fields; only high contrast needs it, where fills are all the same.
        High contrast (ContrastTheme): one foreground color for everything; the state is in the text, not the color. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">

@@ -31,8 +31,8 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | My sounds (Windows and macOS) | Enter | Open the sound; on a free sticker record one or choose a file for it |
 | | Space | Play or stop the selected sound |
 | | Delete | Delete the selected sound (asks first, keeps a backup) |
-| Any list | Context menu key, Shift+F10 | Open the row's menu |
-| | Esc | Hide the tooltip with the full title |
+| Catalog and pen list | Context menu key, Shift+F10 | Open the row's menu |
+| Any list | Esc | Hide the tooltip with the full title |
 | Backups | Delete | Delete the selected backup |
 | | Tab to **Delete all** | Delete all backups (asks first; not while a transfer runs) |
 | | Ctrl+R | Restore the selected backup to the pen |
@@ -41,13 +41,13 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
-On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete, and most of them are listed in the menu bar.
+On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete and ⌘R like F5 (in the backups it restores), and most of them are listed in the menu bar.
 
-Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything. The result of a transfer goes away by itself, but not while its buttons are in use.
+Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything; a screen reader reads the question together with it. The result of a transfer goes away by itself, but not while its buttons are in use.
 
 ## Screen readers
 
-- Every control has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
+- Every control and every panel has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
 - Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
 - Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
 - Covers are decorative and hidden from the reader. So are the flags in the pickers: each language is read by its own name ("Čeština", "English", "Polski"), each catalog by its name in the UI language ("Polish books").
@@ -55,8 +55,8 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 
 ## Visual
 
-- Text meets 4.5:1 contrast and controls and focus rings 3:1, in the light, dark and both high contrast themes. The state of a badge or a filter is never shown by color alone.
-- The app follows the Windows high contrast setting while it runs.
+- Text meets 4.5:1 contrast; focus rings, icons and the line that marks the selected item and the shown page meet 3:1, in the light, dark and both high contrast themes. The state of a badge or a filter is never shown by color alone.
+- The app follows the high contrast setting of Windows while it runs. On a Mac it does the same with **Increase contrast** (System Settings › Accessibility › Display), which nobody has checked by hand yet.
 - The window zooms from 100 % to 200 % and keeps the level you choose. Until then it starts at the Windows text size (Settings › Accessibility › Text size), on a Mac at 100 %. Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
 - Buttons and filter chips are at least 24×24 px.
 - A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
@@ -71,6 +71,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - **Names.** Every new control gets `AutomationProperties.Name` from the resx files (`{loc:Tr ...}`), in every UI language. A list row binds its name to an `AccessibleName` property of its view model. `AccessibilityTests` fails for a control without a name.
 - **Colors.** Only from `Styles/Palette.axaml`, never hard-coded and never `Opacity` for meaning. Add a new color to all four theme variants; `ContrastTests` checks the pairs.
 - **Text.** Use the `h1`, `h2`, `small`, `caption` and `secondary` classes instead of font sizes, and `compact` for a small button. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
+- **Panels.** `MaxWidth` with `HorizontalAlignment="Stretch"`, never a fixed width, and the name on the `UserControl`: a screen reader does not see a `Border`.
 - **Status.** A text that reports the result of something gets the `live` class (`error` for failures).
 - **Keyboard.** A new action needs a key or a reachable button, a new dialog goes through `OverlayHost`, and a new list attaches `views:ListKeyboard.IsEnabled="True"`.
 - **Size.** Buttons are at least 24×24 px (`StatusAndScaleTests`).

@@ -3,9 +3,10 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.ProblemReportView"
-             x:DataType="vm:ProblemReportViewModel">
+             x:DataType="vm:ProblemReportViewModel"
+             AutomationProperties.Name="{Binding Title}">
   <!-- An overlay panel of the main window; after a crash the same view sits in its own window (ProblemReportWindow). -->
-  <Border Classes="dialog" Width="640" MaxHeight="560" AutomationProperties.Name="{Binding Title}">
+  <Border Classes="dialog" MaxWidth="640" HorizontalAlignment="Stretch" MaxHeight="560">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
         <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
@@ -25,7 +26,7 @@
                 VerticalAlignment="Bottom" />
       </Grid>
 
-      <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Classes="secondary" Margin="0,8,0,0"
+      <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Classes="secondary live" Margin="0,8,0,0"
                  IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
       <TextBox Name="ReportBox" Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap"

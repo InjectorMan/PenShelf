@@ -75,6 +75,7 @@
   <data name="CloseButton" xml:space="preserve"><value>Zamknij</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Kopie zapasowe</value></data>
   <data name="BackupsTitle" xml:space="preserve"><value>Kopie zapasowe</value></data>
+  <data name="BackupsKeysHintMac" xml:space="preserve"><value>Klawisze: ⌘⌫ usuwa wybraną kopię, ⌘R przywraca ją do pióra, Esc zamyka okno.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klawisze: Delete usuwa wybraną kopię, Ctrl+R przywraca ją do pióra, Esc zamyka okno.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>Nie ma jeszcze kopii zapasowych. Powstają przy usuwaniu lub aktualizacji książki w piórze.</value></data>
   <data name="BackupsRetention" xml:space="preserve"><value>Książki usunięte z pióra lub zastąpione. Kopie znikają po 30 dniach.</value></data>

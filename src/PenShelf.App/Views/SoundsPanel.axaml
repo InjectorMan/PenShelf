@@ -17,11 +17,11 @@
 
       <!-- Status line -->
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="8,6,8,8">
-        <TextBlock Text="{Binding StatusText}" Classes="secondary caption live" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
+        <TextBlock Name="PageStatus" Text="{Binding StatusText}" Classes="secondary caption live" VerticalAlignment="Center"
+                   TextWrapping="Wrap" />
         <Button Grid.Column="1" Classes="quiet compact"
                 Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
-                ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
+                ToolTip.Tip="{OnPlatform 'F5', macOS='⌘R'}" AutomationProperties.AcceleratorKey="F5" />
       </Grid>
 
       <Panel>

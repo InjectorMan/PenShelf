@@ -4,8 +4,9 @@
              xmlns:loc="using:PenShelf.App.Localization"
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.BackupsView"
-             x:DataType="vm:BackupsViewModel">
-  <Border Classes="dialog" Width="620" MaxHeight="620" Padding="0" AutomationProperties.Name="{loc:Tr BackupsTitle}">
+             x:DataType="vm:BackupsViewModel"
+             AutomationProperties.Name="{loc:Tr BackupsTitle}">
+  <Border Classes="dialog" MaxWidth="620" HorizontalAlignment="Stretch" MaxHeight="620" Padding="0">
     <!-- What is at the bottom comes last, so that Tab follows what is on screen. -->
     <Grid RowDefinitions="Auto,*,Auto" Margin="0,22,0,14">
       <Grid ColumnDefinitions="*,Auto" Margin="24,0,18,12">
@@ -49,7 +50,13 @@
                 </Border>
                 <!-- The file name and the pen are rarely needed: in the tooltip, and read out with the row. -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,10,0" Spacing="2" Background="Transparent"
-                            ToolTip.Tip="{Binding Details}">
+                            ToolTip.ShowDelay="600" ToolTip.Placement="BottomEdgeAlignedLeft">
+                  <ToolTip.Tip>
+                    <StackPanel MaxWidth="420" Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </ToolTip.Tip>
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding ShortDetails}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -77,11 +84,8 @@
           <Button Grid.Column="1" Name="DeleteAllButton" Classes="quiet compact" Margin="8,0,0,0" Content="{loc:Tr BackupsDeleteAll}"
                   Command="{Binding DeleteAllCommand}" ToolTip.Tip="{Binding DeleteAllTip}" ToolTip.ShowOnDisabled="True" />
         </Grid>
-        <!-- Tooltips only show on hover, so the keys are listed where keyboard users can see them. On a Mac they are
-             different, and ⌘R belongs to the menu bar. -->
-        <Panel IsVisible="{OnPlatform True, macOS=False}">
-          <TextBlock Text="{loc:Tr BackupsKeysHint}" Classes="secondary caption" Margin="0,3,0,0" TextWrapping="Wrap" />
-        </Panel>
+        <!-- Tooltips only show on hover, so the keys are listed where keyboard users can see them. -->
+        <TextBlock Text="{Binding KeysHint}" Classes="secondary caption" Margin="0,3,0,0" TextWrapping="Wrap" />
       </StackPanel>
     </Grid>
   </Border>

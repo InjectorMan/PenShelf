@@ -35,6 +35,7 @@
     <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding ZoomResetCommand}" />
   </Window.KeyBindings>
   <Window.Styles>
+    <!-- The panels have a MaxWidth, not a Width: at 200 % zoom the window may be narrower than they are. -->
     <Style Selector="Border.dialog">
       <Setter Property="Background" Value="{DynamicResource PenShelf.Dialog}" />
       <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.DialogEdge}" />
@@ -57,7 +58,9 @@
               <!-- On a Mac the window buttons are here and the window can be dragged by it. -->
               <Border Name="TitleArea" DockPanel.Dock="Top" Height="20" Background="Transparent" />
 
-              <StackPanel DockPanel.Dock="Top" Spacing="2" AutomationProperties.Name="{loc:Tr A11yNavigation}">
+              <StackPanel DockPanel.Dock="Top" Spacing="2" AutomationProperties.Name="{loc:Tr A11yNavigation}"
+                          AutomationProperties.IsControlElementOverride="True" AutomationProperties.LandmarkType="Navigation"
+                          AutomationProperties.ControlTypeOverride="Group">
                 <RadioButton Name="LibraryNav" Classes="nav" GroupName="Page" IsChecked="{Binding IsLibrary}"
                              AutomationProperties.Name="{loc:Tr CatalogHeader}">
                   <Grid ColumnDefinitions="Auto,*,Auto">

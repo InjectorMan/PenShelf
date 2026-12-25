@@ -151,4 +151,12 @@ public sealed partial class MainWindowViewModel(
         if (Catalog.RefreshCommand.CanExecute(null)) Catalog.RefreshCommand.Execute(null);
         if (Pen.RefreshCommand.CanExecute(null)) Pen.RefreshCommand.Execute(null);
     }
+
+    /// <summary>⌘R in the menu bar, which gets the key before the backups do: there it restores the selected one.</summary>
+    [RelayCommand]
+    private void RefreshOrRestore()
+    {
+        if (Overlay is { HasDialog: false, Panel: BackupsViewModel backups }) backups.RestoreSelectedCommand.Execute(null);
+        else RefreshAll();
+    }
 }
