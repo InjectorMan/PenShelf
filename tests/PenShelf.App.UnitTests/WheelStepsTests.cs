@@ -19,17 +19,30 @@ public sealed class WheelStepsTests
     [Theory]
     [InlineData(0.2, 4, 300, 4)] // slow notches of an ordinary mouse
     [InlineData(-0.02, 3, 300, -3)]
+    [InlineData(0.2, 6, 120, 6)]
     [InlineData(1.5, 40, 16, 3)] // a quick swipe over a trackpad (640 ms)
     public void OnAMac(double delta, int count, int every, int steps) =>
         Assert.Equal(steps, Steps(new WheelSteps(hasWholeNotches: false), delta, count, every));
 
     [Fact]
-    public void AMoveBack_IsANewStart()
+    public void AMoveBack_IsAStep_ButNotATwitchOfTheFinger()
     {
         var wheel = new WheelSteps(hasWholeNotches: false);
         Assert.Equal(1, wheel.Add(0.3, 0));
-        Assert.Equal(-1, wheel.Add(-0.1, 20));
-        Assert.Equal(0, wheel.Add(-0.1, 40));
-        Assert.Equal(1, wheel.Add(0.1, 60));
+        Assert.Equal(0, wheel.Add(0.2, 16));
+        Assert.Equal(0, wheel.Add(-0.01, 32)); // the finger is just leaving the trackpad
+        Assert.Equal(-1, wheel.Add(-0.1, 200));
+        Assert.Equal(1, wheel.Add(0.1, 400));
+        Assert.Equal(-1, Steps(wheel, -0.2, 20, 16, from: 416)); // back without lifting the finger
+    }
+
+    /// <summary>Windows counts the time from the start of the computer in 32 bits.</summary>
+    [Fact]
+    public void TheTimeCanStartAgain()
+    {
+        var wheel = new WheelSteps(hasWholeNotches: false);
+        Assert.Equal(1, wheel.Add(0.2, uint.MaxValue - 10L));
+        Assert.Equal(1, wheel.Add(0.2, 300));
+        Assert.Equal(1, wheel.Add(0.2, 600));
     }
 }

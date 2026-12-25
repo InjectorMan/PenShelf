@@ -289,7 +289,7 @@ public partial class MainWindow : Window
         var zooms = e.KeyModifiers.HasFlag(KeyModifiers.Control) || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
         if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0) return;
         e.Handled = true;
-        var command = _wheel.Add(e.Delta.Y, Environment.TickCount64) switch { > 0 => vm.ZoomInCommand, < 0 => vm.ZoomOutCommand, _ => null };
+        var command = _wheel.Add(e.Delta.Y, (long)e.Timestamp) switch { > 0 => vm.ZoomInCommand, < 0 => vm.ZoomOutCommand, _ => null };
         if (command?.CanExecute(null) == true) command.Execute(null);
     }
 

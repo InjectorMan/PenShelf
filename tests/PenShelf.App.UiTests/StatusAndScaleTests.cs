@@ -23,6 +23,42 @@ namespace PenShelf.App.UiTests;
 /// </summary>
 public sealed class StatusAndScaleTests
 {
+    /// <summary>
+    /// Whoever goes through the window with a screen reader much later must not come across it, whatever happens meanwhile: a page
+    /// that is not shown changes, or the microphone is on.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("nothing")]
+    [InlineData("a hidden page")]
+    [InlineData("the microphone")]
+    public async Task OldNews_AreForgotten(string meanwhile)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(OldNews_AreForgotten)}-{meanwhile.Split(' ')[^1]}");
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        ui.Show(AppPage.Pen);
+        await ui.SettleAsync();
+        ui.Show(AppPage.Library);
+        await ui.SettleAsync();
+        string Name() => ControlAutomationPeer.CreatePeerForElement(ui.Single<Announcer>()).GetName();
+        var time = Announcer.Forgotten;
+        Announcer.Forgotten = TimeSpan.FromSeconds(1.5);
+        try
+        {
+            ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+            await ui.WaitUntil(() => Name().Contains("Nahráno", StringComparison.Ordinal), "the result is read");
+            await ui.WaitUntil(() => ui.Host.Pen.IsSettled, "read again");
+            if (meanwhile == "a hidden page") ui.Host.Pen.RefreshCommand.Execute(null);
+            if (meanwhile == "the microphone") ui.Single<Announcer>().IsSilent = true;
+
+            await ui.WaitUntil(() => Name().Length == 0, "forgotten", TimeSpan.FromSeconds(4));
+        }
+        finally
+        {
+            Announcer.Forgotten = time;
+        }
+    }
+
     // ---- status messages ----
 
     [AvaloniaFact]

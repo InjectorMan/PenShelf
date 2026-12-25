@@ -460,6 +460,33 @@ public sealed class ResultsTests
         await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Babička", StringComparison.Ordinal)), "it is read once it can be seen");
     }
 
+    /// <summary>"Undo" is offered only for a while, and that begins when somebody can see it.</summary>
+    [AvaloniaFact]
+    public async Task InASmallWindow_AResultWaitsForItsTurn()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(InASmallWindow_AResultWaitsForItsTurn));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        (ui.Window.Width, ui.Window.Height) = (944, 480);
+        ui.Host.MainViewModel.Zoom = 2;
+        await ui.OpenBackupsAsync();
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => transfers.HasMessage, "uploaded");
+        await ui.SettleAsync();
+        bool IsShown() => ui.Visible<TextBlock>().Any(t => t.Name == "MessageText");
+        Assert.False(IsShown());
+
+        transfers.HideMessage(); // its time would be up
+        ui.Host.MainViewModel.Overlay.ClosePanel();
+        await ui.SettleAsync();
+
+        Assert.True(IsShown());
+        transfers.HideMessage();
+        await ui.SettleAsync();
+        Assert.False(IsShown());
+    }
+
     /// <summary>The microphone is on, and the button that turns it off must not go away.</summary>
     [AvaloniaTheory]
     [InlineData(944, 480, 2.0)]

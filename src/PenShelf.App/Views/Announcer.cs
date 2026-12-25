@@ -37,11 +37,11 @@ public sealed class Announcer : Decorator
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(2);
 
     /// <summary>After that nobody should come across the old news any more.</summary>
-    private static readonly TimeSpan Forgotten = TimeSpan.FromSeconds(5);
+    public static TimeSpan Forgotten { get; set; } = TimeSpan.FromSeconds(5);
 
     private readonly List<TextBlock> _changed = [];
     private readonly DispatcherTimer _timer = new();
-    private long _since;
+    private long _since, _saidAt;
     private string _message = "";
     private bool _isUrgent;
 
@@ -93,18 +93,32 @@ public sealed class Announcer : Decorator
 
     private void Wait()
     {
+        if (_changed.Count == 0 || IsSilent)
+        {
+            ForgetInTime();
+            return;
+        }
         _timer.Stop();
-        if (_changed.Count == 0 || IsSilent) return;
         var wait = _changed.Any(t => GetMode(t) == AutomationLiveSetting.Assertive) ? SettledError : Settled;
         var left = Longest - Stopwatch.GetElapsedTime(_since);
         _timer.Interval = left < wait ? TimeSpan.FromMilliseconds(Math.Max(left.TotalMilliseconds, 1)) : wait;
         _timer.Start();
     }
 
+    /// <summary>Also when something changes meanwhile that is not read.</summary>
+    private void ForgetInTime()
+    {
+        _timer.Stop();
+        if (_message.Length == 0) return;
+        var left = Forgotten - Stopwatch.GetElapsedTime(_saidAt);
+        _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(left.TotalMilliseconds, 1));
+        _timer.Start();
+    }
+
     private void OnTime()
     {
         _timer.Stop();
-        if (_changed.Count == 0)
+        if (_changed.Count == 0 || IsSilent)
         {
             _message = "";
             return;
@@ -112,15 +126,19 @@ public sealed class Announcer : Decorator
         var shown = _changed.Where(t => GetMode(t) != AutomationLiveSetting.Off && !string.IsNullOrWhiteSpace(t.Text)
             && t.IsEffectivelyVisible && t.IsAttachedToVisualTree()).OrderByDescending(GetMode).ToList(); // errors first
         _changed.Clear();
-        if (shown.Count == 0) return;
+        if (shown.Count == 0)
+        {
+            ForgetInTime();
+            return;
+        }
         _isUrgent = shown.Any(t => GetMode(t) == AutomationLiveSetting.Assertive);
         // One change for all of them, otherwise the last text would silence the others.
         var message = string.Join('\n', shown.Select(t => GetSays(t) ?? t.Text).Distinct());
         var before = _message == message ? "" : _message;
         _message = message;
+        _saidAt = Stopwatch.GetTimestamp();
         (ControlAutomationPeer.CreatePeerForElement(this) as Peer)?.RaiseNameChanged(before, message);
-        _timer.Interval = Forgotten;
-        _timer.Start();
+        ForgetInTime();
     }
 
     private sealed class Peer(Announcer owner) : ControlAutomationPeer(owner)

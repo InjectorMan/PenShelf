@@ -362,9 +362,13 @@ public sealed class UiSession : IAsyncDisposable
 
     // ---- input ----
 
-    private Point CenterOf(Visual control) =>
-        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
-        ?? throw new InvalidOperationException($"{control} is not in the window.");
+    /// <summary>Where it is right now: a button that has just appeared next to it may have moved it.</summary>
+    private Point CenterOf(Visual control)
+    {
+        Window.UpdateLayout();
+        return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
+            ?? throw new InvalidOperationException($"{control} is not in the window.");
+    }
 
     public void Hover(Visual control) => Window.MouseMove(CenterOf(control));
 

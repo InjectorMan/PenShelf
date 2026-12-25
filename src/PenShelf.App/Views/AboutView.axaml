@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
-             xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.AboutView"
              x:DataType="vm:AboutViewModel"
              AutomationProperties.Name="{loc:Tr AboutTitle}">
@@ -29,10 +28,9 @@
             <TextBlock Text="{loc:Tr AboutUpdates}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3" />
             <TextBlock Name="CheckText" Text="{Binding Update.CheckText}" IsVisible="{Binding Update.HasCheckText}"
                        Classes="live" TextWrapping="Wrap" />
-            <!-- Not read out: the same text in the main window already is. -->
+            <!-- Read out only here, as the answer to the button: in the sidebar it comes and goes with every transfer. -->
             <TextBlock Name="AboutUpdateStatus" Text="{Binding Update.StatusText}" IsVisible="{Binding Update.HasStatus}"
-                       Classes.error="{Binding Update.IsError}" views:Announcer.Mode="Off"
-                       TextWrapping="Wrap" />
+                       Classes="live" Classes.error="{Binding Update.IsError}" TextWrapping="Wrap" />
             <WrapPanel ItemSpacing="8" LineSpacing="8">
               <Button Name="AboutUpdateButton" Classes="primary" IsVisible="{Binding Update.IsAvailable}"
                       Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
