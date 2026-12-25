@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PenShelf.App.Localization;
 using PenShelf.App.Services;
 using PenShelf.Core;
+using PenShelf.Core.Backups;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Sounds;
 using PenShelf.Core.Transfers;
@@ -68,7 +69,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         _pen.Changed += (_, _) => RefreshBusy();
         _pen.BeforeEject = Player.StopAsync;
         _pen.TitleOfSound = sound => Stickers.Concat(Music).FirstOrDefault(i => i.Sound == sound)?.FullTitle ?? sound.Path;
-        _pen.SongRenamed = notes.Copy;
+        _pen.NewNameOfSong = NewNameOf;
         _pen.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PenViewModel.IsMatching)) RefreshActions();
@@ -552,9 +553,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         }
 
         var path = target.Number is { } number ? PenSounds.StickerPath(number)
-            // Also not that of a song which waits for another attempt.
-            : PenSounds.MusicName(title, _pen.Sounds.Select(s => s.Path).Concat(_pen.BusyFiles)
-                .Concat(_failed.All.Select(j => j.Sound?.PenPath).OfType<string>()));
+            : NameFor(title);
         var there = target.Number is null ? null : Stickers.FirstOrDefault(s => s.Number == target.Number);
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
         // Without the pen nobody knows any more what is on a sticker of another set.
@@ -573,6 +572,23 @@ public sealed partial class SoundsViewModel : ObservableObject
 
         if (_waitingFiles.Count > 0) OpenEditor(null);
         else _overlay.ClosePanel();
+    }
+
+    /// <summary>A name for a song that nobody else has, nor one that waits for another attempt.</summary>
+    private string NameFor(string title) => PenSounds.MusicName(title, _pen.Sounds.Select(s => s.Path).Concat(_pen.BusyFiles).Concat(WaitingPaths()));
+
+    private IEnumerable<string> WaitingPaths() => _failed.All.Select(j => j.Sound?.PenPath).OfType<string>();
+
+    /// <summary>The short name of a song from the backups may belong to another song now.</summary>
+    /// <returns>Null when it can have its own one.</returns>
+    private string? NewNameOf(BackupEntry backup)
+    {
+        if (!PenSounds.IsSafePath(backup.FileName) || PenSounds.StickerOf(backup.FileName) is not null) return null;
+        bool IsIts(string path) => string.Equals(path, backup.FileName, StringComparison.OrdinalIgnoreCase);
+        if (!_pen.Sounds.Any(s => IsIts(s.Path) && s.Size != backup.Size) && !WaitingPaths().Any(IsIts)) return null;
+        var name = NameFor(backup.Title);
+        _notes.Copy(backup.FileName, name, backup.Size);
+        return name;
     }
 
     /// <summary>The file for the pen: for a sticker the prepared one with its name inside, for a song an MP3.</summary>

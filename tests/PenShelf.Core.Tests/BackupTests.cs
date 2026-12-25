@@ -945,6 +945,66 @@ public sealed class BackupTests : IDisposable
         Assert.Empty(Directory.GetFiles(_pen));
     }
 
+    /// <summary>
+    /// The copy is complete and is being checked on this computer. Meanwhile the pen is replaced, and the queue knows it already.
+    /// </summary>
+    [Theory]
+    [InlineData(TransferKind.Delete)]
+    [InlineData(TransferKind.Name)]
+    public async Task WhatWasInterruptedAfterTheCopy_DoesNotGoOnWithAnotherPen(TransferKind kind)
+    {
+        const string sound = "Rec/Rec306.wav";
+        var mine = Wav(1);
+        Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+        OnPen(sound, mine);
+        var (queue, store, _) = Queue();
+        await using var _q = queue;
+        store.Changed += (_, _) =>
+        {
+            if (Directory.Exists(_pen + "-A")) return;
+            Directory.Move(_pen, _pen + "-A");
+            Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+            OnPen(sound, Wav(2));
+            queue.EndWithoutPen([_drive with { Connection = 2 }]);
+        };
+        var file = new PenFileRef(sound, "REC306", mine.Length);
+
+        var job = await Finished((kind == TransferKind.Delete ? queue.EnqueueDelete(_drive, file, 1) : queue.EnqueueName(_drive, file, "Babička", "REC306", 1))!);
+
+        Assert.Equal((TransferState.Failed, TransferError.PenGone), (job.State, job.Error));
+        Assert.Equal(Wav(2), File.ReadAllBytes(Path.Combine(_pen, sound)));
+        Assert.Equal(mine, File.ReadAllBytes(Path.Combine(_pen + "-A", sound)));
+        Assert.Empty(store.List()); // nothing was taken away
+    }
+
+    /// <summary>A short recording.</summary>
+    private static byte[] Wav(int seed)
+    {
+        using var file = new MemoryStream();
+        Sounds.WavFile.WriteHeader(file, 1, 8000, 2_000);
+        file.Write(Data(seed, 2_000));
+        return file.ToArray();
+    }
+
+    /// <summary>
+    /// The write that was canceled has just deleted its unfinished file, but on Windows the name is taken as long as an antivirus
+    /// reads it. The old version must get to the pen all the same.
+    /// </summary>
+    [Fact]
+    public async Task AnUnfinishedFileThatSomebodyReads_IsNotInTheWayOfTheNextWrite()
+    {
+        OnPen("kniha.bnl.part", Data(1));
+        var source = Path.Combine(_dir, "source");
+        File.WriteAllBytes(source, Data(2));
+        var reader = new FileStream(Path.Combine(_pen, "kniha.bnl.part"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var done = Task.Delay(500).ContinueWith(_ => reader.Dispose());
+
+        Assert.Equal(WriteOutcome.Written, await new PenWriter(_ => long.MaxValue).WriteAsync(_pen, source, "kniha.bnl", null, null, CancellationToken.None));
+
+        Assert.Equal(Data(2), File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
+        await done;
+    }
+
     /// <summary>Writing of the new version never ends when the old one is gone.</summary>
     private sealed class HangingWriter(Func<string, long?> space) : IPenFileWriter
     {

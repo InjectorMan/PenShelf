@@ -123,8 +123,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>What the user calls a sound; the names of the songs are not on the pen.</summary>
     internal Func<Core.Sounds.PenSound, string>? TitleOfSound { get; set; }
 
-    /// <summary>A song comes back under another name: old name, new name, size.</summary>
-    internal Action<string, string, long>? SongRenamed { get; set; }
+    /// <summary>The name for a song from the backups; null when it can have its own one.</summary>
+    internal Func<BackupEntry, string?>? NewNameOfSong { get; set; }
 
     internal bool IsShown(PenDrive pen) => pen.IsSameAs(SelectedPen);
 
@@ -242,14 +242,12 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public void Restore(BackupEntry backup)
     {
         if (SelectedPen is not { } pen || !CanRestoreNow(backup)) return;
-        var sound = Sounds.FirstOrDefault(s => string.Equals(s.Path, backup.FileName, StringComparison.OrdinalIgnoreCase));
-        if (sound is { Sticker: null } && sound.Size != backup.Size)
+        if (NewNameOfSong?.Invoke(backup) is { } name)
         {
-            var name = Core.Sounds.PenSounds.MusicName(backup.Title, Sounds.Select(s => s.Path).Concat(BusyFiles));
-            SongRenamed?.Invoke(backup.FileName, name, backup.Size);
             _transfers.EnqueueRestore(pen, backup, newFileName: name);
             return;
         }
+        var sound = Sounds.FirstOrDefault(s => string.Equals(s.Path, backup.FileName, StringComparison.OrdinalIgnoreCase));
         PenFileRef? there = FileNamed(backup.FileName) is { } row ? new PenFileRef(row.File.Name, row.Title, row.File.Size)
             : sound is not null ? new PenFileRef(sound.Path, TitleOfSound?.Invoke(sound) ?? sound.Path, sound.Size)
             : null;

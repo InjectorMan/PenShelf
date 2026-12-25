@@ -187,7 +187,7 @@ public sealed class TransferJob
     public bool IsBetweenVersions => !IsFinished && Replaces.Count > 0 && Backups.Count > 0;
 
     /// <summary>What was lost, for the next attempt.</summary>
-    internal IReadOnlyList<BackupEntry> AllLost => HasLostOld ? Latest(Backups.Concat(Lost)) : [];
+    internal IReadOnlyList<BackupEntry> AllLost => HasLostOld ? Latest(Backups.Reverse().Concat(Lost)) : [];
 
     /// <summary>Several attempts may have a copy of the same file each; the one that was made last is what was there.</summary>
     private static IReadOnlyList<BackupEntry> Latest(IEnumerable<BackupEntry> backups) =>
@@ -642,7 +642,7 @@ public sealed class TransferQueue : IAsyncDisposable
                     await UploadAsync(job, ct).ConfigureAwait(false);
                     break;
                 case TransferKind.Delete:
-                    await BackUpAndDeleteAsync(job, job.Target!, BackupReason.Deleted, ct).ConfigureAwait(false);
+                    await RemoveAsync(job, [job.Target!], BackupReason.Deleted, ct).ConfigureAwait(false);
                     break;
                 case TransferKind.Restore:
                     await RestoreAsync(job, ct).ConfigureAwait(false);
@@ -755,7 +755,7 @@ public sealed class TransferQueue : IAsyncDisposable
             catch (InsufficientSpaceException e) when (e.OnPen && Old().Any())
             {
                 _log.LogInformation("No room for both versions of {Title}; the old one goes first", NameForLog(job));
-                await RemoveOldAsync(job, Old().ToList(), ct).ConfigureAwait(false);
+                await RemoveAsync(job, Old().ToList(), BackupReason.Replaced, ct).ConfigureAwait(false);
                 await write(ct).ConfigureAwait(false);
             }
         }
@@ -795,7 +795,7 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         var isReplaced = job.Replaces.Any(r => IsSameFile(r.FileName, fileName));
         if (job.Replaces.Count == 0 || !isReplaced && File.Exists(Path.Combine(job.Pen.Root, fileName))) return null;
-        return () => RemoveOldAsync(job, job.Replaces.Where(r => IsSameFile(r.FileName, fileName) || isLast && !IsNew(job, r)), ct);
+        return () => RemoveAsync(job, job.Replaces.Where(r => IsSameFile(r.FileName, fileName) || isLast && !IsNew(job, r)), BackupReason.Replaced, ct);
     }
 
     /// <summary>The new version of the book has a file of that name, too.</summary>
@@ -803,22 +803,29 @@ public sealed class TransferQueue : IAsyncDisposable
 
     private static bool IsSameFile(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Copies all the files to this computer first; it can be canceled until the first one is deleted.</summary>
-    private async Task RemoveOldAsync(TransferJob job, IEnumerable<PenFileRef> old, CancellationToken ct)
+    /// <summary>
+    /// Copies all the files to this computer first; it can be canceled until the first one is deleted. That is a single quick step
+    /// and there is a verified copy, so from then on it goes on to the end.
+    /// </summary>
+    private async Task RemoveAsync(TransferJob job, IEnumerable<PenFileRef> files, BackupReason reason, CancellationToken ct)
     {
         var copies = new List<BackupEntry>();
         try
         {
-            foreach (var file in old)
-                if (await BackUpAsync(job, file, BackupReason.Replaced, ct).ConfigureAwait(false) is { } copy) copies.Add(copy);
-            ct.ThrowIfCancellationRequested();
+            foreach (var file in files)
+                if (await BackUpAsync(job, file, reason, ct).ConfigureAwait(false) is { } copy) copies.Add(copy);
+            ct.ThrowIfCancellationRequested(); // also when another pen may be in the place of this one
         }
         catch
         {
             foreach (var copy in copies) DropCopy(job, copy);
             throw;
         }
-        foreach (var copy in copies) await RemoveAsync(job, copy).ConfigureAwait(false);
+        foreach (var copy in copies)
+        {
+            Set(job, TransferState.Deleting, 0);
+            await _writer.DeleteAsync(job.Pen.Root, copy.FileName, CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -871,6 +878,11 @@ public sealed class TransferQueue : IAsyncDisposable
         var file = job.Target!;
         var backup = await BackUpAsync(job, file, BackupReason.Replaced, ct).ConfigureAwait(false)
             ?? throw new FileNotFoundException($"'{file.FileName}' is not on the pen any more.");
+        if (ct.IsCancellationRequested)
+        {
+            DropCopy(job, backup);
+            ct.ThrowIfCancellationRequested();
+        }
         Set(job, TransferState.Verifying, 0);
         await _writer.NameSoundAsync(job.Pen.Root, file.FileName, job.NewName!, CancellationToken.None).ConfigureAwait(false);
         DropCopy(job, backup);
@@ -953,14 +965,9 @@ public sealed class TransferQueue : IAsyncDisposable
             before += file.Size ?? 0;
             // The new version was there already, so nothing had to make way for it.
             if (isLast && outcome == WriteOutcome.AlreadyPresent)
-                await RemoveOldAsync(job, job.Replaces.Where(r => !IsNew(job, r)), ct).ConfigureAwait(false);
+                await RemoveAsync(job, job.Replaces.Where(r => !IsNew(job, r)), BackupReason.Replaced, ct).ConfigureAwait(false);
         }
         job.AlreadyPresent = job.Written.Count == 0;
-    }
-
-    private async Task BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
-    {
-        if (await BackUpAsync(job, file, reason, ct).ConfigureAwait(false) is { } copy) await RemoveAsync(job, copy).ConfigureAwait(false);
     }
 
     /// <returns>
@@ -976,13 +983,6 @@ public sealed class TransferQueue : IAsyncDisposable
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);
         job.AddBackup(copy);
         return copy;
-    }
-
-    /// <summary>Not cancelable: the verified copy exists, and deleting is a single quick step.</summary>
-    private async Task RemoveAsync(TransferJob job, BackupEntry copy)
-    {
-        Set(job, TransferState.Deleting, 0);
-        await _writer.DeleteAsync(job.Pen.Root, copy.FileName, CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task RestoreAsync(TransferJob job, CancellationToken ct)

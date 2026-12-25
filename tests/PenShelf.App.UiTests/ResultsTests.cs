@@ -461,6 +461,50 @@ public sealed class ResultsTests
         Assert.Single(ui.Host.Backups.List());
     }
 
+    /// <summary>A song waits for another attempt, and the one restored meanwhile would have the same short name.</summary>
+    [AvaloniaFact]
+    public async Task ARestoredSong_DoesNotTakeTheNameOfOneThatWaitsForAnotherAttempt()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ARestoredSong_DoesNotTakeTheNameOfOneThatWaitsForAnotherAttempt));
+        var pen = ui.NewPen("pen");
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        IEnumerable<string> Titles() => ui.Host.Sounds!.Music.Where(m => !m.IsBusy).Select(m => m.Title).Order();
+        async Task SendAsync(string title, string content)
+        {
+            var path = Path.GetFullPath(Path.Combine(ui.Paths.Root, "..", title + ".mp3"));
+            File.WriteAllText(path, content);
+            ui.Host.Sounds!.Add([path]);
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+            ui.Click(Named<Button>(ui, "UploadButton"));
+        }
+        await SendAsync("Pohádka o Smolíčkovi", "smolicek");
+        await ui.WaitUntil(() => Titles().Contains("Pohádka o Smolíčkovi"), "the first one");
+        ui.Host.Sounds!.Music.Single().DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => !Titles().Any() && ui.Host.Pen.IsIdle, "deleted");
+        ui.Writer.Failing["Pohadka_o.mp3"] = new IOException("The device is not ready.");
+        await SendAsync("Pohádka o Budulínkovi", "budulinek is longer");
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.Failing.Clear();
+
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1 && ui.ButtonWithText("Obnovit", panel).IsEffectivelyEnabled, "listed");
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
+        await ui.WaitUntil(() => FilesOn(pen).Length == 1 && ui.Host.Pen.IsIdle, "restored");
+        ui.Host.MainViewModel.Overlay.ClosePanel();
+        await ui.SettleAsync();
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+
+        await ui.WaitUntil(() => Titles().SequenceEqual(["Pohádka o Budulínkovi", "Pohádka o Smolíčkovi"]), "both are there");
+        Assert.False(transfers.HasFailure);
+        Assert.Equal(["Pohadka_o.mp3", "Pohadka_o2.mp3"], FilesOn(pen));
+    }
+
     [AvaloniaFact]
     public async Task TwoVersionsOfARecording_AreRestoredOneAfterTheOther()
     {

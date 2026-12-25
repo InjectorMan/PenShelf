@@ -10,7 +10,7 @@ namespace PenShelf.App.ViewModels;
 
 /// <summary>
 /// Offers a newer version of the app and installs it when the user agrees. Installing restarts the app, so it never
-/// starts while the pen is being written to or a new sound is not on the pen yet.
+/// starts while the pen is being written to or a new recording is not on the pen yet.
 /// </summary>
 public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 {

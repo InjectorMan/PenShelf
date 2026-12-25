@@ -250,8 +250,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)
     {
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, useAsync: true);
-        await using var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20,
-            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        await using var output = await CreateAsync(part).ConfigureAwait(false);
         var buffer = new byte[1 << 20];
         long total = 0;
         int read;
@@ -262,6 +261,18 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             progress?.Report(total);
         }
         output.Flush(flushToDisk: true);
+    }
+
+    /// <summary>On Windows somebody, e.g. an antivirus, may still hold the unfinished file of a write that ended a moment ago.</summary>
+    private static async Task<FileStream> CreateAsync(string part)
+    {
+        FileStream? file = null;
+        await FileHashing.WhenFreeAsync(() =>
+        {
+            FileHashing.TryDelete(part);
+            file = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.Asynchronous | FileOptions.WriteThrough);
+        }, needsName: true).ConfigureAwait(false);
+        return file!;
     }
 
     /// <summary>Size plus the first and last 64 KiB; reading the whole file back would double the time on the slow pen.</summary>
