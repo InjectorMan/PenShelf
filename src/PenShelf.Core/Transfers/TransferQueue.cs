@@ -340,7 +340,8 @@ public sealed class TransferQueue : IAsyncDisposable
         lock (_lock) return _pending.Any(j => j.Source?.Id == id || j.Backups.Concat(j.Lost).Any(b => b.Id == id));
     }
 
-    private static IEnumerable<string> TouchedFiles(TransferJob job) => job.Kind switch
+    /// <summary>Everything the job may write or remove on the pen.</summary>
+    public static IEnumerable<string> TouchedFiles(TransferJob job) => job.Kind switch
     {
         TransferKind.Delete or TransferKind.Name => [job.Target!.FileName],
         TransferKind.Restore => [job.NewFileName ?? job.Source!.FileName, .. job.Replaces.Select(r => r.FileName)],

@@ -702,11 +702,12 @@ public sealed class ResultsTests
         var before = new List<bool>();
         pen.PropertyChanged += (_, e) =>
         {
-            if (pen.SelectedPen?.Root == other.Root && pen.IsLoading) before.Add(pen.CanRestoreNow(backup));
+            if (pen.SelectedPen?.Root == other.Root && !pen.HasContent) before.Add(pen.CanRestoreNow(backup));
         };
 
         await ui.DisconnectAsync(first);
         await ui.WaitUntil(() => pen.SelectedPen?.Root == other.Root && pen.CanRestoreNow(backup), "the other one is read");
+        Assert.NotEmpty(before);
         Assert.DoesNotContain(true, before);
         pen.Restore(backup);
 

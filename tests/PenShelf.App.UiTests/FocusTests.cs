@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
+using PenShelf.Core.Backups;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
 using static PenShelf.App.UiTests.MainWindowTests;
 
@@ -94,6 +95,283 @@ public sealed class FocusTests
 
         Assert.Equal(900, Cards(ui).Offset.Y);
         Assert.Null(ui.Host.Catalog.SelectedBook);
+    }
+
+    /// <summary>A slow server. Who does not want to wait goes on from the list.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AButtonThatIsDisabledForLong_GetsTheFocusBack_UnlessAKeyIsPressed(bool goesOn)
+    {
+        await using var ui = await StartAsync($"{nameof(AButtonThatIsDisabledForLong_GetsTheFocusBack_UnlessAKeyIsPressed)}-{goesOn}", moreBooks: 60);
+        await ScrollAsync(ui, 900);
+        var refresh = ui.ButtonWithText("Obnovit", ui.Single<CatalogPanel>());
+        refresh.Focus(NavigationMethod.Tab);
+        var answer = new TaskCompletionSource();
+        ui.Server.Delayed[Url] = answer.Task;
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => !refresh.IsEffectivelyEnabled, "refreshes");
+        await Task.Delay(1_600);
+        await ui.SettleAsync();
+        Assert.Equal(900, Cards(ui).Offset.Y);
+        Assert.Null(ui.Host.Catalog.SelectedBook);
+
+        if (goesOn)
+        {
+            ui.PressKey(Key.Tab, PhysicalKey.Tab);
+            Assert.IsType<ListBoxItem>(ui.Focused);
+            Assert.NotNull(ui.Host.Catalog.SelectedBook);
+        }
+        answer.SetResult();
+        await ui.WaitUntil(() => refresh.IsEffectivelyEnabled, "done");
+        await Task.Delay(200);
+        await ui.SettleAsync();
+
+        if (goesOn) Assert.IsType<ListBoxItem>(ui.Focused);
+        else Assert.Same(refresh, ui.Focused);
+    }
+
+    private static string? RowName(Control? row) => row is not ListBoxItem ? null : row.DataContext switch
+    {
+        PenFileViewModel f => f.File.Name,
+        BackupItemViewModel b => b.Title,
+        BookItemViewModel b => b.Title,
+        _ => null,
+    };
+
+    /// <summary>A pen with many files, shown on its page, with the focus on one of them.</summary>
+    private static async Task<(UiSession Ui, FakePen Pen)> ManyFilesAsync(string name, string focused)
+    {
+        var ui = await UiSession.StartAsync(name);
+        var pen = ui.NewPen("many").WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500));
+        for (var i = 0; i < 40; i++) pen.WithFile($"soubor{i:00}.bnl", Bytes($"x{i}", 1_000 + i));
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Pen);
+        await ui.WaitUntil(() => ui.PenRows().Count > 6 && ui.Host.Pen.IsSettled, "rows");
+        await ui.SettleAsync();
+        ui.FocusRow(ui.PenRow(focused));
+        ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        ui.PressKey(Key.Up, PhysicalKey.ArrowUp);
+        Assert.Equal((focused, focused), (RowName(ui.Focused), ui.Host.Pen.SelectedFile?.File.Name));
+        return (ui, pen);
+    }
+
+    private static async Task<BackupEntry> BackUpAsync(UiSession ui, FakePen pen, string fileName, string title)
+    {
+        pen.WithFile(fileName, Bytes(fileName, 2_000 + fileName.Length));
+        var entry = await ui.Host.Backups.CreateAsync(pen.Root, fileName, new BackupInfo(title, "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+        File.Delete(pen.PathOf(fileName));
+        return entry;
+    }
+
+    /// <summary>The list behind the panel is read again, and its rows are used for other files then.</summary>
+    [AvaloniaTheory]
+    [InlineData("aaa.bnl", "soubor05.bnl")]
+    [InlineData("zzz.bnl", "soubor00.bnl")]
+    [InlineData("zzz.bnl", "soubor03.bnl")]
+    public async Task ThePanelOfBackups_ReturnsTheFocusToTheSameFile_AlsoAfterARestore(string restored, string focused)
+    {
+        var (ui, pen) = await ManyFilesAsync($"{nameof(ThePanelOfBackups_ReturnsTheFocusToTheSameFile_AlsoAfterARestore)}-{restored}-{focused}", focused);
+        await using var _ = ui;
+        await BackUpAsync(ui, pen, restored, "Obnovená");
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "listed");
+        await ui.SettleAsync();
+        for (var i = 0; i < 5 && ui.Focused is not ListBoxItem; i++) ui.PressKey(Key.Tab, PhysicalKey.Tab);
+        ui.PressKey(Key.R, PhysicalKey.R, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Host.Pen.Files.Count == 42 && ui.Host.Pen.IsSettled, "restored");
+        await ui.SettleAsync();
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "closed");
+        await ui.SettleAsync();
+
+        // Otherwise Delete or Ctrl+U would be about another file than before.
+        Assert.Equal((focused, focused), (RowName(ui.Focused), ui.Host.Pen.SelectedFile?.File.Name));
+    }
+
+    /// <summary>The selected file is replaced by a new version behind the panel, so nothing is selected any more.</summary>
+    [AvaloniaFact]
+    public async Task ThePanelOfBackups_ReturnsTheFocusToTheSamePlace_WhenTheFileIsGone()
+    {
+        var (ui, _) = await ManyFilesAsync(nameof(ThePanelOfBackups_ReturnsTheFocusToTheSamePlace_WhenTheFileIsGone), "soubor00.bnl");
+        await using var session = ui;
+        for (var i = 0; i < 40; i++) ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        Assert.Equal("Zverolekar.bnl", RowName(ui.Focused));
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "open");
+        await ui.SettleAsync();
+        ui.Host.Pen.Upload(ui.Catalog.Book(Zverolekar));
+        await ui.WaitUntil(() => ui.Host.Pen.IsIdle && ui.Host.Pen.IsSettled && ui.Host.Pen.Files.Any(f => f.File.Name == "zverolekar_2600.bnl"), "updated");
+        await ui.SettleAsync();
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "closed");
+        await ui.SettleAsync();
+
+        Assert.Equal("zverolekar_2600.bnl", RowName(ui.Focused));
+    }
+
+    /// <summary>Uploads end while the user is being asked about a file.</summary>
+    [AvaloniaFact]
+    public async Task AQuestion_ReturnsTheFocusToTheSameFile_AlsoWhenTheListWasReadAgain()
+    {
+        var (ui, _) = await ManyFilesAsync(nameof(AQuestion_ReturnsTheFocusToTheSameFile_AlsoWhenTheListWasReadAgain), "soubor05.bnl");
+        await using var session = ui;
+        var writing = new TaskCompletionSource();
+        foreach (var file in new[] { "doprava_1001.bnl", "atlas_sveta.bnl" }) ui.Writer.Delayed[file] = writing.Task;
+        foreach (var book in new[] { Doprava, Atlas }) ui.Host.Pen.Upload(ui.Catalog.Book(book));
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.SettleAsync();
+        writing.SetResult();
+        await ui.WaitUntil(() => ui.Host.Pen.Files.Count == 43 && ui.Host.Pen.IsSettled, "uploaded");
+        await ui.SettleAsync();
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+
+        Assert.Equal(("soubor05.bnl", "soubor05.bnl"), (RowName(ui.Focused), ui.Host.Pen.SelectedFile?.File.Name));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(6)]
+    public async Task ADeletedBackup_PassesTheFocusToItsNeighbour(int index)
+    {
+        await using var ui = await StartAsync($"{nameof(ADeletedBackup_PassesTheFocusToItsNeighbour)}-{index}");
+        for (var i = 0; i < 12; i++) await BackUpAsync(ui, ui.NewPen($"old{i}"), "kniha.bnl", $"Knížka {i:00}");
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupRows().Count > 3, "listed");
+        await ui.SettleAsync();
+        var titles = ((BackupsViewModel)ui.Host.MainViewModel.Overlay.Panel!).Items.Select(i => i.Title).ToList();
+        for (var i = 0; i < 5 && ui.Focused is not ListBoxItem; i++) ui.PressKey(Key.Tab, PhysicalKey.Tab);
+        for (var i = 0; i < index; i++) ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        Assert.Equal(titles[index], RowName(ui.Focused));
+
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.SettleAsync();
+        ui.PressKey(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Host.Backups.List().Count == 11, "deleted");
+        await ui.SettleAsync();
+
+        Assert.Equal(titles[index + 1], RowName(ui.Focused));
+    }
+
+    /// <summary>The pen is read again after every transfer. The other buttons stay as they are meanwhile.</summary>
+    [AvaloniaFact]
+    public async Task AButtonInTheBackups_KeepsTheFocus_WhenATransferEnds()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AButtonInTheBackups_KeepsTheFocus_WhenATransferEnds));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        for (var i = 0; i < 4; i++) await BackUpAsync(ui, pen, $"kniha{i}.bnl", $"Knížka {i}");
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 4, "listed");
+        await ui.SettleAsync();
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["kniha3.bnl"] = writing.Task;
+        Button Restore(int row) => ui.ButtonWithText("Obnovit", ui.BackupRows()[row]);
+        Restore(0).Focus(NavigationMethod.Tab);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.SettleAsync();
+        var other = Restore(2);
+        other.Focus(NavigationMethod.Tab);
+        var wasDisabled = false;
+        other.PropertyChanged += (_, e) => wasDisabled |= e.Property == InputElement.IsEffectivelyEnabledProperty && e.NewValue is false;
+
+        writing.SetResult();
+        await ui.WaitUntil(() => ui.Host.Pen.IsIdle && ui.Host.Pen.IsSettled, "restored and read again");
+        await ui.SettleAsync();
+
+        Assert.Same(other, ui.Focused);
+        Assert.False(wasDisabled);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf("kniha1.bnl")) && ui.Host.Pen.IsIdle, "that one, too");
+    }
+
+    /// <summary>The old version comes back while the pen is just being read after the update.</summary>
+    [AvaloniaFact]
+    public async Task ABackupOfAFileThatHasJustChanged_CanBeRestoredOnlyOnceItIsKnownWhatIsThere()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ABackupOfAFileThatHasJustChanged_CanBeRestoredOnlyOnceItIsKnownWhatIsThere));
+        var old = Bytes("old zverolekar", 6_500);
+        var pen = ui.NewPen("pen").WithFile("Zverolekar.bnl", old).WithFile("neznama.bnl", Bytes("unknown", 1_234));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var states = new List<bool>();
+        ui.Host.Pen.Changed += (_, _) =>
+        {
+            // In the moment the transfer is over, and until the pen is read again.
+            if (ui.Host.Backups.List() is [var backup] && ui.Host.Pen.IsIdle && !ui.Host.Pen.IsLoaded) states.Add(ui.Host.Pen.CanRestoreNow(backup));
+        };
+
+        ui.Host.Pen.Upload(ui.Catalog.Book(Zverolekar));
+        await ui.WaitUntil(() => ui.Host.Backups.List().Count == 1 && ui.Host.Pen.IsIdle && ui.Host.Pen.IsSettled, "updated");
+
+        Assert.NotEmpty(states);
+        Assert.DoesNotContain(true, states);
+        ui.Host.Pen.Restore(ui.Host.Backups.List().Single());
+        await ui.WaitUntil(() => File.Exists(pen.PathOf("Zverolekar.bnl")) && ui.Host.Pen.IsIdle, "the old one is back");
+        Assert.Equal(old, File.ReadAllBytes(pen.PathOf("Zverolekar.bnl")));
+        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
+    }
+
+    /// <summary>A question answered with the mouse selects no card, opens no tooltip and moves nothing.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AQuestionAnsweredWithTheMouse_LeavesTheCardsAsTheyWere(bool deletes)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(AQuestionAnsweredWithTheMouse_LeavesTheCardsAsTheyWere)}-{deletes}", catalog: new TestCatalog(more: 60));
+        var pen = ui.NewPen("pen");
+        for (var i = 0; i < 60; i++) pen.WithFile($"kniha_{i:000}.bnl", ui.Catalog.Content($"Kniha {i:000}"));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, "Kniha 003", "V tužce");
+        ui.ClickChip<CatalogPanel>("V tužce");
+        await ui.SettleAsync();
+        ui.Click(ui.CatalogRow("Kniha 003").GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("icon")));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: deletes);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        Assert.Null(ui.Host.Catalog.SelectedBook);
+        Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Control>(), ToolTip.GetIsOpen);
+
+        await ScrollAsync(ui, 1200); // goes on with other books
+        if (deletes) await ui.WaitUntil(() => !ui.CatalogTitles().Contains("Kniha 003"), "it has left");
+        await ui.SettleAsync();
+
+        Assert.Equal(1200, Cards(ui).Offset.Y);
+        Assert.Null(ui.Host.Catalog.SelectedBook); // Ctrl+U or Delete would be about a book nobody has chosen
+    }
+
+    [AvaloniaFact]
+    public async Task ARowDeletedWithTheMouse_DoesNotMoveTheListOfThePen()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ARowDeletedWithTheMouse_DoesNotMoveTheListOfThePen));
+        var pen = ui.NewPen("many");
+        for (var i = 0; i < 40; i++) pen.WithFile($"soubor{i:00}.bnl", Bytes($"x{i}", 1_000 + i));
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Pen);
+        await ui.WaitUntil(() => ui.PenRows().Count > 6 && ui.Host.Pen.IsSettled, "rows");
+        await ui.SettleAsync();
+        var scroll = ui.PenList.GetVisualDescendants().OfType<ScrollViewer>().First();
+        ui.Click(ui.PenRow("soubor02.bnl").GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("icon")));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        scroll.Offset = new Vector(0, 900);
+        await ui.WaitUntil(() => ui.Host.Pen.Files.Count == 39 && ui.Host.Pen.IsSettled, "deleted");
+        await ui.SettleAsync();
+
+        Assert.Equal(900, scroll.Offset.Y);
+        Assert.Null(ui.Host.Pen.SelectedFile);
     }
 
     [AvaloniaFact]

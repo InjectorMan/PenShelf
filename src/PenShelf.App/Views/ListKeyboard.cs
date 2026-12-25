@@ -203,10 +203,13 @@ public static class ListKeyboard
         else FocusRow(list, index);
     }
 
-    /// <summary>Moves the focus to the selected row of the list, or to the first one, as Tab into the list does.</summary>
+    /// <summary>Moves the focus to the selected row of the list, else to the place where it was the last time, or to the first row.</summary>
     /// <param name="usesKeyboard">Otherwise only a row on the screen gets it, so that the arrow keys work.</param>
-    public static bool Focus(ListBox list, bool usesKeyboard) =>
-        usesKeyboard ? FocusRow(list, Math.Max(list.SelectedIndex, 0)) : FocusQuietly(list, list.SelectedIndex);
+    public static bool Focus(ListBox list, bool usesKeyboard)
+    {
+        var index = list.SelectedIndex >= 0 ? list.SelectedIndex : list.GetValue(LastIndexProperty);
+        return usesKeyboard ? FocusRow(list, index) : FocusQuietly(list, index);
+    }
 
     /// <summary>
     /// For somebody with a mouse: the row, or another one when it is not on the screen. Nothing is selected, scrolled or framed;

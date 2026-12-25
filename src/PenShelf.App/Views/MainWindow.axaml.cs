@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     /// <summary>Panels and dialogs that have just been closed; the focus is on its way back from them.</summary>
     private int _returns;
     private Visual? _lastFocused;
+    /// <summary>A button that is disabled until its command is done, and gets the focus back then.</summary>
+    private Control? _awaited;
     /// <summary>The most the results have needed since the panel was opened.</summary>
     private double _resultsHeight;
     private readonly WheelSteps _wheel = new(hasWholeNotches: !OperatingSystem.IsMacOS());
@@ -34,7 +36,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Tunnel, so the lists' scroll viewers do not swallow Ctrl + wheel first.
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
-        AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
         Results.PropertyChanged += (_, e) =>
@@ -199,16 +201,35 @@ public partial class MainWindow : Window
         else FocusPage();
     }
 
-    /// <summary>Many a button is disabled only until its command is done, and gets the focus back then.</summary>
+    /// <summary>
+    /// Many a button is disabled only until its command is done, and gets the focus back then. That may take long, e.g. with a slow
+    /// server or a pen full of books; who wants to go on meanwhile just presses a key.
+    /// </summary>
     private async Task ReturnToAsync(Control control)
     {
-        for (var i = 0; i < 10 && IsActive && !HasFocus() && control.IsEffectivelyVisible && control.IsAttachedToVisualTree(); i++)
+        if (_awaited == control) return;
+        _awaited = control;
+        for (var i = 0; i < 600 && _awaited == control && IsActive && !HasFocus() && control.IsEffectivelyVisible && control.IsAttachedToVisualTree(); i++)
         {
-            if (control.IsEffectivelyEnabled && control.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer)) return;
+            if (control.IsEffectivelyEnabled && control.Focus(HowToFocus)) break;
             await Task.Delay(100);
         }
+        if (_awaited != control) return;
+        _awaited = null;
         FocusPage();
     }
+
+    private void OnAnyKey(object? sender, KeyEventArgs e)
+    {
+        _usesKeyboard = true;
+        if (_awaited is null || HasFocus() || e.Key is not (Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.PageUp or Key.PageDown or Key.Home or Key.End)) return;
+        _awaited = null;
+        FocusPage();
+        e.Handled = true;
+    }
+
+    /// <summary>With the keyboard the focus is framed, and a row that gets it is selected.</summary>
+    private NavigationMethod HowToFocus => _usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer;
 
     private bool HasFocus() => FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree();
 
@@ -296,7 +317,7 @@ public partial class MainWindow : Window
                 {
                     _returns--;
                     // The control may be gone: the menu of a row, or a page that is not shown any more.
-                    if (panelReturn?.Restore() != true && _returns == 0) FocusPage();
+                    if (panelReturn?.Restore(_usesKeyboard) != true && _returns == 0) FocusPage();
                 });
                 break;
             case nameof(OverlayHost.Dialog) when overlay.HasDialog:
@@ -311,7 +332,7 @@ public partial class MainWindow : Window
                 {
                     _returns--;
                     // A question and the panel it was about are closed together; then the panel knows the way back.
-                    if (dialogReturn?.Restore() != true && _returns == 0 && (overlay.HasPanel || _beforePanel?.Restore() != true)) FocusPage();
+                    if (dialogReturn?.Restore(_usesKeyboard) != true && _returns == 0 && (overlay.HasPanel || _beforePanel?.Restore(_usesKeyboard) != true)) FocusPage();
                 });
                 break;
         }
@@ -324,25 +345,27 @@ public partial class MainWindow : Window
     private void FocusFirst(Control layer) =>
         layer.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)
-            ?.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+            ?.Focus(HowToFocus);
 
-    /// <summary>The focused control before an overlay opened, plus the list it is in, in case the row is gone.</summary>
-    private sealed record FocusTarget(Control Control, ListBox? List)
+    /// <summary>The focused control before an overlay opened; in a list also the item it belonged to.</summary>
+    private sealed record FocusTarget(Control Control, ListBox? List, object? Item)
     {
         public static FocusTarget? Capture(TopLevel top) =>
             top.FocusManager?.GetFocusedElement() is Control c
-                ? new FocusTarget(c, c.FindAncestorOfType<ListBox>(includeSelf: true))
+                ? new FocusTarget(c, c.FindAncestorOfType<ListBox>(includeSelf: true), ItemOf(c))
                 : null;
 
-        public bool Restore()
-        {
-            foreach (var target in new Control?[] { Control, List })
-            {
-                if (target is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && target.IsAttachedToVisualTree()
-                    && target.Focus(NavigationMethod.Tab))
-                    return true;
-            }
-            return false;
-        }
+        /// <summary>
+        /// A list that was read again meanwhile uses its rows for other items. The way back does not lead to the same place on
+        /// the screen then, but to the item that is selected.
+        /// </summary>
+        public bool Restore(bool usesKeyboard) =>
+            IsUsable(Control) && (List is null || ItemOf(Control) == Item) && Control.Focus(usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer)
+            || List is not null && IsUsable(List) && ListKeyboard.Focus(List, usesKeyboard);
+
+        private static object? ItemOf(Control control) => control.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext;
+
+        private static bool IsUsable(Control control) =>
+            control is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && control.IsAttachedToVisualTree();
     }
 }

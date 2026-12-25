@@ -6,7 +6,7 @@ This page is for users and contributors: what the app supports, how to keep it t
 
 ## Keyboard
 
-Every action works without a mouse. Tab moves between the parts of the window, the arrow keys move within a list, and the focus is always visible. When the control that has the focus disappears (for example **Undo** once it is used, a book that leaves the filter, or a page switched with a shortcut), the list of the page takes it over; a page picked in the sidebar leaves it there. A button that is only disabled until its command is done gets it back. With a mouse the list neither scrolls nor selects anything because of that. After a visit to another app it is where it was.
+Every action works without a mouse. Tab moves between the parts of the window, the arrow keys move within a list, and the focus is always visible. When the control that has the focus disappears (for example **Undo** once it is used, a book that leaves the filter, or a page switched with a shortcut), the list of the page takes it over; a page picked in the sidebar leaves it there. A button that is only disabled until its command is done gets it back; when that takes long, Tab or an arrow key goes on from the list. With a mouse the list neither scrolls nor selects anything because of that. After a visit to another app it is where it was.
 
 | Where | Key | Action |
 | --- | --- | --- |

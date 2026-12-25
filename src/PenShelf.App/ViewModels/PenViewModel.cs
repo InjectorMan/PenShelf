@@ -231,9 +231,12 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>A pen is selected, so a backup can be written to it.</summary>
     public bool CanRestore => SelectedPen is not null;
 
-    /// <summary>It is known what is on the pen under the name of the backup, and nothing is happening to that.</summary>
+    /// <summary>
+    /// It is known what is on the pen under the name of the backup, and nothing is happening to that. The others can be restored
+    /// also while the pen is being read again after a transfer: the buttons must not go off under the mouse each time.
+    /// </summary>
     public bool CanRestoreNow(BackupEntry backup) =>
-        SelectedPen is { } pen && HasContent && IsLoaded && !BusyFiles.Contains(backup.FileName) && !_transfers.IsFilePending(backup.FileName, pen);
+        SelectedPen is { } pen && HasContent && !BusyFiles.Contains(backup.FileName) && !_transfers.IsFilePending(backup.FileName, pen);
 
     /// <summary>
     /// Writes the backup to the pen. What is on that sticker now, or another version of the book, makes way for it and gets a
@@ -336,7 +339,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             foreach (var key in gone.CurrentBookKeys)
                 if (FilesOf(key).All(f => f == gone)) _currentBookKeys.Remove(key);
         var reads = shownPen && job is { IsFinished: true, HasChangedPen: true };
-        if (reads && FileOf(job) is { } changed) _changedFiles.Add(changed);
+        if (reads) _changedFiles.UnionWith(TransferQueue.TouchedFiles(job));
         RaiseChanged();
         if (reads) _ = LoadAsync(SelectedPen!); // shows the new content and its match
     }
