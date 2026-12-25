@@ -50,8 +50,7 @@ public sealed class StatusAndScaleTests
         await ui.ConnectAsync(pen);
         await WaitForMatchedPen(ui, Doprava, "V tužce");
 
-        var message = TransferMessage(ui);
-        var peer = ControlAutomationPeer.CreatePeerForElement(message);
+        var peer = ControlAutomationPeer.CreatePeerForElement(TransferText(ui, "MessageText"));
         var names = RecordNameChanges(peer);
 
         // Success: deleting a file.
@@ -60,16 +59,18 @@ public sealed class StatusAndScaleTests
         await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
         ui.ConfirmDialog(confirm: true);
         await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "result shown");
-        Assert.False(ui.Host.MainViewModel.Transfers.IsError);
+        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
         Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
         Assert.Contains(ui.Host.MainViewModel.Transfers.Message, names);
 
         // Failure: the pen disappears under the upload.
+        peer = ControlAutomationPeer.CreatePeerForElement(TransferText(ui, "FailureText"));
+        names = RecordNameChanges(peer);
         Directory.Delete(pen.Root, recursive: true);
         ((BookItemViewModel)ui.CatalogRow(VelkaKnihaHer).DataContext!).UploadCommand.Execute(null);
-        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.IsError, "error shown");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "error shown");
         Assert.Equal(AutomationLiveSetting.Assertive, peer.GetLiveSetting());
-        Assert.Contains(ui.Host.MainViewModel.Transfers.Message, names);
+        Assert.Contains(ui.Host.MainViewModel.Transfers.Failure, names);
     }
 
     // ---- zoom ----
@@ -267,9 +268,8 @@ public sealed class StatusAndScaleTests
                          && t.Classes.Contains("secondary") && t.TextTrimming != TextTrimming.None);
 
     // Logical tree: the bar is hidden (not templated yet) until there is something to show.
-    private static TextBlock TransferMessage(UiSession ui) =>
-        ui.Single<TransferBar>().GetLogicalDescendants().OfType<TextBlock>()
-            .Single(t => AutomationProperties.GetLiveSetting(t) != AutomationLiveSetting.Off);
+    private static TextBlock TransferText(UiSession ui, string name) =>
+        ui.Single<TransferBar>().GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == name);
 
     private static List<string> RecordNameChanges(AutomationPeer peer)
     {

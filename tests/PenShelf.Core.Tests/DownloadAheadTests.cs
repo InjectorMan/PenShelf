@@ -13,11 +13,14 @@ namespace PenShelf.Core.Tests;
 public sealed class DownloadAheadTests : IDisposable
 {
     private const int Size = 10;
-    private static readonly PenDrive Pen = new("E:\\", "ALBI", 1000, 1000);
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "penshelf-ahead-" + Guid.NewGuid().ToString("N"));
     private readonly Work _downloads = new();
     private readonly Work _pen = new();
+
+    public DownloadAheadTests() => Directory.CreateDirectory(Pen.Root);
+
+    private PenDrive Pen => new(Path.Combine(_dir, "pen"), "ALBI", 1000, 1000);
 
     public void Dispose()
     {
@@ -95,7 +98,7 @@ public sealed class DownloadAheadTests : IDisposable
         Files = [new BookFile { FileName = id, Url = "https://example.test/" + id, Size = size, Sha256 = sha ?? id }],
     };
 
-    private static TransferJob Order(TransferQueue queue, string id) => queue.Enqueue(BookOf(id), Pen)!;
+    private TransferJob Order(TransferQueue queue, string id) => queue.Enqueue(BookOf(id), Pen)!;
 
     private static async Task WaitUntil(Func<bool> condition, string what)
     {
@@ -148,15 +151,13 @@ public sealed class DownloadAheadTests : IDisposable
     public async Task ThereAreNeverTwoDownloads_NorTwoJobsOnThePen()
     {
         var backups = new BackupStore(new AppPaths(_dir));
-        var pen = Pen with { Root = Path.Combine(_dir, "pen") };
-        Directory.CreateDirectory(pen.Root);
         await using var queue = new TransferQueue(new Downloader(_downloads), new Writer(_pen), backups);
         var jobs = new List<TransferJob>();
         for (var i = 0; i < 24; i++)
         {
             var name = $"{i}.bnl";
-            File.WriteAllBytes(Path.Combine(pen.Root, name), [1]);
-            jobs.Add(i % 3 == 2 ? queue.EnqueueDelete(pen, new PenFileRef(name, name), 1)! : queue.Enqueue(BookOf("book" + name), pen)!);
+            File.WriteAllBytes(Path.Combine(Pen.Root, name), [1]);
+            jobs.Add(i % 3 == 2 ? queue.EnqueueDelete(Pen, new PenFileRef(name, name), 1)! : queue.Enqueue(BookOf("book" + name), Pen)!);
             if (i % 5 == 4) jobs[^1].Cancel();
             if (i % 7 == 6) await Task.Delay(5);
         }

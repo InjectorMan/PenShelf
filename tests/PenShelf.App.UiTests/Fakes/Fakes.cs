@@ -86,10 +86,14 @@ public sealed class FakePenWriter : IPenFileWriter
     /// <summary>Files that are written only once their task completes, by their name.</summary>
     public ConcurrentDictionary<string, Task> Delayed { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Files that cannot be written.</summary>
+    public ConcurrentDictionary<string, Exception> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct)
     {
         if (Delayed.TryGetValue(fileName, out var ready)) await ready.WaitAsync(ct);
+        if (Failing.TryGetValue(fileName, out var error)) throw error;
         return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
     }
 

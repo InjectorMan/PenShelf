@@ -93,6 +93,9 @@
   <data name="TransferRestored" xml:space="preserve"><value>Przywrócono do pióra: {0}</value></data>
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Nie udało się usunąć {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Nie udało się przywrócić {0}: {1}</value></data>
+  <data name="RetryButton" xml:space="preserve"><value>Spróbuj ponownie</value></data>
+  <data name="TransferFailedMore" xml:space="preserve"><value>{0} (łącznie nieukończonych: {1})</value></data>
+  <data name="TransferSoundKept" xml:space="preserve"><value>Nagranie zostanie zachowane, dopóki nie zamkniesz tego komunikatu.</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Cofnij</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Zgłoś problem</value></data>
   <data name="ReportText" xml:space="preserve"><value>Jeśli coś nie działa tak, jak powinno, utwórz zgłoszenie na GitHubie i wklej do niego poniższy raport (przycisk Kopiuj raport). Raport zawiera wersję aplikacji, informacje o systemie i ostatnie wpisy z dziennika, bez danych osobowych. Nic nie jest wysyłane automatycznie.</value></data>

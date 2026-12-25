@@ -584,6 +584,46 @@ public sealed class LibraryTests
         Assert.Equal(1, ui.Server.Requests.Count(r => r == ui.Catalog.Book(VelkaKnihaHer).Files[0].Url));
     }
 
+    [AvaloniaFact]
+    public async Task WhatFailed_StaysOnScreen_UntilItIsTriedAgain()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(WhatFailed_StaysOnScreen_UntilItIsTriedAgain));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234)));
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        foreach (var file in new[] { "doprava_1001.bnl", "velka_kniha_her_3000.bnl" })
+            ui.Writer.Failing[file] = new Core.Pen.PenUnavailableException("unplugged");
+
+        foreach (var title in new[] { Doprava, VelkaKnihaHer, Zverolekar }) ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(title)));
+
+        await ui.WaitUntil(() => transfers.Message == "Nahráno: " + Zverolekar, "the last one went well");
+        Assert.Equal($"Nepodařilo se nahrát {VelkaKnihaHer}: tužka se odpojila (celkem nedokončených: 2)", transfers.Failure);
+        ui.Screenshot("failed");
+        await ui.WaitUntil(() => !transfers.HasMessage, "the good news leaves by itself");
+        Assert.True(transfers.HasFailure);
+
+        // One of them ordered again from its card, and the rest with one click.
+        ui.Writer.Failing.TryRemove("velka_kniha_her_3000.bnl", out _);
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => transfers.Failure == $"Nepodařilo se nahrát {Doprava}: tužka se odpojila", "one left");
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => transfers is { HasFailure: true, HasActive: false }, "failed once more");
+        ui.Writer.Failing.Clear();
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        Assert.False(transfers.HasFailure);
+
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.False(transfers.HasFailure);
+
+        // Or it is let go.
+        ui.Writer.Failing["atlas_sveta.bnl"] = new IOException("The device is not ready.");
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Atlas)));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        ui.Click(Named(ui, "DismissFailureButton"));
+        Assert.False(transfers.HasFailure);
+        Assert.Equal(NotOnPen, ui.CatalogBadge(Atlas));
+    }
+
     private static List<string> Notes(UiSession ui) =>
         ui.Visible<TextBlock>().Where(t => t.Name == "NoteText").Select(t => t.Text!).ToList();
 

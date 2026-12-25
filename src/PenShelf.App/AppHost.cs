@@ -121,17 +121,18 @@ public sealed class AppHost : IAsyncDisposable
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
         var overlay = _overlay = new OverlayHost();
         var canceled = new CanceledJobs();
+        var failed = new FailedJobs(_transfers);
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, canceled, options.Ejector);
         uploadTarget.Inner = Pen;
         if (options.Sounds is { } tools)
-            Sounds = new SoundsViewModel(Pen, _transfers, canceled, overlay,
+            Sounds = new SoundsViewModel(Pen, _transfers, canceled, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
                 options.Paths.SoundsDirectory, logs.CreateLogger<SoundsViewModel>());
 
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
-        var transferBar = new TransferBarViewModel(_transfers, canceled);
+        var transferBar = new TransferBarViewModel(_transfers, canceled, failed);
         transferBar.ProgressChanged += transfers =>
         {
             Catalog.ShowProgress(Pen.ByBook(transfers));

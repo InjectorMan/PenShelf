@@ -38,7 +38,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     private readonly Queue<string> _waitingFiles = new();
     private int _fileCount;
 
-    public SoundsViewModel(PenViewModel pen, TransferQueue transfers, CanceledJobs canceled, OverlayHost overlay,
+    public SoundsViewModel(PenViewModel pen, TransferQueue transfers, CanceledJobs canceled, FailedJobs failed, OverlayHost overlay,
         SoundNotes notes, ISoundTools tools, ISoundRecorder? microphone, IDesktopShell shell, string workDirectory, ILogger log)
     {
         _pen = pen;
@@ -71,9 +71,11 @@ public sealed partial class SoundsViewModel : ObservableObject
         _transfers.JobChanged += (_, job) =>
         {
             if (job.State == TransferState.Queued) Dispatcher.UIThread.Post(StopPlayingFromPen);
-            if (job is { IsFinished: true, Sound: { } sound }) FileHashing.TryDelete(sound.LocalPath);
+            // Otherwise it is needed for another attempt.
+            if (job.State == TransferState.Done) ForgetFile(job);
             if (job is { Kind: TransferKind.Name, State: TransferState.Done }) Dispatcher.UIThread.Post(() => ShowNewName(job));
         };
+        failed.GivenUp += ForgetFile;
         Player.PropertyChanged += (_, _) =>
         {
             foreach (var item in Stickers.Concat(Music)) item.IsPlaying = item.HasSound && Player.Playing == FileOf(item);
@@ -259,6 +261,11 @@ public sealed partial class SoundsViewModel : ObservableObject
         if (job.Pen.Root != _pen.SelectedPen?.Root) return;
         var item = Stickers.FirstOrDefault(i => string.Equals(i.Sound?.Path, job.Target!.FileName, StringComparison.OrdinalIgnoreCase));
         item?.Apply(item.Sound! with { Title = job.NewName!.Length > 0 ? job.NewName : null }, null);
+    }
+
+    private static void ForgetFile(TransferJob job)
+    {
+        if (job.Sound is { } sound) FileHashing.TryDelete(sound.LocalPath);
     }
 
     private void StopPlayingFromPen()

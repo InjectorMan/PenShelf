@@ -346,7 +346,7 @@ public sealed class TransferTests : IDisposable
         Files = [new BookFile { FileName = id + ".bnl", Url = "https://example.test/" + id, Size = 10, Sha256 = "aa" }],
     };
 
-    private static readonly PenDrive PenE = new("E:\\", "ALBI", 1000, 1000);
+    private PenDrive PenE => new(_pen, "ALBI", 1000, 1000);
 
     private static async Task WaitUntil(Func<bool> condition)
     {
@@ -414,5 +414,29 @@ public sealed class TransferTests : IDisposable
         await WaitUntil(() => a.IsFinished);
         Assert.Equal(TransferState.Failed, a.State);
         Assert.Equal(TransferError.NameConflict, a.Error);
+    }
+
+    [Fact]
+    public async Task Queue_WithoutThePen_DownloadsNothing_AndAFailedJobCanBeOrderedAgain()
+    {
+        var downloads = 0;
+        var writer = new FakeWriter((_, _) => Task.FromResult(WriteOutcome.Written));
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) =>
+        {
+            Interlocked.Increment(ref downloads);
+            return Task.FromResult("x");
+        }), writer);
+        Directory.Delete(_pen); // unplugged
+        var (a, b) = (queue.Enqueue(BookOf("a"), PenE)!, queue.Enqueue(BookOf("b"), PenE)!);
+        await WaitUntil(() => a.IsFinished && b.IsFinished);
+        Assert.Equal((TransferError.PenGone, TransferError.PenGone, 0), (a.Error, b.Error, downloads));
+
+        Directory.CreateDirectory(_pen);
+        var again = queue.EnqueueAgain(a)!;
+        Assert.True(again.IsSameAs(a));
+        Assert.False(again.IsSameAs(b));
+        await WaitUntil(() => again.IsFinished);
+        Assert.Equal(TransferState.Done, again.State);
+        Assert.Equal(["a.bnl"], writer.Written);
     }
 }

@@ -115,6 +115,12 @@ public sealed class TransferJob
     /// <summary>A finished delete or update that removed files from the pen; restoring the backups reverts it.</summary>
     public bool CanUndo => State == TransferState.Done && Kind != TransferKind.Restore && Backups.Count > 0;
 
+    /// <summary>The same thing to be done with the same book or file on the same pen, only ordered another time.</summary>
+    public bool IsSameAs(TransferJob other) =>
+        (Kind, Pen.Root, Book?.Key, Source?.Id) == (other.Kind, other.Pen.Root, other.Book?.Key, other.Source?.Id)
+        && string.Equals(Target?.FileName ?? Sound?.PenPath, other.Target?.FileName ?? other.Sound?.PenPath,
+            StringComparison.OrdinalIgnoreCase);
+
     internal CancellationToken Token => _cts.Token;
 
     public void Cancel() => _cts.Cancel();
@@ -259,6 +265,16 @@ public sealed class TransferQueue : IAsyncDisposable
             j => j.Kind == TransferKind.Restore && j.Pen.Root == pen.Root && j.Source!.Id == backup.Id);
     }
 
+    /// <summary>Orders a job that failed once more; null when the same or something in its way already waits.</summary>
+    public TransferJob? EnqueueAgain(TransferJob failed) => failed.Kind switch
+    {
+        TransferKind.Upload => Enqueue(failed.Book!, failed.Pen, failed.Replaces),
+        TransferKind.Delete => EnqueueDelete(failed.Pen, failed.Target!, failed.TotalBytes),
+        TransferKind.Restore => EnqueueRestore(failed.Pen, failed.Source!),
+        TransferKind.Sound => EnqueueSound(failed.Pen, failed.Sound!, failed.Title, failed.Replaces.FirstOrDefault()),
+        _ => EnqueueName(failed.Pen, failed.Target!, failed.NewName!, failed.Title, failed.TotalBytes),
+    };
+
     private void RequireBackups()
     {
         if (_backups is null) throw new InvalidOperationException("The queue was created without a backup store.");
@@ -353,6 +369,8 @@ public sealed class TransferQueue : IAsyncDisposable
         try
         {
             ct.ThrowIfCancellationRequested();
+            // Nothing can be done without the pen, and there is no need to download the rest of the queue for it.
+            if (!Directory.Exists(job.Pen.Root)) throw new PenUnavailableException($"Pen '{job.Pen.Root}' is not connected.");
             if (job.Kind != TransferKind.Upload) UsePen();
             switch (job.Kind)
             {
@@ -454,7 +472,8 @@ public sealed class TransferQueue : IAsyncDisposable
         try
         {
             foreach (var old in job.Replaces)
-                removed.Add(await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, ct).ConfigureAwait(false));
+                if (await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, ct).ConfigureAwait(false) is { } backup)
+                    removed.Add(backup);
             await write(job, ct).ConfigureAwait(false);
         }
         catch
@@ -563,9 +582,13 @@ public sealed class TransferQueue : IAsyncDisposable
         job.AlreadyPresent = !written;
     }
 
-    private async Task<BackupEntry> BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason,
+    /// <returns>
+    /// Null when the file is gone already: somebody else removed it, or an earlier attempt did before the pen was unplugged.
+    /// </returns>
+    private async Task<BackupEntry?> BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason,
         CancellationToken ct)
     {
+        if (Directory.Exists(job.Pen.Root) && !File.Exists(Path.Combine(job.Pen.Root, file.FileName))) return null;
         Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
         var backup = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);

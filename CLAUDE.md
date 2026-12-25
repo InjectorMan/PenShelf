@@ -69,6 +69,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
+- What failed (and a sound whose transfer was canceled) waits in `FailedJobs` and stays on screen next to the results of the others, until the user tries all of it again (`EnqueueAgain`) or lets it go. Only then the local file of a sound may be deleted: it may be a recording that exists nowhere else. Without the pen a job fails before it downloads anything.
 
 **Sounds of the user** (`PenShelf.Core/Sounds`, page `SoundsPanel`, Windows and macOS: `AppHostOptions.Sounds` is null elsewhere and the page is hidden). A sticker REC306 plays `Rec/Rec306.wav`; MP3 files in the root are played with the power button.
 - `PenSounds.IsSafePath` is the only door for these paths; `PenWriter`, `BackupStore` and the queue (`TransferKind.Sound`) accept nothing else besides books.

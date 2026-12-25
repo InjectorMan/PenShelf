@@ -4,21 +4,43 @@
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.TransferBar"
              x:DataType="vm:TransferBarViewModel"
-             IsVisible="{Binding HasMessage}">
-  <!-- Result of the last transfer, over the bottom of the page so that nothing moves when it comes and goes; errors
-       stay until dismissed. The narrator reads it without moving the focus (WCAG 4.1.3): politely, errors at once
-       (TextBlock.error). The progress is not announced. -->
-  <Border Background="{DynamicResource PenShelf.Surface}" BorderBrush="{DynamicResource PenShelf.CoverBorder}"
-          BorderThickness="1" CornerRadius="14" Padding="16,8,10,8" BoxShadow="{DynamicResource PenShelf.FloatShadow}">
-    <Grid ColumnDefinitions="*,Auto,Auto">
-      <TextBlock Text="{Binding Message}" Classes="live" Classes.error="{Binding IsError}"
-                 TextWrapping="Wrap" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
-              IsVisible="{Binding CanUndo}" Margin="14,0,0,0" />
-      <!-- The "×" glyph alone would be read as "multiplication sign". -->
-      <Button Grid.Column="2" Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}"
-              Padding="10,0" Margin="8,0,0,0"
-              AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
-    </Grid>
-  </Border>
+             IsVisible="{Binding HasAny}">
+  <!-- Results of the transfers, over the bottom of the page so that nothing moves when they come and go. The last one
+       goes away by itself; what failed stays until it is tried again or dismissed. The narrator reads both without
+       moving the focus (WCAG 4.1.3): politely, failures at once (TextBlock.error). The progress is not announced. -->
+  <UserControl.Styles>
+    <Style Selector="Border.result">
+      <Setter Property="Background" Value="{DynamicResource PenShelf.Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.CoverBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="16,8,10,8" />
+      <Setter Property="BoxShadow" Value="{DynamicResource PenShelf.FloatShadow}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <!-- The margin is room for the shadows, which would be cut off at the edge of the control. -->
+  <StackPanel Spacing="8" Margin="24">
+    <Border Classes="result" IsVisible="{Binding HasFailure}">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Name="FailureText" Text="{Binding Failure}" Classes="error" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Name="RetryButton" Classes="quiet" MinHeight="30" Content="{loc:Tr RetryButton}"
+                Command="{Binding RetryCommand}" Margin="14,0,0,0" />
+        <!-- The "×" glyph alone would be read as "multiplication sign". -->
+        <Button Grid.Column="2" Name="DismissFailureButton" Classes="quiet" MinHeight="30" Content="×"
+                Command="{Binding DismissFailureCommand}" Padding="10,0" Margin="8,0,0,0"
+                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
+      </Grid>
+    </Border>
+    <Border Classes="result" IsVisible="{Binding HasMessage}">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
+                IsVisible="{Binding CanUndo}" Margin="14,0,0,0" />
+        <Button Grid.Column="2" Classes="quiet" MinHeight="30" Content="×" Command="{Binding DismissMessageCommand}"
+                Padding="10,0" Margin="8,0,0,0"
+                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
+      </Grid>
+    </Border>
+  </StackPanel>
 </UserControl>

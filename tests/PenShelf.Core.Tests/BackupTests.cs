@@ -303,6 +303,24 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatIsGoneAlready_IsNoReasonToFail()
+    {
+        var newData = Data(2);
+        var (queue, store, _) = Queue(new() { ["kniha.bnl"] = newData });
+        await using var _q = queue;
+
+        // Both versions of an update, like after the pen was unplugged between the removal and the new file.
+        var update = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive,
+            [new PenFileRef("kniha.bnl", "Kniha"), new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+        var delete = await Finished(queue.EnqueueDelete(_drive, new PenFileRef("jina.bnl", "Jiná"), 1)!);
+
+        Assert.Equal((TransferState.Done, TransferState.Done), (update.State, delete.State));
+        Assert.False(update.CanUndo || delete.CanUndo);
+        Assert.Equal(newData, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
     public async Task QueueDelete_BackupFails_FileStays()
     {
         var path = OnPen("kniha.bnl", Data(1));

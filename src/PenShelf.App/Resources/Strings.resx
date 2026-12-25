@@ -93,6 +93,9 @@
   <data name="TransferRestored" xml:space="preserve"><value>Obnoveno do tužky: {0}</value></data>
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Nepodařilo se smazat {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Nepodařilo se obnovit {0}: {1}</value></data>
+  <data name="RetryButton" xml:space="preserve"><value>Zkusit znovu</value></data>
+  <data name="TransferFailedMore" xml:space="preserve"><value>{0} (celkem nedokončených: {1})</value></data>
+  <data name="TransferSoundKept" xml:space="preserve"><value>Nahrávka počká, dokud tuhle zprávu nezavřete.</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Vrátit zpět</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Nahlásit problém</value></data>
   <data name="ReportText" xml:space="preserve"><value>Pokud něco nefunguje, jak má, založte prosím hlášení na GitHubu a vložte do něj report níže (tlačítko Zkopírovat report). Report obsahuje verzi aplikace, systém a poslední záznamy z logu, žádné osobní údaje. Nic se neodesílá automaticky.</value></data>

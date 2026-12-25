@@ -14,8 +14,8 @@ namespace PenShelf.App.ViewModels;
 public sealed record TransferProgress(TransferJob Job, double Percent, string Text);
 
 /// <summary>
-/// The transfers: progress of the running one and the queue length (TransferCard in the sidebar) and the result of the
-/// last one (TransferBar over the page).
+/// The transfers: progress of the running one and the queue length (TransferCard in the sidebar), the result of the
+/// last one and what failed (TransferBar over the page).
 /// </summary>
 public sealed partial class TransferBarViewModel : ObservableObject
 {
@@ -24,6 +24,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     private readonly TransferQueue _queue;
     private readonly CanceledJobs _canceled;
+    private readonly FailedJobs _failed;
     private readonly ConcurrentQueue<TransferJob> _finished = new();
     private readonly DispatcherTimer _hideTimer;
     private int _refreshScheduled;
@@ -35,8 +36,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
     private string _speed = "";
 
-    public TransferBarViewModel(TransferQueue queue, CanceledJobs canceled)
+    public TransferBarViewModel(TransferQueue queue, CanceledJobs canceled, FailedJobs failed)
     {
+        _failed = failed;
         _canceled = canceled;
         _canceled.Changed += (_, _) => Refresh();
         _queue = queue;
@@ -44,7 +46,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
-            if (!IsError) DismissMessage();
+            DismissMessage();
         };
         _queue.JobChanged += (_, job) =>
         {
@@ -75,11 +77,16 @@ public sealed partial class TransferBarViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(CancelAllCommand))]
     public partial int QueuedCount { get; private set; }
 
+    /// <summary>Result of the last transfer; goes away by itself.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(HasAny))]
     public partial string? Message { get; private set; }
 
-    [ObservableProperty] public partial bool IsError { get; private set; }
+    /// <summary>What failed; stays, also when other transfers end well, until the user does something about it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFailure), nameof(HasAny))]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
+    public partial string? Failure { get; private set; }
 
     /// <summary>The finished delete or update the "Undo" button reverts; null when there is nothing to undo.</summary>
     [ObservableProperty]
@@ -117,6 +124,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
         if (Queue.Count == 0) IsQueueOpen = false;
     }
     public bool HasMessage => Message is not null;
+    public bool HasFailure => Failure is not null;
+    public bool HasAny => HasMessage || HasFailure;
     public string QueueText => Loc.Format("TransferQueuedMore", QueuedCount);
 
     [RelayCommand(CanExecute = nameof(HasActive))]
@@ -130,8 +139,33 @@ public sealed partial class TransferBarViewModel : ObservableObject
     {
         Message = null;
         _messageJob = null;
-        IsError = false;
         UndoJob = null;
+    }
+
+    /// <summary>Orders everything that failed once more.</summary>
+    [RelayCommand(CanExecute = nameof(HasFailure))]
+    private void Retry()
+    {
+        _failed.Retry();
+        ShowFailure();
+    }
+
+    [RelayCommand]
+    private void DismissFailure()
+    {
+        _failed.GiveUp();
+        ShowFailure();
+    }
+
+    private void ShowFailure()
+    {
+        if (_failed.All is not [.., var last])
+        {
+            Failure = null;
+            return;
+        }
+        var text = _failed.All.Count > 1 ? Loc.Format("TransferFailedMore", ResultText(last), _failed.All.Count) : ResultText(last);
+        Failure = _failed.All.Any(j => j.Sound is not null) ? $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}" : text;
     }
 
     /// <summary>Rebuilds the progress and result texts after a language change; timers and Undo stay as they are.</summary>
@@ -139,6 +173,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     {
         foreach (var item in Queue) item.RefreshTexts();
         if (_messageJob is { } job && Message is not null) Message = ResultText(job);
+        ShowFailure();
         Refresh();
     }
 
@@ -166,8 +201,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
         while (_finished.TryDequeue(out var done))
         {
-            // Said on the card the moment it was canceled; the queue only gets to it now.
-            if (!_canceled.Contains(done)) ShowResult(done);
+            // Said on the card the moment it was canceled; the queue only gets to it now. A sound could still be wanted.
+            if (!_canceled.Contains(done) || done.Sound is not null) ShowResult(done);
             _canceled.Forget(done);
         }
 
@@ -248,13 +283,15 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     private void ShowResult(TransferJob job)
     {
-        IsError = job.State == TransferState.Failed;
+        var failed = _failed.Finished(job);
+        ShowFailure();
+        if (failed) return;
         _messageJob = job;
         Message = ResultText(job);
         UndoJob = job.CanUndo ? job : null;
         _hideTimer.Stop();
         _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
-        if (!IsError) _hideTimer.Start(); // errors stay until dismissed
+        _hideTimer.Start();
     }
 
     private static string ResultText(TransferJob job)

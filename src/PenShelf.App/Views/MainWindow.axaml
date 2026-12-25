@@ -191,7 +191,7 @@
 
       <!-- Above the dialogs, so that Undo stays within reach of the mouse. -->
       <views:TransferBar DataContext="{Binding Transfers}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                         MaxWidth="560" Margin="264,0,24,18" />
+                         MaxWidth="608" Margin="240,0,0,-6" />
     </Panel>
   </LayoutTransformControl>
 </Window>

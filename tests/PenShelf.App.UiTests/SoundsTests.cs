@@ -182,6 +182,78 @@ public sealed class SoundsTests
         await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
     }
 
+    /// <summary>Records a sound for the sticker, and sends it to the pen under the name.</summary>
+    private static async Task RecordAsync(UiSession ui, int sticker, string name)
+    {
+        ui.Click(Sticker(ui, sticker));
+        await RecorderAsync(ui);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await EditorAsync(ui);
+        ui.Type(name);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "sent");
+    }
+
+    [AvaloniaFact]
+    public async Task ARecordingThatDidNotGetToThePen_IsKeptForTheNextAttempt()
+    {
+        await using var ui = await StartAsync(nameof(ARecordingThatDidNotGetToThePen_IsKeptForTheNextAttempt));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+        ui.Writer.Failing["Rec/Rec301.wav"] = new IOException("The device is not ready.");
+
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        Assert.EndsWith(" Nahrávka počká, dokud tuhle zprávu nezavřete.", transfers.Failure);
+        Assert.Single(WorkFiles(ui));
+        Assert.True(Item(ui, 304).IsFree);
+        ui.Screenshot("kept");
+
+        ui.Writer.Failing.TryRemove("Rec/Rec304.wav", out _);
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Babička", IsBusy: false }, "on the sticker");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "not needed any more");
+
+        // One that replaces another: the old sound is back meanwhile, and closing the message throws the new one away.
+        ui.Click(Sticker(ui, 301));
+        await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+        ui.Click(Named<Button>(ui, "ReplaceButton"));
+        await RecorderAsync(ui);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await EditorAsync(ui);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => transfers.HasFailure && WorkFiles(ui).Length == 1, "failed");
+        ui.Click(Named<Button>(ui, "DismissFailureButton"));
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "thrown away");
+    }
+
+    [AvaloniaFact]
+    public async Task ARecordingCanceledWithTheWholeQueue_IsKeptToo()
+    {
+        await using var ui = await StartAsync(nameof(ARecordingCanceledWithTheWholeQueue_IsKeptToo));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var busy = new TaskCompletionSource();
+        ui.Writer.Delayed["Rec/Rec304.wav"] = busy.Task;
+        await RecordAsync(ui, 304, "Babička");
+        await RecordAsync(ui, 305, "Děda");
+        await ui.WaitUntil(() => transfers.QueuedCount == 1, "one waits for the other");
+
+        ui.Click(ui.ButtonWithText("Zrušit vše"));
+
+        await ui.WaitUntil(() => transfers.Failure is not null && !transfers.HasActive, "canceled");
+        Assert.Equal("Zrušeno: REC305 · Děda (celkem nedokončených: 2). Nahrávka počká, dokud tuhle zprávu nezavřete.", transfers.Failure);
+        Assert.Equal(2, WorkFiles(ui).Length);
+
+        busy.SetResult();
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => Item(ui, 304).Title == "Babička" && Item(ui, 305).Title == "Děda", "both on their stickers");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
+    }
+
     [AvaloniaFact]
     public async Task RecordingAgain_ForgetsTheFirstAttempt_AndKeepsTheSticker()
     {
