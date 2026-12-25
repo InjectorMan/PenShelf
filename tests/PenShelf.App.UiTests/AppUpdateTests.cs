@@ -130,7 +130,7 @@ public sealed class AppUpdateTests
         ui.Updater.IsOtherInstanceRunning = true;
         await ConfirmUpdateAsync(ui);
         await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "explanation shown");
-        Assert.StartsWith("PenShelf běží ještě v jiném okně.", Status(ui).Text);
+        Assert.StartsWith("PenShelf běží ještě v jiném okně", Status(ui).Text);
         Assert.Equal(0, ui.Updater.Installs);
         Assert.Equal(0, ui.ExitRequests);
     }
@@ -143,8 +143,7 @@ public sealed class AppUpdateTests
         await ConfirmUpdateAsync(ui);
         await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "error shown");
         Assert.StartsWith("Aktualizace se nepodařila.", Status(ui).Text);
-        Assert.Equal(AutomationLiveSetting.Assertive,
-            ControlAutomationPeer.CreatePeerForElement(Status(ui)).GetLiveSetting());
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.StartsWith("Aktualizace se nepodařila.", StringComparison.Ordinal) && a.IsUrgent), "read at once");
         Assert.Equal(0, ui.ExitRequests);
         ui.Screenshot("error");
 

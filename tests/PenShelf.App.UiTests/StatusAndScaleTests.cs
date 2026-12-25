@@ -26,20 +26,24 @@ public sealed class StatusAndScaleTests
     // ---- status messages ----
 
     [AvaloniaFact]
-    public async Task StatusLines_AreLiveRegions_AndTellTheNarratorWhenTheyChange()
+    public async Task StatusLines_TellTheNarratorWhenTheyChange_ButOnlyOnThePageThatIsShown()
     {
-        await using var ui = await UiSession.StartAsync(nameof(StatusLines_AreLiveRegions_AndTellTheNarratorWhenTheyChange));
-        var status = StatusLine<CatalogPanel>(ui);
-        var peer = ControlAutomationPeer.CreatePeerForElement(status);
-        Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
-        Assert.Equal(AutomationLiveSetting.Polite, ControlAutomationPeer.CreatePeerForElement(StatusLine<PenPanel>(ui))
-            .GetLiveSetting());
+        await using var ui = await UiSession.StartAsync(nameof(StatusLines_TellTheNarratorWhenTheyChange_ButOnlyOnThePageThatIsShown));
 
-        // Windows raises the live region event when the name of a live element changes.
-        var names = RecordNameChanges(peer);
         ui.ReplaceText(ui.SearchBox, "doprava");
-        await ui.WaitUntil(() => ui.CatalogRows().Count == 1, "search applied");
-        Assert.Contains(names, n => n.Contains("1", StringComparison.Ordinal));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Zobrazeno 1 z 4", StringComparison.Ordinal) && !a.IsUrgent), "result of the search read");
+
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Announced.Clear();
+        ui.Show(AppPage.Pen);
+        ui.ReplaceText(ui.PenSearchBox, "doprava");
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Zobrazeno 1 z 3", StringComparison.Ordinal)), "result on the other page read");
+        ui.Host.Catalog.SearchQuery = "";
+        await ui.SettleAsync();
+        Assert.DoesNotContain(ui.Announced, a => a.Text.Contains(StatusLine<CatalogPanel>(ui).Text!, StringComparison.Ordinal));
+        Assert.Equal(AutomationLiveSetting.Off, Announcer.GetMode(Named(ui, "MatchProgress"))); // every file of the pen changes it
     }
 
     [AvaloniaFact]
@@ -50,27 +54,58 @@ public sealed class StatusAndScaleTests
         await ui.ConnectAsync(pen);
         await WaitForMatchedPen(ui, Doprava, "V tužce");
 
-        var peer = ControlAutomationPeer.CreatePeerForElement(TransferText(ui, "MessageText"));
-        var names = RecordNameChanges(peer);
-
-        // Success: deleting a file.
-        var file = (PenFileViewModel)ui.PenRow("neznama.bnl").DataContext!;
-        file.DeleteCommand.Execute(null);
-        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
-        ui.ConfirmDialog(confirm: true);
-        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "result shown");
-        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
-        Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
-        Assert.Contains(ui.Host.MainViewModel.Transfers.Message, names);
+        // Success: deleting a file, twice the same one.
+        var transfers = ui.Host.MainViewModel.Transfers;
+        for (var i = 0; i < 2; i++)
+        {
+            ui.Announced.Clear();
+            await PenFileOpsTests.DeleteFromPenAsync(ui, "neznama.bnl");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => transfers.HasMessage, "result shown");
+            var result = transfers.Message!;
+            await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains(result, StringComparison.Ordinal) && !a.IsUrgent), "result read");
+            Assert.False(transfers.HasFailure);
+            transfers.DismissMessageCommand.Execute(null);
+            if (i > 0) break;
+            File.WriteAllBytes(pen.PathOf("neznama.bnl"), Bytes("unknown", 1_234));
+            ui.Host.Pen.RefreshCommand.Execute(null);
+            await ui.WaitUntil(() => ui.PenFileNames().Contains("neznama.bnl"), "there again");
+        }
 
         // Failure: the pen disappears under the upload.
-        peer = ControlAutomationPeer.CreatePeerForElement(TransferText(ui, "FailureText"));
-        names = RecordNameChanges(peer);
         Directory.Delete(pen.Root, recursive: true);
         ((BookItemViewModel)ui.CatalogRow(VelkaKnihaHer).DataContext!).UploadCommand.Execute(null);
-        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "error shown");
-        Assert.Equal(AutomationLiveSetting.Assertive, peer.GetLiveSetting());
-        Assert.Contains(ui.Host.MainViewModel.Transfers.Failure, names);
+        await ui.WaitUntil(() => transfers.HasFailure, "error shown");
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains(transfers.Failure!, StringComparison.Ordinal) && a.IsUrgent), "error read at once");
+    }
+
+    [AvaloniaFact]
+    public async Task ATextThatIsNotTrueAnyMore_IsNotRead()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ATextThatIsNotTrueAnyMore_IsNotRead));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Připojte Albi tužku", StringComparison.Ordinal)), "says what to do");
+        ui.Announced.Clear();
+
+        ui.ReplaceText(ui.SearchBox, "nic takového"); // while typing, the count changes with every letter
+        ui.ReplaceText(ui.SearchBox, "doprava");
+
+        await ui.WaitUntil(() => ui.Announced.Count > 0, "read");
+        Assert.Contains("Zobrazeno 1 z 4", Assert.Single(ui.Announced).Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ACardWhoseBookIsBeingUploaded_DoesNotSayThatItWaits()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ACardWhoseBookIsBeingUploaded_DoesNotSayThatItWaits));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "Není v tužce");
+        ui.Server.HoldBooks = true;
+        foreach (var title in new[] { VelkaKnihaHer, Atlas }) ((BookItemViewModel)ui.CatalogRow(title).DataContext!).UploadCommand.Execute(null);
+        string Name(string title) => AutomationProperties.GetName(ui.CatalogRow(title))!;
+
+        await ui.WaitUntil(() => Name(VelkaKnihaHer).EndsWith(", Nahrává se", StringComparison.Ordinal), "the running one");
+        Assert.EndsWith(", Ve frontě", Name(Atlas));
+        Assert.EndsWith(", V tužce", Name(Doprava));
     }
 
     // ---- zoom ----
@@ -245,7 +280,7 @@ public sealed class StatusAndScaleTests
     private static void AssertNoTextIsClipped(UiSession ui)
     {
         var clipped = ui.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
+            .Where(t => t.IsEffectivelyVisible && t is not Announcer && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
                         // Not the space at the end of a wrapped line, which may hang over.
                         && !string.IsNullOrEmpty(t.Text) && t.TextLayout.Width > t.Bounds.Width + 1)
             .Select(t => $"'{t.Text}' {t.TextLayout.Width:0} > {t.Bounds.Width:0}").ToList();
@@ -333,17 +368,6 @@ public sealed class StatusAndScaleTests
     private static TextBlock StatusLine<TPanel>(UiSession ui) where TPanel : Visual =>
         ui.PageOf<TPanel>().GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageStatus");
 
-    // Logical tree: the bar is hidden (not templated yet) until there is something to show.
-    private static TextBlock TransferText(UiSession ui, string name) =>
-        ui.Single<TransferBar>().GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == name);
-
-    private static List<string> RecordNameChanges(AutomationPeer peer)
-    {
-        var names = new List<string>();
-        peer.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == AutomationElementIdentifiers.NameProperty && e.NewValue is string name) names.Add(name);
-        };
-        return names;
-    }
+    private static TextBlock Named(UiSession ui, string name) =>
+        ui.Window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == name);
 }

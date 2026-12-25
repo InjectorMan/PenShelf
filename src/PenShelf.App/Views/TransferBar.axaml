@@ -7,7 +7,7 @@
              IsVisible="{Binding HasAny}">
   <!-- Results of the transfers, over the bottom of the page so that nothing moves when they come and go. The last one
        goes away by itself; what failed stays until it is tried again or dismissed. The narrator reads both without
-       moving the focus (WCAG 4.1.3): politely, failures at once (TextBlock.error). The progress is not announced. -->
+       moving the focus (WCAG 4.1.3, Announcer): politely, failures at once (TextBlock.error). The progress is not announced. -->
   <UserControl.Styles>
     <Style Selector="Border.result">
       <Setter Property="Background" Value="{DynamicResource PenShelf.Surface}" />

@@ -49,7 +49,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 
 - Every control and every panel has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
 - Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
-- Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
+- Status texts (what the list shows, the result of a transfer, a warning about a recording) are read out when they change, without moving the focus. A new status is read when the reader is free; an error interrupts it. The progress is not announced.
 - Covers are decorative and hidden from the reader. So are the flags in the pickers: each language is read by its own name ("Čeština", "English", "Polski"), each catalog by its name in the UI language ("Polish books").
 - Switching the language rereads nothing from the pen and keeps the search, the selection and the transfer result; the status lines are announced again in the new language.
 
@@ -72,7 +72,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - **Colors.** Only from `Styles/Palette.axaml`, never hard-coded and never `Opacity` for meaning. Add a new color to all four theme variants; `ContrastTests` checks the pairs.
 - **Text.** Use the `h1`, `h2`, `small`, `caption` and `secondary` classes instead of font sizes, and `compact` for a small button. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
 - **Panels.** `MaxWidth` with `HorizontalAlignment="Stretch"`, never a fixed width, and the name on the `UserControl`: a screen reader does not see a `Border`.
-- **Status.** A text that reports the result of something gets the `live` class (`error` for failures).
+- **Status.** A text that reports the result of something gets the `live` class (`error` for failures). `Announcer` reads it out: a reader learns only about changes of what it already knows, so a live region of its own that is hidden until there is something to say would stay silent. A text that changes many times a second gets neither.
 - **Keyboard.** A new action needs a key or a reachable button, a new dialog goes through `OverlayHost`, and a new list attaches `views:ListKeyboard.IsEnabled="True"`.
 - **Size.** Buttons are at least 24×24 px (`StatusAndScaleTests`).
 - **Tests.** UI changes get UI tests; `KeyboardOnlyTests` walks the main scenario with the keyboard alone.

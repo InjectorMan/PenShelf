@@ -1,5 +1,7 @@
 using System.Reflection;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -89,7 +91,7 @@ public sealed class UiSession : IAsyncDisposable
     {
         var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds,
             microphone: microphone, catalog: catalog);
-        session.Window.Show();
+        session.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
         return session;
@@ -108,11 +110,26 @@ public sealed class UiSession : IAsyncDisposable
         await Host.DisposeAsync();
         var session = new UiSession(_testName, language, Window.Width, time: null, _root, textScale: textScale);
         configure?.Invoke(session.Server);
-        session.Window.Show();
+        session.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count > 0, "catalog rows shown");
         return session;
     }
+
+    private void Show()
+    {
+        Window.Show();
+        // The systems tell the screen reader that a live region has changed when its name does.
+        var peer = ControlAutomationPeer.CreatePeerForElement(Single<Announcer>());
+        peer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty && e.NewValue is string { Length: > 0 } text)
+                Announced.Add((text.TrimEnd('\u00A0'), peer.GetLiveSetting() == AutomationLiveSetting.Assertive));
+        };
+    }
+
+    /// <summary>What a screen reader has read out by itself, and whether it interrupted what it was reading.</summary>
+    public List<(string Text, bool IsUrgent)> Announced { get; } = [];
 
     // ---- pens ----
 
@@ -272,12 +289,11 @@ public sealed class UiSession : IAsyncDisposable
     public string? CatalogBadge(string title) => Badge(CatalogRow(title));
 
     /// <summary>Whether a visible text element shows exactly this text.</summary>
-    public bool ShowsText(string text) =>
-        Window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+    public bool ShowsText(string text) => VisibleTexts().Any(t => t == text);
 
-    public bool ShowsTextStartingWith(string prefix) =>
-        Window.GetVisualDescendants().OfType<TextBlock>()
-            .Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith(prefix, StringComparison.Ordinal) == true);
+    public bool ShowsTextStartingWith(string prefix) => VisibleTexts().Any(t => t?.StartsWith(prefix, StringComparison.Ordinal) == true);
+
+    private IEnumerable<string?> VisibleTexts() => Visible<TextBlock>().Where(t => t is not Announcer).Select(t => t.Text);
 
     // ---- dialogs and the bottom bar ----
 

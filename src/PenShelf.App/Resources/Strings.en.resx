@@ -42,14 +42,15 @@
   <data name="UploadToPen" xml:space="preserve"><value>Upload to pen {0}</value></data>
   <data name="UploadNoPen" xml:space="preserve"><value>Upload to pen (none connected)</value></data>
   <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Already on the pen</value></data>
-  <data name="UploadQueued" xml:space="preserve"><value>Waiting to upload</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Uploading or waiting in the queue</value></data>
   <data name="UploadChecking" xml:space="preserve"><value>Checking pen content…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Not on pen</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Older on pen</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>On pen</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>Queued</value></data>
-  <data name="TransferDownloading" xml:space="preserve"><value>downloading {0} %</value></data>
-  <data name="TransferCopying" xml:space="preserve"><value>copying to pen {0} %</value></data>
+  <data name="BadgeTransferring" xml:space="preserve"><value>Uploading</value></data>
+  <data name="TransferDownloading" xml:space="preserve"><value>downloading {0}%</value></data>
+  <data name="TransferCopying" xml:space="preserve"><value>copying to pen {0}%</value></data>
   <data name="TransferVerifying" xml:space="preserve"><value>verifying</value></data>
   <data name="TransferQueuedMore" xml:space="preserve"><value>+{0} queued</value></data>
   <data name="TransferDone" xml:space="preserve"><value>Uploaded: {0}</value></data>
@@ -66,7 +67,7 @@
   <data name="ErrorPenWrite" xml:space="preserve"><value>the pen did not save the file correctly</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>the backup on this computer is damaged or missing</value></data>
   <data name="ErrorBackupFailed" xml:space="preserve"><value>the copy could not be saved on this computer without an error</value></data>
-  <data name="ErrorDownload" xml:space="preserve"><value>download failed</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>the download failed, check the internet connection</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Update on pen {0}</value></data>
@@ -74,7 +75,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Delete from pen…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Delete from the pen?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>“{0}” ({1}) will be deleted from the pen. A copy is saved on this computer first and can be restored from Backups for 30 days.</value></data>
-  <data name="DeleteConfirmShared" xml:space="preserve"><value>The file is shared with: {0}.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>This also removes from the pen: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Delete</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
@@ -92,10 +93,10 @@
   <data name="DeleteBackup" xml:space="preserve"><value>Delete backup</value></data>
   <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Delete the backup?</value></data>
   <data name="DeleteBackupConfirmText" xml:space="preserve"><value>The backup “{0}” will be permanently deleted from this computer.</value></data>
-  <data name="TransferPuttingBack" xml:space="preserve"><value>putting the old version back {0} %</value></data>
-  <data name="TransferBackingUp" xml:space="preserve"><value>backing up {0} %</value></data>
+  <data name="TransferPuttingBack" xml:space="preserve"><value>putting the old version back {0}%</value></data>
+  <data name="TransferBackingUp" xml:space="preserve"><value>backing up {0}%</value></data>
   <data name="TransferDeleting" xml:space="preserve"><value>deleting from pen</value></data>
-  <data name="TransferRestoring" xml:space="preserve"><value>restoring to pen {0} %</value></data>
+  <data name="TransferRestoring" xml:space="preserve"><value>restoring to pen {0}%</value></data>
   <data name="TransferDeleted" xml:space="preserve"><value>Deleted from the pen: {0}</value></data>
   <data name="TransferUpdated" xml:space="preserve"><value>Updated on the pen: {0}</value></data>
   <data name="TransferRestored" xml:space="preserve"><value>Restored to the pen: {0}</value></data>
@@ -139,14 +140,14 @@
   <data name="CatalogEu" xml:space="preserve"><value>English books</value></data>
   <data name="A11yCatalogPicker" xml:space="preserve"><value>Book catalog to show</value></data>
   <data name="AppUpdateButton" xml:space="preserve"><value>Update to {0}</value></data>
-  <data name="AppUpdateDownloading" xml:space="preserve"><value>Downloading update {0} %</value></data>
+  <data name="AppUpdateDownloading" xml:space="preserve"><value>Downloading update {0}%</value></data>
   <data name="AppUpdateConfirmTitle" xml:space="preserve"><value>Update PenShelf?</value></data>
   <data name="AppUpdateConfirmText" xml:space="preserve"><value>Version {0} will be downloaded and the app will restart. Books on the pen, backups and settings stay as they are.</value></data>
   <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Update</value></data>
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Version {0} is available. You can update once the work with the pen is finished.</value></data>
-  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf is also running in another window. Close it and try the update again.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf is also running in another window or under another Windows account. Close it there and try the update again.</value></data>
   <data name="LeaveTitle" xml:space="preserve"><value>Quit PenShelf?</value></data>
-  <data name="LeaveTransfers" xml:space="preserve"><value>Unfinished transfers will be canceled: {0}. What already is on the pen stays as it is.</value></data>
+  <data name="LeaveTransfers" xml:space="preserve"><value>Unfinished transfers will be stopped: {0}. What is already on the pen stays as it is.</value></data>
   <data name="LeaveSound" xml:space="preserve"><value>A new sound is not on the pen yet and will be deleted.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Quit</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Finish the new sound first, then start the update again.</value></data>
@@ -198,11 +199,11 @@
   <data name="MenuZoomOut" xml:space="preserve"><value>Zoom Out</value></data>
   <data name="MenuZoomReset" xml:space="preserve"><value>Actual Size</value></data>
   <data name="SearchShort" xml:space="preserve"><value>Search books</value></data>
-  <data name="CardDownloading" xml:space="preserve"><value>Downloading {0} %</value></data>
+  <data name="CardDownloading" xml:space="preserve"><value>Downloading {0}%</value></data>
   <data name="CardDownloaded" xml:space="preserve"><value>Downloaded</value></data>
-  <data name="CardCopying" xml:space="preserve"><value>Copying {0} %</value></data>
-  <data name="CardPuttingBack" xml:space="preserve"><value>Putting back {0} %</value></data>
-  <data name="CardBackingUp" xml:space="preserve"><value>Backing up {0} %</value></data>
+  <data name="CardCopying" xml:space="preserve"><value>Copying {0}%</value></data>
+  <data name="CardPuttingBack" xml:space="preserve"><value>Putting back {0}%</value></data>
+  <data name="CardBackingUp" xml:space="preserve"><value>Backing up {0}%</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Finishing…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Updated</value></data>
   <data name="CardUploaded" xml:space="preserve"><value>Uploaded</value></data>
@@ -211,8 +212,8 @@
   <data name="A11yCancelQueued" xml:space="preserve"><value>Cancel: {0}</value></data>
   <data name="QueueTip" xml:space="preserve"><value>Show or hide the queue</value></data>
   <data name="A11yDeleteBook" xml:space="preserve"><value>Delete from the pen: {0}</value></data>
-  <data name="CardRemoved" xml:space="preserve"><value>Removed</value></data>
-  <data name="UploadRemoving" xml:space="preserve"><value>Being removed from the pen</value></data>
+  <data name="CardRemoved" xml:space="preserve"><value>Deleted</value></data>
+  <data name="UploadRemoving" xml:space="preserve"><value>Being deleted from the pen</value></data>
   <data name="RestoreShort" xml:space="preserve"><value>Restore</value></data>
   <data name="BackupsSummary" xml:space="preserve"><value>Backups: {0} · {1} on this computer</value></data>
   <data name="TimeToday" xml:space="preserve"><value>today {0:t}</value></data>
@@ -280,14 +281,19 @@
   <data name="SoundNamingFailed" xml:space="preserve"><value>Could not save the name {0}: {1}</value></data>
   <data name="MenuFile" xml:space="preserve"><value>File</value></data>
   <data name="MenuEdit" xml:space="preserve"><value>Edit</value></data>
-  <data name="MenuFind" xml:space="preserve"><value>Find</value></data>
-  <data name="MenuSoundFromFile" xml:space="preserve"><value>Sound from a file…</value></data>
-  <data name="MenuPlay" xml:space="preserve"><value>Play the selected sound (space bar)</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Find…</value></data>
+  <data name="MenuUndo" xml:space="preserve"><value>Undo</value></data>
+  <data name="MenuSoundNew" xml:space="preserve"><value>New Sound</value></data>
+  <data name="MenuUpdateAll" xml:space="preserve"><value>Update All</value></data>
+  <data name="MenuSounds" xml:space="preserve"><value>My Sounds</value></data>
+  <data name="MenuPenPage" xml:space="preserve"><value>On the Pen</value></data>
+  <data name="MenuSoundFromFile" xml:space="preserve"><value>Sound from File…</value></data>
+  <data name="MenuPlay" xml:space="preserve"><value>Play Selected Sound (Space Bar)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Cancel Transfer</value></data>
   <data name="SoundsBusyHint" xml:space="preserve"><value>The pen is busy. Sounds can be played as soon as it is done.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Delete all…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Delete all backups?</value></data>
-  <data name="BackupsDeleteAllText" xml:space="preserve"><value>All backups will be permanently deleted from this computer: {0}, {1} in total. This cannot be undone.</value></data>
+  <data name="BackupsDeleteAllText" xml:space="preserve"><value>All backups will be permanently deleted from this computer. Number of backups: {0}, total size: {1}. This cannot be undone.</value></data>
   <data name="BackupsDeleteAllSounds" xml:space="preserve"><value>Your own sounds are among them ({0}). Unlike books, they cannot be downloaded again.</value></data>
   <data name="BackupsDeleteAllConfirm" xml:space="preserve"><value>Delete all</value></data>
   <data name="BackupInUse" xml:space="preserve"><value>A transfer to the pen needs this backup right now.</value></data>

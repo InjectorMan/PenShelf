@@ -58,7 +58,7 @@ public sealed class ShutdownTests
 
         Assert.False(ui.CloseWindow());
         await ui.WaitUntil(() => ui.Dialog is not null, "asks");
-        Assert.True(ui.ShowsText("Nedokončené přenosy se zruší: 2. To, co už v tužce je, zůstane v pořádku."));
+        Assert.True(ui.ShowsText("Nedokončené přenosy se přeruší: 2. To, co už v tužce je, zůstane v pořádku."));
         ui.Screenshot("asks");
         ui.ConfirmDialog(confirm: false);
         await ui.WaitUntil(() => ui.Dialog is null, "stays");

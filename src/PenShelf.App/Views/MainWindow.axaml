@@ -51,6 +51,7 @@
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
   <LayoutTransformControl Name="ZoomHost" IsEnabled="{Binding !Leaving.IsLeaving}">
     <Panel>
+      <views:Announcer />
       <Panel>
         <DockPanel>
           <Border Name="Sidebar" DockPanel.Dock="Left" Width="240" Background="{DynamicResource PenShelf.Sidebar}">

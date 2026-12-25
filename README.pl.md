@@ -16,7 +16,7 @@ Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Po
 - **Pióro**: wykrywa podłączone pióra (także kilka naraz), pokazuje wolne miejsce i książki w piórze oraz dopasowuje każdy plik do książek ze wszystkich katalogów, niezależnie od tego, który jest wyświetlany (aktualny, starsza wersja, nieznany, duplikat).
 - **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i przechowywaną na komputerze, dopóki nie pozostanie nieużywana przez 30 dni) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej; kolejka wygląda jak stos kart, który rozwija się w listę. Podczas wgrywania jednej książki do pióra następna jest już pobierana. To, co się nie uda, na przykład przez poluzowany kabel, zostaje na ekranie i można to ponowić jednym kliknięciem.
 - **Aktualizacja i usuwanie**: aktualizacja jednej książki lub wszystkich naraz zastępuje starszą wersję w piórze, a usunięcie wymaga potwierdzenia. Każdy plik usuwany z pióra jest najpierw zapisywany na komputerze jako sprawdzona kopia zapasowa. Operację można od razu cofnąć albo przez 30 dni przywrócić plik w oknie Kopie zapasowe.
-- **Moje dźwięki** (Windows i macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Na naklejkę aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku; gotowy plik MP3 trafia między piosenki bez zmian. W systemie macOS konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/), w systemie Windows nic więcej nie jest potrzebne. W systemie Linux strona jest ukryta.
+- **Moje dźwięki** (Windows i macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Na naklejkę aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku; gotowy plik MP3 trafia między piosenki bez zmian w dźwięku, tylko bez tagów i z krótką nazwą pliku. W systemie macOS konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/), w systemie Windows nic więcej nie jest potrzebne. W systemie Linux strona jest ukryta.
 - **Filtry**: wyszukiwanie i klikalne filtry na stronach z książkami.
 - **Wysuwanie**: pióro można wysunąć bezpośrednio w aplikacji (Windows i macOS).
 - **Klawiatura**: wszystko można obsłużyć z klawiatury. W systemie macOS typowe skróty z ⌘ są na pasku menu.
@@ -28,7 +28,7 @@ Windows 10 lub 11, 64-bitowy. Pobierz `TomOndrej.PenShelf-win-Setup.exe` z [najn
 
 Instalator nie jest jeszcze podpisany, dlatego system może wyświetlić okno „System Windows ochronił ten komputer”. Jeśli plik pochodzi z powyższego linku, wybierz **Więcej informacji**, a następnie **Uruchom mimo to**.
 
-Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane, w tym kopie zapasowe książek z pióra, pozostaną w `%LOCALAPPDATA%\PenShelf`; jeśli nie są już potrzebne, usuń ten folder samodzielnie.
+Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane, w tym kopie zapasowe książek i dźwięków z pióra, pozostaną w `%LOCALAPPDATA%\PenShelf`; jeśli nie są już potrzebne, usuń ten folder samodzielnie.
 
 ## Technologie
 

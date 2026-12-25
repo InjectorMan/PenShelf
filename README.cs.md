@@ -14,9 +14,9 @@ Desktopová aplikace pro správu knížek v Albi tužce. Ukazuje dostupné kní�
 
 - **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (české, polské a anglické vydání) s obálkami, vyhledáváním a na každé kartě s jedním tlačítkem podle toho, co jde s knížkou udělat: nahrát, aktualizovat nebo smazat z tužky. Karta ukazuje i průběh.
 - **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s knížkami ze všech katalogů, ať je zobrazený kterýkoli (aktuální, starší verze, neznámá, duplicita).
-- **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, v počítači si ji nechá, dokud ji 30 dní nepoužijete) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu, která vypadá jako balíček karet a rozloží se na seznam. Zatímco se jedna knížka nahrává do tužky, další se už stahuje. Co se nepovede, třeba kvůli uvolněnému kabelu, zůstane na obrazovce a jde to jedním kliknutím zkusit znovu.
+- **Nahrávání**: stáhne knížku (ověřenou přes SHA-256; v počítači ji nechá a smaže ji, až když ji 30 dní nepoužijete) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu, která vypadá jako balíček karet a rozloží se na seznam. Zatímco se jedna knížka nahrává do tužky, další se už stahuje. Co se nepovede, třeba kvůli uvolněnému kabelu, zůstane na obrazovce a jde to jedním kliknutím zkusit znovu.
 - **Aktualizace a mazání**: aktualizace jedné knížky nebo všech najednou nahradí starší verzi v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
-- **Moje zvuky** (Windows a macOS): zvuk namluvíte mikrofonem nebo vyberete ze souboru a dáte ho na jednu ze samolepek REC301–REC408 nebo mezi MP3. Pro samolepku ho aplikace zesílí, převede a název uloží přímo do souboru; hotové MP3 jde mezi písničky tak, jak je. Na macOS potřebuje převod do MP3 [ffmpeg](https://ffmpeg.org/), na Windows není potřeba nic dalšího. Na Linuxu je stránka skrytá.
+- **Moje zvuky** (Windows a macOS): zvuk namluvíte mikrofonem nebo vyberete ze souboru a dáte ho na jednu ze samolepek REC301–REC408 nebo mezi MP3. Pro samolepku ho aplikace zesílí, převede a název uloží přímo do souboru; hotové MP3 jde mezi písničky tak, jak je, jen bez tagů a s krátkým názvem souboru. Na macOS potřebuje převod do MP3 [ffmpeg](https://ffmpeg.org/), na Windows není potřeba nic dalšího. Na Linuxu je stránka skrytá.
 - **Filtry**: vyhledávání a klikací filtry na stránkách s knížkami.
 - **Vysunutí**: tužku jde vysunout přímo v aplikaci (Windows a macOS).
 - **Klávesnice**: všechno jde ovládat z klávesnice. Na macOS jsou obvyklé zkratky s ⌘ v horní liště.
@@ -28,7 +28,7 @@ Windows 10 nebo 11, 64bitové. Z [posledního vydání](https://github.com/TomOn
 
 Instalátor zatím není podepsaný, takže Windows můžou zobrazit okno „Systém Windows ochránil váš počítač“. Pokud jste ho stáhli z odkazu výše, zvolte **Další informace** a potom **Přesto spustit**.
 
-Odinstalace je v Nastavení Windows > Aplikace. Vaše data včetně záloh knížek z tužky zůstanou v `%LOCALAPPDATA%\PenShelf`; když už je nepotřebujete, složku smažte sami.
+Odinstalace je v Nastavení Windows > Aplikace. Vaše data včetně záloh knížek a zvuků z tužky zůstanou v `%LOCALAPPDATA%\PenShelf`; když už je nepotřebujete, složku smažte sami.
 
 ## Technologie
 

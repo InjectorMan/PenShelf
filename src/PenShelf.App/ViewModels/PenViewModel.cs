@@ -483,6 +483,17 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         UpdateStatusText();
     }
 
+    private MatchProgress _matchProgress;
+
+    /// <summary>Follows <see cref="StatusText"/> on the screen, but changes too often to be read out.</summary>
+    public string MatchProgressText => _matchProgress.Total == 0 ? "" : "· " + Loc.Format("MatchVerifying", _matchProgress.Done, _matchProgress.Total);
+
+    private void ShowMatchProgress(MatchProgress progress)
+    {
+        _matchProgress = progress;
+        OnPropertyChanged(nameof(MatchProgressText));
+    }
+
     private void SetStatus(Func<string> status)
     {
         _status = status;
@@ -511,6 +522,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         foreach (var row in _allFiles) row.RefreshTexts();
         Chips.RefreshTexts();
         UpdateStatusText();
+        OnPropertyChanged(nameof(MatchProgressText));
         OnPropertyChanged(nameof(CardText));
         _backupsPanel?.RefreshTexts();
     }
@@ -633,11 +645,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         IReadOnlyList<Core.Catalog.BookCatalog> catalogs, int version)
     {
         var cts = _matchCts = new CancellationTokenSource();
+        ShowMatchProgress(default);
         IsMatching = true;
         var progress = new Progress<MatchProgress>(p =>
         {
-            if (!cts.IsCancellationRequested)
-                SetStatus(() => $"{ContentStatus(content)} · {Loc.Format("MatchVerifying", p.Done, p.Total)}");
+            if (!cts.IsCancellationRequested) ShowMatchProgress(p);
         });
 
         try

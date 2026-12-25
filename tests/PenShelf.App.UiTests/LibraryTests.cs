@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -434,6 +435,27 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task AnOlderFileThatMayBeAnotherBook_StaysOnThePen_SoTheCardOnlyOffersToUpload()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AnOlderFileThatMayBeAnotherBook_StaysOnThePen_SoTheCardOnlyOffersToUpload));
+        var pen = ui.NewPen("pen").WithFile("stara_2600.bnl", Bytes("old zverolekar", 6_500)); // the Polish 2600 is another book
+        await ui.ConnectAsync(pen);
+        await ui.WaitUntil(() => Book(ui, Zverolekar).Badge == BadgeKind.OlderOnPen, "found");
+        var card = ui.CatalogRow(Zverolekar);
+        Assert.False(ui.HasButton("Aktualizovat vše"));
+        Assert.Equal("Nahrát do tužky: " + Zverolekar, AutomationProperties.GetName(ui.ButtonWithText("Nahrát", card)));
+        Assert.EndsWith(", Starší v tužce", Book(ui, Zverolekar).AccessibleName);
+        ui.Screenshot("card");
+
+        ui.Click(ui.ButtonWithText("Nahrát", card));
+
+        await ui.WaitUntil(() => ui.CatalogBadge(Zverolekar) == "Nahráno", "says what happened");
+        await WaitForMatchedPen(ui, Zverolekar, "V tužce");
+        Assert.Equal(["stara_2600.bnl", "zverolekar_2600.bnl"], Directory.GetFiles(pen.Root).Select(Path.GetFileName).Order());
+        Assert.Empty(ui.Host.Backups.List());
+    }
+
+    [AvaloniaFact]
     public async Task ABookAndItsBundle_AreUpdatedTogether()
     {
         await using var ui = await UiSession.StartAsync(nameof(ABookAndItsBundle_AreUpdatedTogether), catalog: new TestCatalog(withBundle: true));
@@ -662,7 +684,7 @@ public sealed class LibraryTests
         ui.Click(DeleteOn(ui.CatalogRow(Doprava)));
         await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
         ui.ConfirmDialog(confirm: true);
-        await ui.WaitUntil(() => ui.CatalogRows().Count == 1 && ui.CatalogBadge(Doprava) == "Odstraněno", "says it is done");
+        await ui.WaitUntil(() => ui.CatalogRows().Count == 1 && ui.CatalogBadge(Doprava) == "Smazáno", "says it is done");
         Assert.False(File.Exists(pen.PathOf("doprava_1001.bnl")));
         await ui.WaitUntil(() => ui.CatalogRows().Count == 0, "the card left the filter");
 
@@ -693,7 +715,7 @@ public sealed class LibraryTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(deleted);
 
-        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Odstraněno", "says it is done", TimeSpan.FromSeconds(3));
+        await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Smazáno", "says it is done", TimeSpan.FromSeconds(3));
         await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == NotOnPen, "plain state");
     }
 

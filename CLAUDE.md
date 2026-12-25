@@ -30,7 +30,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 - All test projects use **xunit v3**, which Avalonia.Headless requires. They are `OutputType Exe` and suppress `xUnit1051`.
 - UI tests go through `UiSession`. It starts `AppHost` with fakes (`FakeServer` serving `TestCatalog`, `FakePen` folders, `FakeDriveProvider`, optional `TimeProvider`) and clicks, types and waits like a user would.
 - `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
-- Tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global.
+- UI tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global; in the unit tests only `LocTests` runs alone.
 - Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
 - Accessibility (WCAG 2.2 AA) is guarded by `AccessibilityTests`, `KeyboardTests`, `KeyboardOnlyTests` (the main scenario without a mouse), `ContrastTests` and `StatusAndScaleTests`. The rules for new controls and the manual release check are in `docs/accessibility.md`; keep its shortcut table up to date.
 
@@ -43,7 +43,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 **Pen detection:**
 - `PenWatcher` polls `IDriveProvider` and `PenDetector` recognizes pens.
 - `PenDrive.Key` is the identity; it deliberately leaves out free space.
-- `PenContentReader` lists the root `*.bnl` files and reads metadata only.
+- `PenContentReader` lists the root `*.bnl` files and the user's sounds; it reads metadata and the headers of the recordings, never whole files.
 
 **Catalogs.** `CatalogSource.Published` lists them; the first (Czech) is the default. `CatalogViewModel` keeps all of them loaded and shows one, `CatalogPickerViewModel` switches it and saves its id in `settings.json`. A late answer of a catalog no longer shown must not replace the list. `Book.Id` is unique only within one catalog; use `Book.Key` to identify a book.
 Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>` in every resx) and flag in `CatalogOption`.
@@ -92,7 +92,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 **UI patterns:**
 - Dialogs are overlays inside `MainWindow` (`OverlayHost`: a panel such as `BackupsViewModel`, with an optional `ConfirmDialogViewModel` on top). There are no extra OS windows, so they behave the same on every OS and in headless tests.
   The one exception is `ProblemReportWindow` after a crash (`CrashHandler`), because the main window may be what is broken; it hosts the same `ProblemReportView` that **Report a problem** in the About panel (`AboutView`, the **?** button) shows as a panel.
-- Colors live in `Styles/Palette.axaml` per theme variant (light, dark and the high contrast variants from `Theming/ContrastTheme`); `Styles/Badges.axaml` applies them to badges, filter chips and the `secondary`/`error` text classes. Use these instead of hard-coded colors or `Opacity`: `ContrastTests` checks every pair against WCAG contrast. Text sizes use the `h1`/`h2`/`small`/`caption` classes; a status text the narrator should read out when it changes gets the `live` class (`error` makes it interrupt).
+- Colors live in `Styles/Palette.axaml` per theme variant (light, dark and the high contrast variants from `Theming/ContrastTheme`); `Styles/Badges.axaml` applies them to badges, filter chips and the `secondary`/`error` text classes. Use these instead of hard-coded colors or `Opacity`: `ContrastTests` checks every pair against WCAG contrast. Text sizes use the `h1`/`h2`/`small`/`caption` classes; a status text the narrator should read out when it changes gets the `live` class (`error` makes it interrupt), and `Announcer` does it.
 - `MainWindowViewModel.Zoom` scales the whole window (Ctrl+plus/minus/0, Ctrl+wheel, up to 200 %). The level the user picks is saved in `settings.json`; without one the window starts at the Windows text size (`SystemTextScale`), which Avalonia does not apply itself. Controls stay at least 24×24 px and text is not cut off without an ellipsis at 200 % (`StatusAndScaleTests`). `FilterChips.Apply` combines search with label filtering. Labels are suspended while no row has one, so a disconnect never leaves an empty list.
 
 **Releases** (`docs/releasing.md`). A tag `vX.Y.Z` is the only source of the version; `release.yml` packages the app with Velopack into a draft GitHub release. The package id is `TomOndrej.PenShelf` and must never change or become `PenShelf`: the installer replaces and removes its whole `%LOCALAPPDATA%\<id>` folder, and `%LOCALAPPDATA%\PenShelf` holds the user's backups. `VelopackApp.Build().Run()` stays the first line of `Main`.

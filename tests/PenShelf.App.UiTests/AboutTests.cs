@@ -178,9 +178,8 @@ public sealed class AboutTests
         ui.Screenshot("failed");
         Assert.StartsWith("Aktualizace se nepodařila.", status.Text);
         Assert.False(Named<TextBlock>(about, "CheckText").IsEffectivelyVisible);
-        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(status));
-        Assert.Equal(AutomationLiveSetting.Assertive,
-            AutomationProperties.GetLiveSetting(Named<TextBlock>(ui.Window, "UpdateStatus")));
+        Assert.Equal(AutomationLiveSetting.Off, Announcer.GetMode(status));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text == status.Text && a.IsUrgent), "read once, at once");
     }
 
     [AvaloniaTheory]

@@ -871,7 +871,7 @@ public sealed class SoundsTests
         ui.ReplaceText(Named<TextBox>(ui, "TitleBox"), "Zrcadlo");
         ui.PressKey(Key.Enter, PhysicalKey.Enter);
 
-        await ui.WaitUntil(() => ui.ShowsText("Název uložený: REC302 · Zrcadlo"), "saved");
+        await ui.WaitUntil(() => ui.ShowsText("Název uložen: REC302 · Zrcadlo"), "saved");
         await ui.WaitUntil(() => Item(ui, 302) is { Sound.Title: "Zrcadlo", IsBusy: false }, "on the pen");
         Assert.False(ui.Host.MainViewModel.Overlay.IsOpen);
         Assert.Empty(ui.Host.Backups.List());

@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:PenShelf.App.Views">
   <!-- Minimum target size (WCAG 2.5.8). A floor, not a padding, because the line height depends on the
        platform font. -->
   <Style Selector="Button, ToggleButton">
@@ -561,14 +562,14 @@
     <Setter Property="SelectionBrush" Value="{DynamicResource PenShelf.Primary}" />
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource PenShelf.PrimaryText}" />
   </Style>
-  <!-- Status text the narrator reads out when it changes, without moving the focus (WCAG 4.1.3). -->
+  <!-- Status text the narrator reads out when it changes, without moving the focus (WCAG 4.1.3), see Announcer. -->
   <Style Selector="TextBlock.live">
-    <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    <Setter Property="views:Announcer.Mode" Value="Polite" />
   </Style>
   <Style Selector="TextBlock.error">
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.ErrorText}" />
     <!-- A live error interrupts the narrator instead of waiting (WCAG 4.1.3). -->
-    <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+    <Setter Property="views:Announcer.Mode" Value="Assertive" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 </Styles>

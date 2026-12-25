@@ -21,7 +21,7 @@ public sealed class PenFileOpsTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private static async Task DeleteFromPenAsync(UiSession ui, string fileName)
+    internal static async Task DeleteFromPenAsync(UiSession ui, string fileName)
     {
         var items = await ui.OpenContextMenuAsync(ui.PenRow(fileName));
         var delete = items.Single(i => (string?)i.Header == "Smazat z tužky…");
@@ -57,7 +57,7 @@ public sealed class PenFileOpsTests
             $"{nameof(Delete_NamesTheOtherBooksInTheSameFile)}-{isNamed}", catalog: new Fakes.TestCatalog(twin: twin));
         await ui.ConnectAsync(FirstPen(ui));
         await WaitForMatchedPen(ui, twin, OnPen);
-        const string both = "Soubor je společný i pro: ";
+        const string both = "Z tužky tím zmizí i: ";
 
         // From the card of either book, and from the file on the pen.
         foreach (var (title, other) in new[] { (Doprava, twin), (twin, Doprava) })

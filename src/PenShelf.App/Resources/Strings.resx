@@ -23,7 +23,7 @@
   <data name="PenNotConnected" xml:space="preserve"><value>Připojte Albi tužku k počítači</value></data>
   <data name="PenLoading" xml:space="preserve"><value>Načítám obsah tužky…</value></data>
   <data name="PenDisconnected" xml:space="preserve"><value>Tužka se odpojila. Připojte ji znovu.</value></data>
-  <data name="PenFreeSpace" xml:space="preserve"><value>Volné {0} z {1}</value></data>
+  <data name="PenFreeSpace" xml:space="preserve"><value>Volných {0} z {1}</value></data>
   <data name="PenFilesSummary" xml:space="preserve"><value>Souborů: {0} · {1}</value></data>
   <data name="PenUpdatePending" xml:space="preserve"><value>čeká aktualizace firmwaru</value></data>
   <data name="PenNoBooks" xml:space="preserve"><value>V tužce nejsou žádné knížky</value></data>
@@ -42,23 +42,24 @@
   <data name="UploadToPen" xml:space="preserve"><value>Nahrát do tužky {0}</value></data>
   <data name="UploadNoPen" xml:space="preserve"><value>Nahrát do tužky (žádná není připojená)</value></data>
   <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Už je v tužce</value></data>
-  <data name="UploadQueued" xml:space="preserve"><value>Čeká na nahrání</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Nahrává se, nebo čeká ve frontě</value></data>
   <data name="UploadChecking" xml:space="preserve"><value>Zjišťuji obsah tužky…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Není v tužce</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starší v tužce</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>V tužce</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>Ve frontě</value></data>
+  <data name="BadgeTransferring" xml:space="preserve"><value>Nahrává se</value></data>
   <data name="TransferDownloading" xml:space="preserve"><value>stahuji {0} %</value></data>
   <data name="TransferCopying" xml:space="preserve"><value>nahrávám do tužky {0} %</value></data>
   <data name="TransferVerifying" xml:space="preserve"><value>ověřuji</value></data>
   <data name="TransferQueuedMore" xml:space="preserve"><value>+{0} ve frontě</value></data>
   <data name="TransferDone" xml:space="preserve"><value>Nahráno: {0}</value></data>
-  <data name="TransferAlreadyPresent" xml:space="preserve"><value>Už v tužce byla: {0}</value></data>
+  <data name="TransferAlreadyPresent" xml:space="preserve"><value>Už je v tužce: {0}</value></data>
   <data name="TransferCanceled" xml:space="preserve"><value>Zrušeno: {0}</value></data>
   <data name="TransferFailed" xml:space="preserve"><value>Nepodařilo se nahrát {0}: {1}</value></data>
   <data name="TransferCancel" xml:space="preserve"><value>Zrušit</value></data>
   <data name="TransferCancelAll" xml:space="preserve"><value>Zrušit vše</value></data>
-  <data name="ErrorNoSpace" xml:space="preserve"><value>v tužce není dost místa (potřeba {0}, volné {1})</value></data>
+  <data name="ErrorNoSpace" xml:space="preserve"><value>v tužce není dost místa (potřeba {0}, volno {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>na disku počítače není dost místa</value></data>
   <data name="ErrorNameConflict" xml:space="preserve"><value>v tužce už je pod stejným názvem jiný soubor ({0}), nejdřív ho z tužky smažte</value></data>
   <data name="ErrorFileChanged" xml:space="preserve"><value>soubor {0} se v tužce mezitím změnil</value></data>
@@ -66,7 +67,7 @@
   <data name="ErrorPenWrite" xml:space="preserve"><value>tužka soubor neuložila správně</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>záloha v počítači je poškozená nebo chybí</value></data>
   <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii do počítače se nepodařilo uložit bez chyby</value></data>
-  <data name="ErrorDownload" xml:space="preserve"><value>nepodařilo se stáhnout</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>stahování selhalo, zkontrolujte připojení k internetu</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>tužka se odpojila</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>neočekávaná chyba: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Aktualizovat v tužce {0}</value></data>
@@ -74,7 +75,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Smazat z tužky…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Smazat z tužky?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}“ ({1}) se smaže z tužky. Nejdřív se uloží kopie do tohoto počítače a 30 dní ji půjde obnovit v okně Zálohy.</value></data>
-  <data name="DeleteConfirmShared" xml:space="preserve"><value>Soubor je společný i pro: {0}.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>Z tužky tím zmizí i: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Smazat</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Zrušit</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
@@ -144,9 +145,9 @@
   <data name="AppUpdateConfirmText" xml:space="preserve"><value>Stáhne se verze {0} a aplikace se restartuje. Knížky v tužce, zálohy i nastavení zůstanou, jak jsou.</value></data>
   <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Aktualizovat</value></data>
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Je k dispozici verze {0}. Aktualizovat půjde, až skončí práce s tužkou.</value></data>
-  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf běží ještě v jiném okně. Zavřete ho a zkuste aktualizaci znovu.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf běží ještě v jiném okně nebo pod jiným účtem ve Windows. Ukončete ho tam a zkuste aktualizaci znovu.</value></data>
   <data name="LeaveTitle" xml:space="preserve"><value>Ukončit PenShelf?</value></data>
-  <data name="LeaveTransfers" xml:space="preserve"><value>Nedokončené přenosy se zruší: {0}. To, co už v tužce je, zůstane v pořádku.</value></data>
+  <data name="LeaveTransfers" xml:space="preserve"><value>Nedokončené přenosy se přeruší: {0}. To, co už v tužce je, zůstane v pořádku.</value></data>
   <data name="LeaveSound" xml:space="preserve"><value>Nový zvuk ještě není v tužce a smaže se.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Ukončit</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Nejdřív dokončete nový zvuk, pak spusťte aktualizaci znovu.</value></data>
@@ -211,8 +212,8 @@
   <data name="A11yCancelQueued" xml:space="preserve"><value>Zrušit: {0}</value></data>
   <data name="QueueTip" xml:space="preserve"><value>Zobrazit nebo skrýt frontu</value></data>
   <data name="A11yDeleteBook" xml:space="preserve"><value>Smazat z tužky: {0}</value></data>
-  <data name="CardRemoved" xml:space="preserve"><value>Odstraněno</value></data>
-  <data name="UploadRemoving" xml:space="preserve"><value>Odstraňuje se z tužky</value></data>
+  <data name="CardRemoved" xml:space="preserve"><value>Smazáno</value></data>
+  <data name="UploadRemoving" xml:space="preserve"><value>Maže se z tužky</value></data>
   <data name="RestoreShort" xml:space="preserve"><value>Obnovit</value></data>
   <data name="BackupsSummary" xml:space="preserve"><value>Zálohy: {0} · v počítači zabírají {1}</value></data>
   <data name="TimeToday" xml:space="preserve"><value>dnes {0:t}</value></data>
@@ -220,7 +221,7 @@
   <data name="SoundsTitle" xml:space="preserve"><value>Moje zvuky</value></data>
   <data name="SoundsStickers" xml:space="preserve"><value>Samolepky</value></data>
   <data name="SoundsMusic" xml:space="preserve"><value>MP3</value></data>
-  <data name="SoundsStickersHint" xml:space="preserve"><value>Klikněte na samolepku a namluvte ji, nebo na ni přetáhněte nahrávku. Tužka ji pak přehraje, když ťuknete na její zelenou část.</value></data>
+  <data name="SoundsStickersHint" xml:space="preserve"><value>Klikněte na samolepku a namluvte ji, nebo na ni přetáhněte nahrávku. Tužka pak nahrávku přehraje, když ťuknete na zelenou část samolepky.</value></data>
   <data name="SoundsMusicHint" xml:space="preserve"><value>Pustíte je krátkým stiskem vypínače na tužce. Hrají v pořadí, v jakém jste je nahráli.</value></data>
   <data name="SoundsMusicEmpty" xml:space="preserve"><value>Zatím tu žádné MP3 není. Přetáhněte sem písničku nebo nahrávku.</value></data>
   <data name="SoundsSummary" xml:space="preserve"><value>Samolepky: {0} z {1} · MP3: {2} · {3}</value></data>
@@ -276,11 +277,16 @@
   <data name="SoundSave" xml:space="preserve"><value>Uložit</value></data>
   <data name="SoundSaveName" xml:space="preserve"><value>Uložit název</value></data>
   <data name="SoundNaming" xml:space="preserve"><value>Ukládám název…</value></data>
-  <data name="SoundNamed" xml:space="preserve"><value>Název uložený: {0}</value></data>
+  <data name="SoundNamed" xml:space="preserve"><value>Název uložen: {0}</value></data>
   <data name="SoundNamingFailed" xml:space="preserve"><value>Název {0} se nepodařilo uložit: {1}</value></data>
   <data name="MenuFile" xml:space="preserve"><value>Soubor</value></data>
   <data name="MenuEdit" xml:space="preserve"><value>Úpravy</value></data>
-  <data name="MenuFind" xml:space="preserve"><value>Najít</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Hledat…</value></data>
+  <data name="MenuUndo" xml:space="preserve"><value>Odvolat akci</value></data>
+  <data name="MenuSoundNew" xml:space="preserve"><value>Nový zvuk</value></data>
+  <data name="MenuUpdateAll" xml:space="preserve"><value>Aktualizovat vše</value></data>
+  <data name="MenuSounds" xml:space="preserve"><value>Moje zvuky</value></data>
+  <data name="MenuPenPage" xml:space="preserve"><value>V tužce</value></data>
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Zvuk ze souboru…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Přehrát vybraný zvuk (mezerník)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Zrušit přenos</value></data>

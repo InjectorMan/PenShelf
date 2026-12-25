@@ -42,12 +42,13 @@
   <data name="UploadToPen" xml:space="preserve"><value>Wgraj do pióra {0}</value></data>
   <data name="UploadNoPen" xml:space="preserve"><value>Wgraj do pióra (brak podłączonego)</value></data>
   <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Już jest w piórze</value></data>
-  <data name="UploadQueued" xml:space="preserve"><value>Czeka na wgranie</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Trwa wgrywanie lub czeka w kolejce</value></data>
   <data name="UploadChecking" xml:space="preserve"><value>Sprawdzanie zawartości pióra…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Brak w piórze</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starsza w piórze</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>W piórze</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>W kolejce</value></data>
+  <data name="BadgeTransferring" xml:space="preserve"><value>Trwa wgrywanie</value></data>
   <data name="TransferDownloading" xml:space="preserve"><value>pobieranie {0}%</value></data>
   <data name="TransferCopying" xml:space="preserve"><value>wgrywanie do pióra {0}%</value></data>
   <data name="TransferVerifying" xml:space="preserve"><value>sprawdzanie</value></data>
@@ -66,7 +67,7 @@
   <data name="ErrorPenWrite" xml:space="preserve"><value>pióro nie zapisało pliku poprawnie</value></data>
   <data name="ErrorBackupDamaged" xml:space="preserve"><value>kopia zapasowa na komputerze jest uszkodzona lub jej brakuje</value></data>
   <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii na komputerze nie udało się zapisać bez błędu</value></data>
-  <data name="ErrorDownload" xml:space="preserve"><value>pobieranie nie powiodło się</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>pobieranie nie powiodło się, sprawdź połączenie z internetem</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>pióro zostało odłączone</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>nieoczekiwany błąd: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Zaktualizuj w piórze {0}</value></data>
@@ -74,7 +75,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Usuń z pióra…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Usunąć z pióra?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}” ({1}) zostanie usunięte z pióra. Najpierw na tym komputerze zostanie zapisana kopia, którą przez 30 dni można przywrócić w oknie Kopie zapasowe.</value></data>
-  <data name="DeleteConfirmShared" xml:space="preserve"><value>Plik jest wspólny także dla: {0}.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>Z pióra zostaną usunięte także: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Usuń</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Anuluj</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zamknij</value></data>
@@ -144,10 +145,10 @@
   <data name="AppUpdateConfirmText" xml:space="preserve"><value>Zostanie pobrana wersja {0}, a aplikacja uruchomi się ponownie. Książki w piórze, kopie zapasowe i ustawienia pozostaną bez zmian.</value></data>
   <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Zaktualizuj</value></data>
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Dostępna jest wersja {0}. Aktualizacja będzie możliwa po zakończeniu pracy z piórem.</value></data>
-  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf działa jeszcze w innym oknie. Zamknij je i spróbuj ponownie.</value></data>
+  <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf działa jeszcze w innym oknie lub na innym koncie systemu Windows. Zamknij go tam i spróbuj ponownie.</value></data>
   <data name="LeaveTitle" xml:space="preserve"><value>Zakończyć PenShelf?</value></data>
-  <data name="LeaveTransfers" xml:space="preserve"><value>Nieukończone transfery zostaną anulowane: {0}. To, co już jest w piórze, pozostanie bez zmian.</value></data>
-  <data name="LeaveSound" xml:space="preserve"><value>Nowego dźwięku nie ma jeszcze w piórze i zostanie usunięty.</value></data>
+  <data name="LeaveTransfers" xml:space="preserve"><value>Nieukończone przesyłanie zostanie przerwane: {0}. To, co już jest w piórze, pozostanie bez zmian.</value></data>
+  <data name="LeaveSound" xml:space="preserve"><value>Nowy dźwięk nie został jeszcze wgrany do pióra i zostanie usunięty.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Zakończ</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Najpierw dokończ nowy dźwięk, a potem uruchom aktualizację ponownie.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizacja nie powiodła się. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
@@ -187,7 +188,7 @@
   <data name="MenuPen" xml:space="preserve"><value>Pióro</value></data>
   <data name="MenuLanguage" xml:space="preserve"><value>Język</value></data>
   <data name="MenuWindow" xml:space="preserve"><value>Okno</value></data>
-  <data name="MenuMinimize" xml:space="preserve"><value>Minimalizuj</value></data>
+  <data name="MenuMinimize" xml:space="preserve"><value>Minimalizuj okno</value></data>
   <data name="MenuClose" xml:space="preserve"><value>Zamknij okno</value></data>
   <data name="MenuServices" xml:space="preserve"><value>Usługi</value></data>
   <data name="MenuHide" xml:space="preserve"><value>Ukryj PenShelf</value></data>
@@ -196,13 +197,13 @@
   <data name="MenuQuit" xml:space="preserve"><value>Zakończ PenShelf</value></data>
   <data name="MenuZoomIn" xml:space="preserve"><value>Powiększ</value></data>
   <data name="MenuZoomOut" xml:space="preserve"><value>Pomniejsz</value></data>
-  <data name="MenuZoomReset" xml:space="preserve"><value>Rzeczywisty rozmiar</value></data>
+  <data name="MenuZoomReset" xml:space="preserve"><value>Wielkość rzeczywista</value></data>
   <data name="SearchShort" xml:space="preserve"><value>Szukaj książki</value></data>
   <data name="CardDownloading" xml:space="preserve"><value>Pobieranie {0}%</value></data>
   <data name="CardDownloaded" xml:space="preserve"><value>Pobrano</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Wgrywanie {0}%</value></data>
   <data name="CardPuttingBack" xml:space="preserve"><value>Przywracanie {0}%</value></data>
-  <data name="CardBackingUp" xml:space="preserve"><value>Kopia zapasowa {0}%</value></data>
+  <data name="CardBackingUp" xml:space="preserve"><value>Kopia {0}%</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Kończenie…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Zaktualizowano</value></data>
   <data name="CardUploaded" xml:space="preserve"><value>Wgrano</value></data>
@@ -280,16 +281,21 @@
   <data name="SoundNamingFailed" xml:space="preserve"><value>Nie udało się zapisać nazwy {0}: {1}</value></data>
   <data name="MenuFile" xml:space="preserve"><value>Plik</value></data>
   <data name="MenuEdit" xml:space="preserve"><value>Edycja</value></data>
-  <data name="MenuFind" xml:space="preserve"><value>Znajdź</value></data>
+  <data name="MenuFind" xml:space="preserve"><value>Znajdź…</value></data>
+  <data name="MenuUndo" xml:space="preserve"><value>Cofnij</value></data>
+  <data name="MenuSoundNew" xml:space="preserve"><value>Nowy dźwięk</value></data>
+  <data name="MenuUpdateAll" xml:space="preserve"><value>Zaktualizuj wszystkie</value></data>
+  <data name="MenuSounds" xml:space="preserve"><value>Moje dźwięki</value></data>
+  <data name="MenuPenPage" xml:space="preserve"><value>W piórze</value></data>
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Dźwięk z pliku…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Odtwórz wybrany dźwięk (spacja)</value></data>
   <data name="MenuCancelTransfer" xml:space="preserve"><value>Anuluj przesyłanie</value></data>
   <data name="SoundsBusyHint" xml:space="preserve"><value>Pióro teraz pracuje. Dźwięki będzie można odtworzyć, gdy skończy.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Usuń wszystko…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Usunąć wszystkie kopie zapasowe?</value></data>
-  <data name="BackupsDeleteAllText" xml:space="preserve"><value>Wszystkie kopie zapasowe zostaną trwale usunięte z tego komputera: {0}, łącznie {1}. Tego nie da się cofnąć.</value></data>
+  <data name="BackupsDeleteAllText" xml:space="preserve"><value>Wszystkie kopie zapasowe zostaną trwale usunięte z tego komputera. Liczba kopii: {0}, łączny rozmiar: {1}. Tego nie da się cofnąć.</value></data>
   <data name="BackupsDeleteAllSounds" xml:space="preserve"><value>Są wśród nich także twoje własne dźwięki ({0}). W odróżnieniu od książek nie można ich pobrać ponownie.</value></data>
   <data name="BackupsDeleteAllConfirm" xml:space="preserve"><value>Usuń wszystko</value></data>
-  <data name="BackupInUse" xml:space="preserve"><value>Ta kopia jest teraz potrzebna do transferu do pióra.</value></data>
+  <data name="BackupInUse" xml:space="preserve"><value>Ta kopia jest teraz potrzebna, bo trwa przesyłanie do pióra.</value></data>
   <data name="BackupsBusy" xml:space="preserve"><value>Pióro teraz pracuje. Wszystkie kopie będzie można usunąć, gdy skończy.</value></data>
 </root>
