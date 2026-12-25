@@ -90,6 +90,7 @@ public sealed class PenFileOpsTests
         ui.Click(ui.ButtonWithText("Obnovit", panel));
 
         await ui.WaitUntil(() => File.ReadAllBytes(pen.PathOf("doprava_1001.bnl")).SequenceEqual(old), "the old version is back");
+        ui.Hover(ui.ButtonWithText("×", panel)); // it comes to the top of the list, so not under the mouse
         await ui.WaitUntil(() => ui.BackupRows().Count == 2, "the new one has a backup, too");
         Assert.Equal([Doprava, Doprava], ui.Host.Backups.List().Select(b => b.Title));
         Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);

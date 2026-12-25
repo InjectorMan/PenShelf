@@ -37,7 +37,7 @@
       </views:HeaderPanel>
     </Border>
     <!-- At the bottom, so that its buttons do not move under the mouse when a result comes or goes. -->
-    <Border Classes="result" IsVisible="{Binding HasFailure}">
+    <Border Name="FailureBox" Classes="result" IsVisible="{Binding HasFailure}">
       <views:HeaderPanel>
         <TextBlock Name="FailureText" Text="{Binding Failure}" Classes="error" TextWrapping="Wrap" />
         <Button Name="RetryButton" Classes="quiet" MinHeight="30" Content="{loc:Tr RetryButton}"

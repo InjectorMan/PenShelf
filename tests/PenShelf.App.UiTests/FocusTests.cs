@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
@@ -157,6 +159,43 @@ public sealed class FocusTests
         await ui.WaitUntil(() => notice.IsEffectivelyVisible, "there is an older one again");
         await ui.SettleAsync();
         Assert.Equal(before, Place());
+    }
+
+    /// <summary>Some people click everything twice. The question about the deletion must not be answered by that.</summary>
+    [AvaloniaFact]
+    public async Task ADoubleClick_IsForOneThingOnly()
+    {
+        await using var ui = await StartAsync(nameof(ADoubleClick_IsForOneThingOnly));
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "stickers shown");
+        await ui.SettleAsync();
+        ui.Host.Sounds!.Stickers.Single(s => s.Number == 304).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder");
+        await ui.SettleAsync();
+        var record = Named<Button>(ui, "RecordButton");
+        var point = record.TranslatePoint(new Point(record.Bounds.Width / 2, record.Bounds.Height / 2), ui.Window)!.Value;
+        ui.Host.MainViewModel.Overlay.ClosePanel();
+        await ui.SettleAsync();
+        // A sticker just where the button of the panel is going to be.
+        var row = ui.PageOf<SoundsPanel>().GetVisualDescendants().OfType<ListBoxItem>()
+            .First(r => new Rect(r.Bounds.Size).TransformToAABB(r.TransformToVisual(ui.Window)!.Value).Contains(point));
+        void Press()
+        {
+            ui.Window.MouseDown(point, MouseButton.Left);
+            ui.Window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        ui.Window.MouseMove(point);
+        Press();
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), $"opened by a click on {row}");
+        Press();
+        await ui.SettleAsync();
+        Assert.False(ui.Microphone.IsOn);
+
+        await Task.Delay(700); // the double click is over
+        Press();
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
     }
 
     private static string? RowName(Control? row) => row is not ListBoxItem ? null : row.DataContext switch

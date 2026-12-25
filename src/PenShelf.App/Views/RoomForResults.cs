@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace PenShelf.App.Views;
 
 /// <summary>
-/// Holds the open panel, usually in the middle of the window. The results of transfers are shown at the bottom of it, over the
+/// Holds the open panel, usually in the middle of the window. Once it is there, its top edge does not move any more, whatever
+/// happens: the mouse may be just over a button of it. The results of transfers are shown at the bottom of the window, over the
 /// panel (<see cref="TransferBar"/>). When they would cover the panel with its buttons, because the window is small or the zoom
-/// large (WCAG 1.4.4), the panel gets only the room above them.
+/// large (WCAG 1.4.4), it gets shorter.
 /// </summary>
 public sealed class RoomForResults : Decorator
 {
@@ -21,7 +23,10 @@ public sealed class RoomForResults : Decorator
     public static readonly StyledProperty<double> PanelMarginProperty =
         AvaloniaProperty.Register<RoomForResults, double>(nameof(PanelMargin), 24);
 
-    private bool _isCovered;
+    /// <summary>Place of the panel including its margin.</summary>
+    private double _top, _height;
+    private int _placings;
+    private bool _isPlaced;
 
     static RoomForResults() => AffectsMeasure<RoomForResults>(ResultsHeightProperty, PanelMarginProperty);
 
@@ -39,24 +44,36 @@ public sealed class RoomForResults : Decorator
         set => SetValue(PanelMarginProperty, value);
     }
 
-    /// <summary>A panel and results of that height can be shown at the same time.</summary>
-    public bool IsEnough(double windowHeight, double resultsHeight) => windowHeight - resultsHeight - Gap - PanelMargin >= SmallestPanel;
+    /// <summary>There is another panel, or the window has another size.</summary>
+    public void PlaceAgain()
+    {
+        _isPlaced = false;
+        InvalidateMeasure();
+        // A list needs more than one round to know its height.
+        var placing = ++_placings;
+        Dispatcher.UIThread.Post(() => _isPlaced = placing == _placings, DispatcherPriority.Background);
+    }
+
+    /// <summary>The open panel and results of that height can be shown at the same time.</summary>
+    public bool IsEnough(double windowHeight, double resultsHeight) =>
+        windowHeight - resultsHeight - Gap - PanelMargin - (_isPlaced ? _top : 0) >= SmallestPanel;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Child is not { } child) return default;
         child.Measure(availableSize);
-        // In the middle there is the same room below the panel as above it.
-        _isCovered = ResultsHeight > 0 && child.DesiredSize.Height - 2 * PanelMargin > availableSize.Height - 2 * (ResultsHeight + Gap);
-        if (_isCovered) child.Measure(Above(availableSize));
+        var needed = child.DesiredSize.Height;
+        // The bottom margin of the panel is empty, so the results may be over it.
+        var bottom = ResultsHeight > 0 ? availableSize.Height - ResultsHeight - Gap + PanelMargin : availableSize.Height;
+        if (!_isPlaced) _top = Math.Max(0, Math.Min((availableSize.Height - needed) / 2, bottom - needed));
+        _height = Math.Min(needed, Math.Max(0, bottom - _top));
+        if (_height < needed) child.Measure(availableSize.WithHeight(_height));
         return child.DesiredSize;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        Child?.Arrange(new Rect(_isCovered ? Above(finalSize) : finalSize));
+        Child?.Arrange(new Rect(0, _top, finalSize.Width, _height));
         return finalSize;
     }
-
-    private Size Above(Size size) => size.WithHeight(Math.Max(0, size.Height - ResultsHeight - Gap + PanelMargin));
 }

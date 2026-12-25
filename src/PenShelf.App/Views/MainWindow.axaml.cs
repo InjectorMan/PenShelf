@@ -27,6 +27,10 @@ public partial class MainWindow : Window
     private Control? _awaited;
     /// <summary>The most the results have needed since the panel was opened.</summary>
     private double _resultsHeight;
+    /// <summary>Size of the window, in units that grow with the zoom, for which the panel was placed.</summary>
+    private Size _placedFor;
+    /// <summary>The button that was pressed last, and what it belongs to: a list uses its rows for other items later.</summary>
+    private (Button? Button, object? Item) _pressed;
     private readonly WheelSteps _wheel = new(hasWholeNotches: !OperatingSystem.IsMacOS());
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
     private bool _usesKeyboard;
@@ -37,7 +41,7 @@ public partial class MainWindow : Window
         // Tunnel, so the lists' scroll viewers do not swallow Ctrl + wheel first.
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
         Results.PropertyChanged += (_, e) =>
         {
@@ -219,6 +223,19 @@ public partial class MainWindow : Window
         FocusPage();
     }
 
+    /// <summary>
+    /// The second click of a double click is meant for the same thing as the first one. That may be gone by then, or a question
+    /// may have come over it; the click must not do something else instead.
+    /// </summary>
+    private void OnAnyPress(object? sender, PointerPressedEventArgs e)
+    {
+        _usesKeyboard = false;
+        var button = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true);
+        var pressed = (button, button?.DataContext);
+        if (e.ClickCount > 1 && button is not null && pressed != _pressed && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) e.Handled = true;
+        else _pressed = pressed;
+    }
+
     private void OnAnyKey(object? sender, KeyEventArgs e)
     {
         _usesKeyboard = true;
@@ -259,13 +276,16 @@ public partial class MainWindow : Window
     /// <summary>
     /// The results are in the middle of the page, next to the sidebar. They take that, too, when there would be no room for
     /// their text, or when a panel covers it anyway: on fewer lines they cover less.
-    /// <para>An open panel makes room for them. It must not move under the mouse: so it does that from the beginning, for a
-    /// result with one line, and keeps the room until it is closed. When the window is too small for both, the results wait.</para>
+    /// <para>An open panel makes room for them. It does that from the beginning, for a result with one line, and keeps the room
+    /// until it is closed, so that it changes as little as possible under the mouse. When the window is too small for both, the
+    /// results wait.</para>
     /// </summary>
     private void PlaceOverlays()
     {
         if (_viewModel is not { } vm || _overlay is not { } overlay) return;
         var (width, height) = (ClientSize.Width / vm.Zoom, ClientSize.Height / vm.Zoom);
+        if (_placedFor != new Size(width, height)) OverlayRoom.PlaceAgain();
+        _placedFor = new Size(width, height);
         var isSmall = height < 450 || width < 500;
         Classes.Set("small", isSmall);
         OverlayRoom.PanelMargin = isSmall ? 8 : 24;
@@ -277,7 +297,11 @@ public partial class MainWindow : Window
         const double oneLine = 66;
         _resultsHeight = overlay.HasPanel ? Math.Max(_resultsHeight, Results.VisibleHeight) : 0;
         ResultsLayer.IsVisible = !overlay.HasPanel || OverlayRoom.IsEnough(height, _resultsHeight);
-        if (vm.Transfers.IsOutOfSight && ResultsLayer.IsVisible) Announcer.SayAgain(Results);
+        if (vm.Transfers.IsOutOfSight && ResultsLayer.IsVisible)
+        {
+            Announcer.SayAgain(Results);
+            Results.LetClicksThrough();
+        }
         vm.Transfers.IsOutOfSight = !ResultsLayer.IsVisible;
         var kept = ResultsLayer.IsVisible ? _resultsHeight : 0;
         OverlayRoom.ResultsHeight = !overlay.HasPanel ? 0 : OverlayRoom.IsEnough(height, oneLine) ? Math.Max(kept, oneLine) : kept;
@@ -301,6 +325,7 @@ public partial class MainWindow : Window
     private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_overlay is not { } overlay) return;
+        if (e.PropertyName == nameof(OverlayHost.Panel)) OverlayRoom.PlaceAgain();
         if (e.PropertyName is nameof(OverlayHost.IsOpen) or nameof(OverlayHost.Panel)) PlaceOverlays();
         switch (e.PropertyName)
         {

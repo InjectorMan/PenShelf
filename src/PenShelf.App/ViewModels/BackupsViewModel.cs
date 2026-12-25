@@ -118,11 +118,28 @@ public sealed partial class BackupsViewModel : ObservableObject
         foreach (var item in Items) item.RefreshTexts();
     }
 
+    /// <summary>
+    /// The mouse is over the list. A new backup comes to its top, so it waits until the mouse is elsewhere: otherwise the rows
+    /// would move and a click restore another one than the user wanted.
+    /// </summary>
+    public bool IsListInUse
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            Reload();
+        }
+    }
+
     private void Reload()
     {
         // Rows that stay keep their cover.
         var known = Items.ToDictionary(i => i.Entry.Id);
-        Items = _store.List().Select(e => known.GetValueOrDefault(e.Id) ?? new BackupItemViewModel(e, this)).ToList();
+        var items = _store.List().Where(e => !IsListInUse || known.ContainsKey(e.Id))
+            .Select(e => known.GetValueOrDefault(e.Id) ?? new BackupItemViewModel(e, this)).ToList();
+        if (!items.SequenceEqual(Items)) Items = items;
     }
 
     private void RefreshRestore()

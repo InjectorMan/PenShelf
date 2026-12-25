@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
@@ -558,6 +560,210 @@ public sealed class ResultsTests
         transfers.HideMessage();
         await ui.SettleAsync();
         Assert.Equal(before, Place(ui, frame));
+    }
+
+    private static async Task BackUpAsync(UiSession ui, FakePen pen, string file, string title, byte[]? content = null)
+    {
+        var there = File.Exists(pen.PathOf(file)) ? File.ReadAllBytes(pen.PathOf(file)) : null;
+        pen.WithFile(file, content ?? Bytes(file, 2_000 + file[^5]));
+        await ui.Host.Backups.CreateAsync(pen.Root, file, new BackupInfo(title, "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+        if (there is null) File.Delete(pen.PathOf(file));
+        else pen.WithFile(file, there);
+    }
+
+    private static string FileOf(ListBoxItem row) => ((BackupItemViewModel)row.DataContext!).Entry.FileName;
+
+    /// <summary>One restore ends well, the next one fails while the first result is still there, and the mouse is over the third button.</summary>
+    [AvaloniaTheory]
+    [InlineData(1180, 800, 12, false)]
+    [InlineData(1180, 800, 6, false)]
+    [InlineData(1100, 720, 5, false)]
+    [InlineData(1180, 800, 12, true)] // something has failed before the panel was opened
+    public async Task TheBackups_DoNotMove_WhenASuccessAndAFailureAreShown(int width, int height, int count, bool hasFailed)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(TheBackups_DoNotMove_WhenASuccessAndAFailureAreShown)}-{width}-{count}-{hasFailed}");
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        for (var i = 0; i < count; i++) await BackUpAsync(ui, pen, $"kniha{i:00}.bnl", $"Knížka {i:00}");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        if (hasFailed)
+        {
+            ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new IOException("The device is not ready.");
+            ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+            await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        }
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count > 3, "listed");
+        await ui.SettleAsync();
+        var frame = panel.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("dialog"));
+        var before = Place(ui, frame);
+        var rows = ui.BackupRows().OrderBy(r => Place(ui, r).Y).ToList();
+        var (first, second) = (new TaskCompletionSource(), new TaskCompletionSource());
+        ui.Writer.Delayed[FileOf(rows[0])] = first.Task;
+        ui.Writer.Delayed[FileOf(rows[1])] = second.Task;
+        if (!hasFailed) ui.Writer.Failing[FileOf(rows[1])] = new IOException("The device is not ready.");
+        foreach (var row in rows.Take(2)) ui.Click(ui.ButtonWithText("Obnovit", row));
+        var wanted = FileOf(rows[2]);
+        var point = Place(ui, ui.ButtonWithText("Obnovit", rows[2])).Center;
+        ui.Window.MouseMove(point);
+        first.SetResult();
+        await ui.WaitUntil(() => transfers.HasMessage, "restored");
+        second.SetResult();
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle && ui.Host.Pen.IsSettled, "the second one has ended");
+        await ui.SettleAsync();
+        ui.Screenshot("both");
+        Assert.Equal(before.Position, Place(ui, frame).Position);
+        Assert.True(Place(ui, frame).Bottom < Place(ui, Named<Border>(ui, "Result")).Top, "a result is over the panel");
+
+        ui.Window.MouseDown(point, MouseButton.Left);
+        ui.Window.MouseUp(point, MouseButton.Left);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf(wanted)), "the right one");
+    }
+
+    /// <summary>The top edge stays only as long as the same panel is open in a window of the same size.</summary>
+    [AvaloniaFact]
+    public async Task EveryPanel_IsPlacedInTheMiddle()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(EveryPanel_IsPlacedInTheMiddle));
+        (ui.Window.Width, ui.Window.Height) = (1180, 800);
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        for (var i = 0; i < 12; i++) await BackUpAsync(ui, pen, $"kniha{i:00}.bnl", $"Knížka {i:00}");
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        async Task<double> HeightAsync(string panel)
+        {
+            await ui.SettleAsync();
+            var frame = Place(ui, ui.Visible<Border>().Single(b => b.Classes.Contains("dialog")));
+            Assert.True(Math.Abs(frame.Center.Y - ui.Window.ClientSize.Height / 2) < 2, $"{panel} is at {frame}");
+            return frame.Height;
+        }
+
+        Item(ui, 304).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        var recorder = await HeightAsync("the recorder");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+        Assert.NotEqual(recorder, await HeightAsync("the new sound"));
+        ui.Host.MainViewModel.Overlay.ClosePanel();
+        await ui.OpenBackupsAsync();
+        Assert.Equal(620, await HeightAsync("the backups"));
+        ui.Window.Height = 900;
+        await HeightAsync("the backups in a bigger window");
+    }
+
+    /// <summary>The microphone is on, and the user is just about to end the recording.</summary>
+    [AvaloniaTheory]
+    [InlineData(720, 480, 1.0)]
+    [InlineData(1180, 800, 1.5)]
+    public async Task TheStopButton_StaysUnderTheMouse_WhenResultsCome(int width, int height, double zoom)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(TheStopButton_StaysUnderTheMouse_WhenResultsCome)}-{width}");
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234)));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "read");
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        var (first, second) = (new TaskCompletionSource(), new TaskCompletionSource());
+        ui.Writer.Delayed["velka_kniha_her_3000.bnl"] = first.Task;
+        ui.Writer.Delayed["doprava_1001.bnl"] = second.Task;
+        ui.Writer.Failing["doprava_1001.bnl"] = new IOException("The device is not ready.");
+        foreach (var book in new[] { VelkaKnihaHer, Doprava }) ui.Host.Pen.Upload(ui.Catalog.Book(book));
+        Item(ui, 304).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        await ui.SettleAsync();
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        await ui.SettleAsync();
+        var before = Place(ui, Named<Button>(ui, "RecordButton"));
+
+        first.SetResult();
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "uploaded");
+        second.SetResult();
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        await ui.SettleAsync();
+        ui.Screenshot("both");
+
+        Assert.Equal(before, Place(ui, Named<Button>(ui, "RecordButton")));
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => !ui.Microphone.IsOn, "stopped");
+    }
+
+    /// <summary>What a restored file replaces gets a backup of its own, which comes to the top of the list.</summary>
+    [AvaloniaTheory]
+    [InlineData(5)] // all of them can be seen
+    [InlineData(12)]
+    public async Task ANewBackup_ComesToTheTopOnlyWhenTheMouseIsElsewhere(int count)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(ANewBackup_ComesToTheTopOnlyWhenTheMouseIsElsewhere)}-{count}");
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        for (var i = 0; i < count; i++) await BackUpAsync(ui, pen, $"kniha{i:00}.bnl", $"Knížka {i:00}");
+        await BackUpAsync(ui, pen, "neznama.bnl", "Dřívější", Bytes("earlier", 1_500));
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count > 5, "listed");
+        await ui.SettleAsync();
+        List<ListBoxItem> Rows() => ui.BackupRows().OrderBy(r => Place(ui, r).Y).ToList();
+        string Title(int row) => ((BackupItemViewModel)Rows()[row].DataContext!).Title;
+        Assert.Equal("Dřívější", Title(0));
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["neznama.bnl"] = writing.Task;
+        ui.Click(ui.ButtonWithText("Obnovit", Rows()[0]));
+        var wanted = FileOf(Rows()[3]);
+        var button = ui.ButtonWithText("Obnovit", Rows()[3]);
+        ui.Hover(button);
+
+        writing.SetResult();
+        await ui.WaitUntil(() => ui.Host.Backups.List().Count == count + 2 && ui.Host.Pen.IsSettled, "a new one is there");
+        await ui.SettleAsync();
+        Assert.Equal("Dřívější", Title(0));
+        var point = Place(ui, button).Center;
+        ui.Window.MouseDown(point, MouseButton.Left);
+        ui.Window.MouseUp(point, MouseButton.Left);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf(wanted)), "the right one");
+
+        ui.Window.MouseMove(new Point(5, 5));
+        await ui.WaitUntil(() => ((BackupsViewModel)ui.Host.MainViewModel.Overlay.Panel!).Items.Count == count + 2, "now it is in the list");
+        await ui.SettleAsync();
+        Assert.NotEqual("Dřívější", Title(0));
+    }
+
+    /// <summary>The mouse is over a card, and the result of another transfer appears just there.</summary>
+    [AvaloniaFact]
+    public async Task AClickInTheMomentAResultAppears_IsNotForItsButtons()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AClickInTheMomentAResultAppears_IsNotForItsButtons));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        TransferBar.ClicksPass = TimeSpan.FromSeconds(1);
+        try
+        {
+            var transfers = ui.Host.MainViewModel.Transfers;
+            ui.Host.Pen.Files.Single(f => f.File.Name == "neznama.bnl").DeleteCommand.Execute(null);
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => transfers.CanUndo && ui.Host.Pen.IsIdle, "deleted");
+            await ui.SettleAsync();
+            var undo = ui.ButtonWithText("Vrátit zpět");
+
+            ui.Click(undo);
+            Assert.True(transfers.CanUndo); // it was not meant for the button
+
+            await Task.Delay(1_200);
+            ui.Click(undo);
+            await ui.WaitUntil(() => File.Exists(pen.PathOf("neznama.bnl")), "this one was");
+        }
+        finally
+        {
+            TransferBar.ClicksPass = TimeSpan.Zero;
+        }
     }
 
     /// <summary>At 200 % there is more of the message than of the window; it must be readable and possible to close.</summary>

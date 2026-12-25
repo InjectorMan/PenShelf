@@ -22,7 +22,7 @@
 
       <Panel Grid.Row="1">
         <!-- Tab goes through the row buttons too (a list is a single tab stop by default). -->
-        <ListBox Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+        <ListBox Name="Rows" Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
                  IsVisible="{Binding HasItems}" Margin="16,0"
                  AutomationProperties.Name="{loc:Tr BackupsTitle}"
                  KeyboardNavigation.TabNavigation="Continue"

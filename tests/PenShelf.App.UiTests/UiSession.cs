@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
@@ -29,8 +30,12 @@ public sealed class UiSession : IAsyncDisposable
     private readonly string _testName;
     private bool _restarted;
 
-    /// <summary>Folders that stand for pens do not need a moment to disappear.</summary>
-    static UiSession() => Core.Transfers.TransferQueue.LeavingTime = TimeSpan.Zero;
+    /// <summary>Folders that stand for pens do not need a moment to disappear, and the tests know what they click on.</summary>
+    static UiSession()
+    {
+        Core.Transfers.TransferQueue.LeavingTime = TimeSpan.Zero;
+        TransferBar.ClicksPass = TimeSpan.Zero;
+    }
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
         string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true,
@@ -372,11 +377,19 @@ public sealed class UiSession : IAsyncDisposable
 
     public void Hover(Visual control) => Window.MouseMove(CenterOf(control));
 
+    private (Point At, (Visual?, object?) Thing, Stopwatch Since) _lastClick = (default, default, Stopwatch.StartNew());
+
     public void Click(Visual control, MouseButton button = MouseButton.Left)
     {
         var point = CenterOf(control);
+        // Two quick clicks in the same place are a double click, and nobody makes one on two different things. A view is used again
+        // for the next panel of its kind.
+        var thing = (control, (control as StyledElement)?.DataContext);
+        var pause = TimeSpan.FromMilliseconds(520) - _lastClick.Since.Elapsed;
+        if (_lastClick.Thing != thing && Point.Distance(point, _lastClick.At) < 5 && pause > TimeSpan.Zero) Thread.Sleep(pause);
         Window.MouseMove(point);
         Window.MouseDown(point, button);
+        _lastClick = (point, thing, Stopwatch.StartNew());
         Window.MouseUp(point, button);
         Dispatcher.UIThread.RunJobs();
     }
