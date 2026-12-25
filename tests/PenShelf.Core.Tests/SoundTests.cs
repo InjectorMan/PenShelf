@@ -299,6 +299,26 @@ public sealed class SoundTests : IDisposable
         Assert.True(Samples(target).Skip(2 * 44100).Max(s => Math.Abs((int)s)) < 20_000, "the click is gone");
     }
 
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.2)]
+    [InlineData(0.4)]
+    [InlineData(0.55)]
+    [InlineData(0.62)]
+    public void AWordInAShortRecording_IsAsLoudAsInALongOne(double before)
+    {
+        static void Noise(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++) samples[i] += (short)(i % 7 * 10 - 30); // that of a quiet room
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var expected = SoundLevel.Normalize(Recording(1, 0.35, 1, Noise), target, trim: true);
+
+        var gain = SoundLevel.Normalize(Recording(before, 0.35, 0.65 - before, Noise), target, trim: true);
+
+        Assert.InRange(gain, expected - 3, expected + 3);
+    }
+
     [Fact]
     public void Trimming_KeepsASoundWithoutAnySilence_AndSilenceItself()
     {

@@ -75,19 +75,22 @@ public static class SoundLevel
         return (short)Math.Round(value * 32767);
     }
 
-    /// <summary>Average loudness of the parts that are not silent; NaN when all of it is.</summary>
+    /// <summary>
+    /// Average loudness of the blocks that are not silent; NaN when all of them are. A block has 0.4 s and the next one begins
+    /// 0.1 s later, as in BS.1770: a single word in a short recording counts wherever it is.
+    /// </summary>
     private static double Measure(string source, WavInfo info, CancellationToken ct)
     {
-        var powers = new List<double>();
-        var whole = 0;
-        foreach (var part in Parts(source, info, 0.4))
+        const int block = 4;
+        var steps = new List<(double Energy, int Length)>();
+        foreach (var part in Parts(source, info, 0.1))
         {
             ct.ThrowIfCancellationRequested();
-            // The rest at the end would count as much as the others although it is shorter.
-            if (part.Length < whole) break;
-            whole = part.Length;
-            powers.Add(Power(part, info));
+            steps.Add((Power(part, info) * part.Length, part.Length)); // the last one is shorter
         }
+        if (steps.Count == 0) return double.NaN;
+        var powers = Enumerable.Range(0, Math.Max(1, steps.Count - block + 1)).Select(first => steps.Slice(first, Math.Min(block, steps.Count - first)))
+            .Select(b => b.Sum(s => s.Energy) / b.Sum(s => s.Length));
         var heard = powers.Where(p => Loudness(p) > SilenceGate).ToList();
         if (heard.Count == 0) return double.NaN;
         var gate = Loudness(heard.Average()) - PauseGate;
