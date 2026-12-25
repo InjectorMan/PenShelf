@@ -4,6 +4,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using PenShelf.App.UiTests.Fakes;
+using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
 using static PenShelf.App.UiTests.MainWindowTests;
@@ -217,6 +219,141 @@ public sealed class KeyboardTests
         await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "focus on the page");
         transfers.HideMessage();
         Assert.False(transfers.HasMessage);
+    }
+
+    [AvaloniaFact]
+    public async Task ComingBackFromAnotherApp_KeepsTheFocusWhereItWas()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ComingBackFromAnotherApp_KeepsTheFocusWhereItWas));
+        ui.Click(ui.SearchBox);
+        ui.Type("do");
+
+        await ui.SwitchAppAsync(back: false);
+        Assert.Null(ui.Focused);
+        await ui.SwitchAppAsync(back: true);
+
+        Assert.Same(ui.SearchBox, ui.Focused);
+        ui.Type("prava");
+        Assert.Equal("doprava", ui.SearchBox.Text);
+        Assert.Null(ui.Host.Catalog.SelectedBook);
+    }
+
+    [AvaloniaFact]
+    public async Task ACardThatLeavesTheList_PassesTheFocusToItsNeighbour()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ACardThatLeavesTheList_PassesTheFocusToItsNeighbour));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("Doprava_1001.bnl", Bytes("old doprava", 5_000)).WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500)));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        ui.ClickChip<CatalogPanel>("Starší v tužce");
+        await ui.WaitUntil(() => ui.CatalogRows().Count == 2, "only the older ones");
+        ui.FocusRow(ui.CatalogRow(Doprava));
+
+        ui.PressKey(Key.U, PhysicalKey.U, RawInputModifiers.Control);
+
+        await ui.WaitUntil(() => ui.CatalogTitles().SequenceEqual([Zverolekar]), "the updated one left");
+        await ui.WaitUntil(() => ui.Focused == ui.CatalogRow(Zverolekar), "its neighbour has the focus");
+    }
+
+    [AvaloniaFact]
+    public async Task AWaitingTransferTakenOut_PassesTheFocusToThePage()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AWaitingTransferTakenOut_PassesTheFocusToThePage));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "Není v tužce");
+        ui.Server.HoldBooks = true;
+        foreach (var title in new[] { VelkaKnihaHer, Atlas }) ((BookItemViewModel)ui.CatalogRow(title).DataContext!).UploadCommand.Execute(null);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.QueuedCount == 1, "one waits");
+        transfers.IsQueueOpen = true;
+        await ui.SettleAsync();
+        var cancel = ui.Single<TransferCard>().GetVisualDescendants().OfType<Button>()
+            .Single(b => b.IsEffectivelyVisible && b.DataContext is QueuedTransferViewModel);
+        cancel.Focus(NavigationMethod.Tab);
+
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+
+        await ui.WaitUntil(() => transfers.QueuedCount == 0, "taken out");
+        await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<CatalogPanel>() is not null, "focus on the page");
+    }
+
+    [AvaloniaFact]
+    public async Task WhenTheListStaysHidden_TheFocusGoesOn()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(WhenTheListStaysHidden_TheFocusGoesOn));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "stickers shown");
+        ui.FocusRow(ui.PageOf<SoundsPanel>().GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible));
+
+        await ui.DisconnectAsync(pen);
+
+        await ui.WaitUntil(() => ui.Focused is { IsEffectivelyVisible: true } now && now.FindAncestorOfType<SoundsPanel>() is not null, "something else on the page has it");
+    }
+
+    [AvaloniaFact]
+    public async Task ADialogOpenedFromTheMenuOfARow_ReturnsTheFocusToTheList()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ADialogOpenedFromTheMenuOfARow_ReturnsTheFocusToTheList));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var row = ui.PenRow("neznama.bnl");
+        ui.FocusRow(row);
+        ui.PressKey(Key.F10, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = row.GetVisualDescendants().OfType<Control>().Select(c => c.ContextMenu).First(m => m is not null)!;
+        await ui.WaitUntil(() => menu.IsOpen, "menu open");
+        for (var i = 0; i < 5 && menu.SelectedItem is not MenuItem { Header: "Smazat z tužky…" }; i++)
+            menu.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, Source = menu });
+        ((MenuItem)menu.SelectedItem!).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = menu.SelectedItem });
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+
+        await ui.WaitUntil(() => ui.Dialog is null && ui.Focused == row, "back on the row");
+    }
+
+    [AvaloniaFact]
+    public async Task ThePageSwitchedBehindAPanel_GetsTheFocus_WhenThePanelIsClosed()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ThePageSwitchedBehindAPanel_GetsTheFocus_WhenThePanelIsClosed));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Show(AppPage.Library);
+        ui.FocusRow(ui.CatalogRow(Doprava));
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "backups open");
+
+        ui.PressKey(Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control);
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+
+        await ui.WaitUntil(() => ui.BackupsPanel is null && ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "on the page that is shown");
+    }
+
+    [AvaloniaFact]
+    public async Task AfterAButtonThatGoesAway_AnArrowKeyDoesNotSwitchTheCatalog()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AfterAButtonThatGoesAway_AnArrowKeyDoesNotSwitchTheCatalog), ejector: new FakeEjector());
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Show(AppPage.Library);
+        var before = ui.Host.Catalog.SelectedSource;
+        ui.Click(ui.ButtonWithText("Vysunout")); // disabled at once
+        await ui.SettleAsync();
+        Assert.IsType<ListBoxItem>(ui.Focused);
+        Assert.Null(ui.Host.Catalog.SelectedBook); // the mouse has not selected anything
+
+        ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        Assert.Same(before, ui.Host.Catalog.SelectedSource);
+
+        // Without any books on the page the search box is the best place.
+        ui.Click(ui.SearchBox);
+        ui.Type("nic takového");
+        await ui.WaitUntil(() => ui.CatalogRows().Count == 0, "nothing found");
+        ui.Host.MainViewModel.AboutCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<AboutView>().Any(), "about open");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Focused == ui.SearchBox, "in the search box");
     }
 
     [AvaloniaFact]

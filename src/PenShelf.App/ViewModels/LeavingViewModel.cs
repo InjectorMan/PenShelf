@@ -10,6 +10,9 @@ namespace PenShelf.App.ViewModels;
 /// </summary>
 public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs failed, OverlayHost overlay) : ObservableObject
 {
+    /// <summary>How long the running transfer may need to leave the pen in order. One that does not answer must not hold the app.</summary>
+    public static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(30);
+
     /// <summary>The last transfer is ending; the window takes no orders any more.</summary>
     [ObservableProperty]
     public partial bool IsLeaving { get; private set; }
@@ -33,7 +36,7 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
             return false;
         IsLeaving = true;
         overlay.ClosePanel(); // turns the microphone off
-        await transfers.StopAsync();
+        await Task.WhenAny(transfers.StopAsync(), Task.Delay(Patience));
         return true;
     }
 }

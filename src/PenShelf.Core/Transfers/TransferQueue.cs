@@ -224,6 +224,8 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <summary>Completes when the running job is over.</summary>
     private TaskCompletionSource _running = new();
     private long _lastNumber;
+    /// <summary>The app is ending, nothing new begins.</summary>
+    private bool _isStopped;
     /// <summary>The last job whose book was downloaded before its turn, and the end of that work.</summary>
     private (TransferJob Job, Task Work)? _ahead;
 
@@ -368,7 +370,7 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         lock (_lock)
         {
-            if (_pending.Any(duplicate)) return null;
+            if (_isStopped || _pending.Any(duplicate)) return null;
             job.Number = ++_lastNumber;
             _pending.Add(job);
         }
@@ -413,9 +415,10 @@ public sealed class TransferQueue : IAsyncDisposable
         foreach (var job in Pending.Reverse()) job.Cancel();
     }
 
-    /// <summary>Cancels everything and waits until the running job has left the pen in order.</summary>
+    /// <summary>Cancels everything for good and waits until the running job has left the pen in order.</summary>
     public async Task StopAsync()
     {
+        lock (_lock) _isStopped = true;
         CancelAll();
         Task running;
         lock (_lock) running = _pending.Count > 0 ? _running.Task : Task.CompletedTask;

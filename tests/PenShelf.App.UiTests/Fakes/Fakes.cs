@@ -89,6 +89,10 @@ public sealed class FakePenWriter : IPenFileWriter
     /// <summary>Files that cannot be written.</summary>
     public ConcurrentDictionary<string, Exception> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The pen does not answer until this completes, whatever the app does.</summary>
+    public Task? Stuck { get; set; }
+    public bool IsStuck { get; private set; }
+
     /// <summary>A file is going to be written.</summary>
     public event Action<string>? Writing;
 
@@ -99,6 +103,11 @@ public sealed class FakePenWriter : IPenFileWriter
         Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
     {
         Writing?.Invoke(fileName);
+        if (Stuck is { } answer)
+        {
+            IsStuck = true;
+            await answer;
+        }
         if (LosesOld && reserve == 0) throw new PenUnavailableException("unplugged");
         if (LosesOld && makeWay is { } way)
             makeWay = async () =>

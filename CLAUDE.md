@@ -99,7 +99,9 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 
 **One running app.** On Windows a second start only shows the window of the first (`SingleInstance`). `BackupStore` still reads its index again before each change, because an older version may run next to it.
 
-**Closing.** `MainWindow.OnClosing` lets the window go only when nothing would be lost (`LeavingViewModel`): otherwise it asks, stops the transfers while the window is still there, and then closes it. Only a system that is shutting down gets no question.
+**Closing.** `MainWindow.OnClosing` lets the window go only when nothing would be lost (`LeavingViewModel`): otherwise it asks, stops the transfers while the window is still there (`TransferQueue` takes no orders from then on, and a pen that does not answer gets 30 s), and then closes it. Only a system that is shutting down gets no question.
+
+**Focus.** `MainWindow.OnFocusGone` is the one place that notices that nothing has the focus, whatever the reason; `ListKeyboard` returns it to the row at the same place. Do not focus anything while the window is not active: Avalonia gives the focus back by itself then.
 
 **App updates.** `UpdateViewModel` offers a newer published release (`IAppUpdater`, in production `VelopackAppUpdater`; off when the app runs from source) and installs it only after the user agrees. It checks at start (a failure stays silent) and on demand from the About panel, which tells how the check ended. Installing restarts the app, so it must never start while `TransferQueue.Pending` has a job, a new sound is not on the pen yet or another PenShelf runs. `PENSHELF_UPDATE_URL` replaces GitHub with another address or a folder with packages.
 

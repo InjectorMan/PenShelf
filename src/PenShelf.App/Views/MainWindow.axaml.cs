@@ -20,6 +20,11 @@ public partial class MainWindow : Window
     private bool _mayClose;
     private FocusTarget? _beforePanel;
     private FocusTarget? _beforeDialog;
+    /// <summary>A panel or a dialog has just been closed and the focus is on its way back.</summary>
+    private bool _isReturning;
+    private Visual? _lastFocused;
+    /// <summary>What the wheel or the trackpad has moved by since the last step of the zoom.</summary>
+    private double _wheel;
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
     private bool _usesKeyboard;
 
@@ -30,7 +35,7 @@ public partial class MainWindow : Window
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(LostFocusEvent, OnFocusLost, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
@@ -65,19 +70,23 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// The user closes the window or quits the app: the window stays until it is clear that nothing gets lost. A system that
-    /// is shutting down does not wait for an answer; the transfers are stopped when the app exits then (App).
+    /// is shutting down does not wait for an answer; the transfers are stopped when the app exits then (App). Signing out of
+    /// Windows looks like quitting, only that it does not come from the app.
     /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
         var byCode = e is { CloseReason: WindowCloseReason.WindowClosing, IsProgrammatic: true };
-        if (_mayClose || byCode || e.CloseReason == WindowCloseReason.OSShutdown || _viewModel is not { Leaving: { IsFree: false } leaving }) return;
+        var bySystem = e.CloseReason == WindowCloseReason.OSShutdown
+            || OperatingSystem.IsWindows() && e is { CloseReason: WindowCloseReason.ApplicationShutdown, IsProgrammatic: false };
+        if (_mayClose || byCode || bySystem || _viewModel is not { Leaving: { IsFree: false } leaving }) return;
         e.Cancel = true;
         _ = CloseWhenFreeAsync(leaving);
     }
 
     private async Task CloseWhenFreeAsync(LeavingViewModel leaving)
     {
+        Return(); // nobody would see the question in a minimized window
         if (!await leaving.LeaveAsync()) return;
         _mayClose = true;
         Close();
@@ -155,28 +164,43 @@ public partial class MainWindow : Window
         _ => LibraryPage,
     };
 
-    /// <summary>
-    /// A control that is hidden or disabled in the moment it is used (a button of the transfer result, or the whole page)
-    /// leaves the focus nowhere: the keys of the lists stop working and Tab starts again at the top of the window.
-    /// </summary>
-    private void OnFocusLost(object? sender, FocusChangedEventArgs e)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        if (e.Source is not Visual lost || OverlayPanel.IsVisualAncestorOf(lost)) return; // that is up to OnOverlayChanged
-        AfterLayout(() =>
-        {
-            // A list that is being read again gets it back by itself, see ListKeyboard.
-            if (lost.FindAncestorOfType<ListBox>(includeSelf: true) is { } list && ShownPage.IsVisualAncestorOf(list)) return;
-            FocusPage();
-        });
+        base.OnPropertyChanged(change);
+        if (change.Property == IsKeyboardFocusWithinProperty && change.NewValue is false
+            || change.Property == IsActiveProperty && change.NewValue is true && _lastFocused is not null)
+            AfterLayout(OnFocusGone);
     }
 
-    /// <summary>Moves to the list of the page, unless something visible has the focus.</summary>
+    /// <summary>
+    /// A control that is hidden, disabled or taken away in the moment it is used (a button of the transfer result, a book that
+    /// leaves the list) leaves the focus nowhere: the keys of the lists stop working and Tab starts again at the top of the
+    /// window. When the user goes to another app, the focus is nowhere as well, but the window gives it back by itself.
+    /// </summary>
+    private void OnFocusGone()
+    {
+        if (_isReturning) return; // that is up to OnOverlayChanged
+        // A list that is being read again gets it back by itself, see ListKeyboard. It may also stay hidden, without the pen.
+        if (_lastFocused?.FindAncestorOfType<ListBox>(includeSelf: true) is { IsEffectivelyVisible: false } list && ShownPage.IsVisualAncestorOf(list))
+            DispatcherTimer.RunOnce(FocusPage, TimeSpan.FromSeconds(1));
+        else FocusPage();
+    }
+
+    /// <summary>Moves to the list of the page, or to what is open over it, unless something visible has the focus.</summary>
     private void FocusPage()
     {
-        if (_overlay is not { IsOpen: false }) return;
+        if (!IsActive || _overlay is not { } overlay) return;
         if (FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree()) return;
-        var list = ShownPage.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.IsEffectivelyVisible);
-        if (list is null || !ListKeyboard.Focus(list, selects: _usesKeyboard)) FocusFirst(ShownPage);
+        if (overlay.IsOpen)
+        {
+            FocusFirst(overlay.HasDialog ? OverlayDialogLayer : OverlayPanelLayer);
+            return;
+        }
+        var list = ShownPage.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.IsEffectivelyVisible && l.ItemCount > 0);
+        if (list is not null && ListKeyboard.Focus(list, selects: _usesKeyboard)) return;
+        // Not simply the first control: in the library that is the picker of the catalog, and an arrow key would switch it.
+        var search = ShownPage == LibraryPage ? LibraryPage.Search : ShownPage == PenPage ? PenPage.Search : null;
+        if (search is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } || !search.Focus(NavigationMethod.Pointer)) FocusFirst(ShownPage);
     }
 
     private void ApplyZoom()
@@ -185,14 +209,24 @@ public partial class MainWindow : Window
         ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
     }
 
-    /// <summary>Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
+    /// <summary>
+    /// Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus. A trackpad sends many small moves; together
+    /// they have to make a whole notch of the wheel for one step.
+    /// </summary>
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
         var zooms = e.KeyModifiers.HasFlag(KeyModifiers.Control) || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0) return;
-        var command = e.Delta.Y > 0 ? vm.ZoomInCommand : vm.ZoomOutCommand;
-        if (command.CanExecute(null)) command.Execute(null);
+        if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0)
+        {
+            _wheel = 0;
+            return;
+        }
         e.Handled = true;
+        _wheel = Math.Sign(_wheel) == -Math.Sign(e.Delta.Y) ? e.Delta.Y : _wheel + e.Delta.Y;
+        if (Math.Abs(_wheel) < 0.999) return;
+        var command = _wheel > 0 ? vm.ZoomInCommand : vm.ZoomOutCommand;
+        _wheel = 0;
+        if (command.CanExecute(null)) command.Execute(null);
     }
 
     /// <summary>
@@ -213,7 +247,13 @@ public partial class MainWindow : Window
             case nameof(OverlayHost.Panel):
                 var panelReturn = _beforePanel;
                 _beforePanel = null;
-                AfterLayout(() => panelReturn?.Restore());
+                _isReturning = true;
+                AfterLayout(() =>
+                {
+                    _isReturning = false;
+                    // The control may be gone: the menu of a row, or a page that is not shown any more.
+                    if (panelReturn?.Restore() != true) FocusPage();
+                });
                 break;
             case nameof(OverlayHost.Dialog) when overlay.HasDialog:
                 _beforeDialog ??= FocusTarget.Capture(this);
@@ -222,11 +262,11 @@ public partial class MainWindow : Window
             case nameof(OverlayHost.Dialog):
                 var dialogReturn = _beforeDialog;
                 _beforeDialog = null;
+                _isReturning = true;
                 AfterLayout(() =>
                 {
-                    if (dialogReturn?.Restore() == true) return;
-                    if (overlay.HasPanel) FocusFirst(OverlayPanelLayer);
-                    else _beforePanel?.Restore();
+                    _isReturning = false;
+                    if (dialogReturn?.Restore() != true && (overlay.HasPanel || _beforePanel?.Restore() != true)) FocusPage();
                 });
                 break;
         }

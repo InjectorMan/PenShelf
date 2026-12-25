@@ -72,6 +72,54 @@ public sealed class ShutdownTests
         Assert.False(transfers.HasQueue);
     }
 
+    [AvaloniaFact]
+    public async Task ClosingAMinimizedWindow_ShowsItWithTheQuestion()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ClosingAMinimizedWindow_ShowsItWithTheQuestion));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        ui.Server.HoldBooks = true;
+        ((BookItemViewModel)ui.CatalogRow(VelkaKnihaHer).DataContext!).UploadCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasActive, "runs");
+        ui.Window.WindowState = Avalonia.Controls.WindowState.Minimized;
+
+        Assert.False(ui.CloseWindow());
+
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        Assert.Equal(Avalonia.Controls.WindowState.Normal, ui.Window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public async Task APenThatDoesNotAnswer_DoesNotHoldTheWindowForever()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(APenThatDoesNotAnswer_DoesNotHoldTheWindowForever));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var answer = new TaskCompletionSource();
+        ui.Writer.Stuck = answer.Task;
+        ((BookItemViewModel)ui.CatalogRow(VelkaKnihaHer).DataContext!).UploadCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Writer.IsStuck, "writes");
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+        LeavingViewModel.Patience = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            Assert.False(ui.CloseWindow());
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Leaving.IsLeaving, "ends the transfer");
+            // The shortcuts of the window still work, but nothing new may begin.
+            ((BookItemViewModel)ui.CatalogRow(Atlas).DataContext!).UploadCommand.Execute(null);
+            Assert.Equal(0, ui.Host.MainViewModel.Transfers.QueuedCount);
+            await ui.WaitUntil(() => closed, "closed all the same");
+        }
+        finally
+        {
+            LeavingViewModel.Patience = TimeSpan.FromSeconds(30);
+            answer.SetResult();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(WindowCloseReason.WindowClosing, false)]
     [InlineData(WindowCloseReason.OSShutdown, true)]

@@ -330,6 +330,15 @@ public sealed class UiSession : IAsyncDisposable
         return !stays;
     }
 
+    /// <summary>The user goes to another app, or comes back. Avalonia takes the focus away meanwhile.</summary>
+    public async Task SwitchAppAsync(bool back)
+    {
+        var platform = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(Window)!;
+        foreach (var name in back ? new[] { "Activated" } : ["Deactivated", "LostFocus"])
+            (platform.GetType().GetProperty(name)!.GetValue(platform) as Action)?.Invoke();
+        await SettleAsync();
+    }
+
     // ---- input ----
 
     private Point CenterOf(Visual control) =>

@@ -100,6 +100,14 @@ public sealed class StatusAndScaleTests
         var point = ui.CatalogRows()[0].TranslatePoint(new Point(5, 5), ui.Window)!.Value;
         ui.Window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control);
         Assert.Equal(1.1, vm.Zoom);
+
+        // A trackpad sends one swipe in many pieces.
+        for (var i = 0; i < 14; i++) ui.Window.MouseWheel(point, new Vector(0, 0.1), RawInputModifiers.Control);
+        Assert.Equal(1.25, vm.Zoom);
+        for (var i = 0; i < 9; i++) ui.Window.MouseWheel(point, new Vector(0, -0.1), RawInputModifiers.Control);
+        Assert.Equal(1.25, vm.Zoom);
+        ui.Window.MouseWheel(point, new Vector(0, -0.1), RawInputModifiers.Control);
+        Assert.Equal(1.1, vm.Zoom);
     }
 
     [AvaloniaFact]
