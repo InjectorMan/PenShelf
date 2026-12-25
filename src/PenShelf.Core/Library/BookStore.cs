@@ -15,16 +15,21 @@ public interface IBookDownloader
 
 /// <summary>
 /// Local library of downloaded books (AppPaths.BooksDirectory). Files are stored as "&lt;sha256&gt;.bnl", so a book is
-/// downloaded once and reused for every pen, and identical files of different books share one copy.
+/// downloaded once and reused for every pen, and identical files of different books share one copy. What nobody has used
+/// for <see cref="Retention"/> is removed; it can be downloaded again, and a whole catalog takes more than 20 GB.
 /// </summary>
 /// <param name="patience">
 /// How long a download may stand still before it counts as failed. The time limit of <see cref="HttpClient"/> ends with
 /// the headers, so without this a lost connection would hold up the whole queue for good.
 /// </param>
 public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long?>? freeSpace = null,
-    ILogger? logger = null, TimeSpan? patience = null) : IBookDownloader
+    ILogger? logger = null, TimeSpan? patience = null, TimeProvider? time = null) : IBookDownloader
 {
+    /// <summary>As long as the backups are kept (<c>BackupStore.Retention</c>).</summary>
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
+
     private readonly TimeSpan _patience = patience ?? TimeSpan.FromMinutes(1);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly ILogger _log = logger ?? NullLogger.Instance;
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
 
@@ -42,6 +47,7 @@ public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long
             if (new FileInfo(path).Length == size &&
                 await FileHashing.HashFileAsync(path, ct).ConfigureAwait(false) == file.Sha256)
             {
+                MarkAsUsed(path);
                 progress?.Report(size);
                 return path;
             }
@@ -106,10 +112,37 @@ public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long
                 throw new ChecksumMismatchException($"Downloaded '{file.FileName}' does not match the catalog.");
 
             File.Move(part, path, overwrite: true);
+            MarkAsUsed(path);
         }
         finally
         {
             FileHashing.TryDelete(part);
+        }
+    }
+
+    /// <summary>The time of the last change says when the copy was used the last time.</summary>
+    private void MarkAsUsed(string path)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(path, _time.GetUtcNow().UtcDateTime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Somebody holds the file; it is only going to be removed a bit earlier.
+        }
+    }
+
+    /// <summary>Removes the copies not used for <see cref="Retention"/>, and what an interrupted download left behind.</summary>
+    public void Prune()
+    {
+        var folder = new DirectoryInfo(paths.BooksDirectory);
+        if (!folder.Exists) return;
+        var limit = (_time.GetUtcNow() - Retention).UtcDateTime;
+        foreach (var file in folder.EnumerateFiles("*.bnl*").Where(f => f.LastWriteTimeUtc < limit))
+        {
+            FileHashing.TryDelete(file.FullName);
+            _log.LogInformation("Removed the unused copy {File} ({Size} B)", file.Name, file.Length);
         }
     }
 

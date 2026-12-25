@@ -82,6 +82,7 @@ public sealed record AppHostOptions(
 public sealed class AppHost : IAsyncDisposable
 {
     private readonly HttpClient _http;
+    private readonly BookStore _books;
     private readonly TransferQueue _transfers;
     private readonly ILogger _log;
     private readonly AppPaths _paths;
@@ -104,9 +105,8 @@ public sealed class AppHost : IAsyncDisposable
         var launcher = _launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
         _shell = options.Shell ?? new TopLevelShell(mainWindow);
         Backups = new BackupStore(options.Paths, options.Time, logger: logs.CreateLogger<BackupStore>());
-        _transfers = new TransferQueue(
-            new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), options.Writer, Backups,
-            logs.CreateLogger<TransferQueue>());
+        _books = new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>(), time: options.Time);
+        _transfers = new TransferQueue(_books, options.Writer, Backups, logs.CreateLogger<TransferQueue>());
 
         var settings = new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>());
 
@@ -169,19 +169,28 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>Loads the catalog and starts watching for pens.</summary>
     public Task StartAsync()
     {
-        // Retention cleanup off the UI thread; a damaged backup folder must not stop the app from starting.
+        // Retention cleanup off the UI thread; a damaged folder must not stop the app from starting.
         _ = Task.Run(() =>
         {
-            try { Backups.Prune(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _log.LogWarning(ex, "Backup cleanup failed");
-            }
+            CleanUp(Backups.Prune, "Backup");
+            CleanUp(_books.Prune, "Download");
         });
         CatalogClient.MoveLegacyCache(_paths, _log);
         Watcher.Start();
         _ = MainViewModel.Update.CheckAsync();
         return Catalog.InitializeAsync();
+    }
+
+    private void CleanUp(Action prune, string what)
+    {
+        try
+        {
+            prune();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "{What} cleanup failed", what);
+        }
     }
 
     /// <summary>

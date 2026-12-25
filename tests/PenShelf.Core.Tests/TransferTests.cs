@@ -111,6 +111,39 @@ public sealed class TransferTests : IDisposable
         await Assert.ThrowsAsync<DownloadFailedException>(() => store.GetAsync(file, null, CancellationToken.None));
     }
 
+    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task Store_ForgetsWhatWasNotUsedForAMonth()
+    {
+        var books = new Dictionary<string, byte[]> { ["a.bnl"] = Data(1, 1_000), ["b.bnl"] = Data(2, 1_000) };
+        var server = new Server(r => Ok(books[r.RequestUri!.Segments[^1]]));
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+        var store = new BookStore(new HttpClient(server), _paths, time: time);
+        store.Prune(); // nothing has been downloaded yet
+        var (a, b) = (FileFor("a.bnl", books["a.bnl"]), FileFor("b.bnl", books["b.bnl"]));
+        await store.GetAsync(a, null, CancellationToken.None);
+        await store.GetAsync(b, null, CancellationToken.None);
+        var leftover = store.PathFor(a) + ".part";
+        File.WriteAllBytes(leftover, [1]);
+        File.SetLastWriteTimeUtc(leftover, time.Now.UtcDateTime);
+
+        time.Now += TimeSpan.FromDays(20);
+        store.Prune();
+        Assert.Equal(3, Directory.GetFiles(_paths.BooksDirectory).Length);
+        await store.GetAsync(b, null, CancellationToken.None); // used again
+
+        time.Now += TimeSpan.FromDays(11);
+        store.Prune();
+        Assert.Equal([store.PathFor(b)], Directory.GetFiles(_paths.BooksDirectory));
+        await store.GetAsync(a, null, CancellationToken.None);
+        Assert.Equal(["a.bnl", "b.bnl", "a.bnl"], server.Requests.Select(r => new Uri(r).Segments[^1]));
+    }
+
     [Fact]
     public async Task Store_NotEnoughLocalSpace()
     {
