@@ -79,7 +79,7 @@
           <Panel Margin="6,0,8,6" IsVisible="{Binding HasChips}">
             <views:FilterChipBar DataContext="{Binding Chips}" />
           </Panel>
-          <ListBox Classes="cards" ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}"
+          <ListBox Name="Cards" Classes="cards" ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}"
                    views:ListKeyboard.IsEnabled="True"
                    AutomationProperties.Name="{loc:Tr CatalogHeader}">
             <!-- A screen reader announces the card by this name (title, details and state), not by its loose texts. -->

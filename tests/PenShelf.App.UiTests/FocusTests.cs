@@ -131,6 +131,34 @@ public sealed class FocusTests
         else Assert.Same(refresh, ui.Focused);
     }
 
+    /// <summary>The notice about newer versions goes away with the last update, and comes with a pen that has an older one.</summary>
+    [AvaloniaFact]
+    public async Task TheCards_StayWhereTheyAre_WhenTheNoticeAboveThemComesOrGoes()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheCards_StayWhereTheyAre_WhenTheNoticeAboveThemComesOrGoes), catalog: new TestCatalog(more: 60));
+        var pen = ui.NewPen("pen").WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var notice = ui.Window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "UpdatesNotice");
+        Assert.True(notice.IsEffectivelyVisible);
+        await ScrollAsync(ui, 1200);
+        var button = ui.ButtonWithText("Nahrát", ui.CatalogRow("Kniha 030"));
+        Point Place() => button.TranslatePoint(default, ui.Window)!.Value;
+        var before = Place();
+
+        ui.Host.Pen.Upload(ui.Catalog.Book(Zverolekar));
+        await ui.WaitUntil(() => !notice.IsEffectivelyVisible && ui.Host.Pen.IsSettled, "all are up to date");
+        await ui.SettleAsync();
+        Assert.Equal(before, Place());
+
+        File.WriteAllBytes(pen.PathOf("Zverolekar.bnl"), Bytes("old zverolekar", 6_500));
+        File.Delete(pen.PathOf("zverolekar_2600.bnl"));
+        ui.Host.Pen.RefreshCommand.Execute(null);
+        await ui.WaitUntil(() => notice.IsEffectivelyVisible, "there is an older one again");
+        await ui.SettleAsync();
+        Assert.Equal(before, Place());
+    }
+
     private static string? RowName(Control? row) => row is not ListBoxItem ? null : row.DataContext switch
     {
         PenFileViewModel f => f.File.Name,

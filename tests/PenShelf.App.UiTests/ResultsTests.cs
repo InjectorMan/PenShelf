@@ -183,8 +183,7 @@ public sealed class ResultsTests
         var transfers = ui.Host.MainViewModel.Transfers;
         var next = new TaskCompletionSource();
         ui.Writer.Delayed["velka_kniha_her_3000.bnl"] = next.Task;
-        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
-        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        foreach (var book in new[] { Doprava, VelkaKnihaHer }) ui.Host.Pen.Upload(ui.Catalog.Book(book));
         await ui.WaitUntil(() => transfers.CanUndo, "the first one is done");
 
         var sinceClosed = System.Diagnostics.Stopwatch.StartNew();
