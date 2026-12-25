@@ -177,15 +177,15 @@ public sealed partial class TransferBarViewModel : ObservableObject
         ShowFailure();
     }
 
-    /// <summary>Asks when a sound would be thrown away: a recording exists nowhere else.</summary>
+    /// <summary>Asks when a recording would be thrown away: it exists nowhere else.</summary>
     [RelayCommand]
     private async Task DismissFailureAsync()
     {
         var jobs = _failed.All.ToList();
-        var sounds = jobs.Count(j => j.Sound is not null);
-        if (sounds > 0 && !await _overlay.ConfirmAsync(
-                sounds == 1 ? Loc.Get("RecordingLeaveTitle") : Loc.Format("RecordingsLeaveTitle", sounds),
-                Loc.Get(sounds == 1 ? "RecordingLeaveText" : "RecordingsLeaveText"), Loc.Get("RecordingLeaveConfirm"), destructive: true))
+        var recordings = jobs.Count(j => j.Sound is { IsOnlyCopy: true });
+        if (recordings > 0 && !await _overlay.ConfirmAsync(
+                recordings == 1 ? Loc.Get("RecordingLeaveTitle") : Loc.Format("RecordingsLeaveTitle", recordings),
+                Loc.Get(recordings == 1 ? "RecordingLeaveText" : "RecordingsLeaveText"), Loc.Get("RecordingLeaveConfirm"), destructive: true))
             return;
         _failed.GiveUp(jobs); // not what has failed meanwhile
         ShowFailure();
@@ -200,7 +200,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         }
         var text = _failed.All.Count > 1 ? Loc.Format("TransferFailedMore", ResultText(last), _failed.All.Count) : ResultText(last);
         if (_failed.All.Any(j => j.HasLostOld)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferOldInBackups")}";
-        if (_failed.All.Any(j => j.Sound is not null)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}";
+        if (_failed.All.Any(j => j.Sound is { IsOnlyCopy: true })) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}";
         Failure = text;
     }
 

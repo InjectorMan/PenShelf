@@ -155,7 +155,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
                 IsUpdating = false;
                 return;
             }
-            if (_leaving.HasUnsavedSound)
+            if (_leaving.HasUnsavedRecording)
             {
                 IsUpdating = false;
                 SetProblem(Problem.UnsavedSound);

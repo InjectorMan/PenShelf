@@ -1,89 +1,128 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace PenShelf.App.Views;
 
 /// <summary>
-/// Has the status texts of its window read out by a screen reader, without moving the focus (WCAG 4.1.3). A reader learns
-/// only about changes of what it already knows, so a text that is hidden until there is something to say would stay silent.
-/// This one is in the window all the time, only nobody sees it.
+/// Has the status texts inside it read out by a screen reader, without moving the focus (WCAG 4.1.3). A reader learns only
+/// about changes of what it already knows: the control with the focus and those it lies in. A text that is hidden until
+/// there is something to say would stay silent. So this one goes around the whole content of a window and says the texts
+/// itself, as its own name; the rest of the time it has none.
 /// </summary>
-/// <remarks>The texts are told by the styles "live" and "error", which set <see cref="ModeProperty"/>.</remarks>
-public sealed class Announcer : TextBlock
+/// <remarks>Which texts are read is told by the styles "live" and "error", which set <see cref="ModeProperty"/>.</remarks>
+public sealed class Announcer : Decorator
 {
     /// <summary>The text is read out whenever it changes: politely when the reader is free, assertively at once.</summary>
     public static readonly AttachedProperty<AutomationLiveSetting> ModeProperty =
         AvaloniaProperty.RegisterAttached<Announcer, TextBlock, AutomationLiveSetting>("Mode");
 
-    private static readonly AttachedProperty<Announcer?> OfWindowProperty =
-        AvaloniaProperty.RegisterAttached<Announcer, TopLevel, Announcer?>("OfWindow");
+    /// <summary>What is read instead of the text, when that is clear only to somebody who sees where it is.</summary>
+    public static readonly AttachedProperty<string?> SaysProperty = AvaloniaProperty.RegisterAttached<Announcer, TextBlock, string?>("Says");
+
+    /// <summary>Nothing is said meanwhile, because the microphone would hear it. What is still true is said afterwards.</summary>
+    public static readonly StyledProperty<bool> IsSilentProperty = AvaloniaProperty.Register<Announcer, bool>(nameof(IsSilent));
 
     /// <summary>
-    /// What comes together is said together, otherwise the last text would silence the others. After that time it is also
-    /// clear what is shown: a text and its frame may come one after the other, and the next text may replace it at once.
+    /// How long a text has to stay the same: while somebody is typing, the number of the found books changes with every
+    /// letter. After that time it is also clear what is shown, a text and its frame may come one after the other.
     /// </summary>
-    private static readonly TimeSpan Together = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan Settled = TimeSpan.FromMilliseconds(500), SettledError = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Texts that keep changing are read all the same.</summary>
+    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(2);
+
+    /// <summary>After that nobody should come across the old news any more.</summary>
+    private static readonly TimeSpan Forgotten = TimeSpan.FromSeconds(5);
 
     private readonly List<TextBlock> _changed = [];
+    private readonly DispatcherTimer _timer = new();
+    private long _since;
+    private string _message = "";
+    private bool _isUrgent;
 
     static Announcer()
     {
-        TextProperty.Changed.AddClassHandler<TextBlock>((text, _) => OnChanged(text));
+        TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((text, _) => OnChanged(text));
         ModeProperty.Changed.AddClassHandler<TextBlock>((text, _) => OnChanged(text));
+        IsSilentProperty.Changed.AddClassHandler<Announcer>((announcer, _) => announcer.Wait());
     }
 
-    public Announcer()
+    public Announcer() => _timer.Tick += (_, _) => OnTime();
+
+    public bool IsSilent
     {
-        // Something without a size would not be on the screen for the reader either.
-        Width = Height = 1;
-        Foreground = Brushes.Transparent;
-        IsHitTestVisible = false;
-        HorizontalAlignment = HorizontalAlignment.Left;
-        VerticalAlignment = VerticalAlignment.Bottom;
-        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
+        get => GetValue(IsSilentProperty);
+        set => SetValue(IsSilentProperty, value);
     }
-
-    protected override Type StyleKeyOverride => typeof(TextBlock);
 
     public static AutomationLiveSetting GetMode(TextBlock text) => text.GetValue(ModeProperty);
     public static void SetMode(TextBlock text, AutomationLiveSetting value) => text.SetValue(ModeProperty, value);
+    public static string? GetSays(TextBlock text) => text.GetValue(SaysProperty);
+    public static void SetSays(TextBlock text, string? value) => text.SetValue(SaysProperty, value);
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        TopLevel.GetTopLevel(this)?.SetValue(OfWindowProperty, this);
-    }
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     private static void OnChanged(TextBlock text)
     {
         if (GetMode(text) == AutomationLiveSetting.Off || string.IsNullOrWhiteSpace(text.Text)) return;
         // A view that is being made gets its texts before it is put into the window.
-        if (TopLevel.GetTopLevel(text) is { } window) window.GetValue(OfWindowProperty)?.Add(text);
-        else Dispatcher.UIThread.Post(() => TopLevel.GetTopLevel(text)?.GetValue(OfWindowProperty)?.Add(text), DispatcherPriority.Loaded);
+        if (text.FindAncestorOfType<Announcer>() is { } announcer) announcer.Add(text);
+        else Dispatcher.UIThread.Post(() => text.FindAncestorOfType<Announcer>()?.Add(text), DispatcherPriority.Loaded);
     }
 
     private void Add(TextBlock text)
     {
-        if (_changed.Contains(text)) return;
-        _changed.Add(text);
-        if (_changed.Count == 1) DispatcherTimer.RunOnce(SayAll, Together);
+        if (_changed.Count == 0) _since = Stopwatch.GetTimestamp();
+        if (!_changed.Contains(text)) _changed.Add(text);
+        Wait();
     }
 
-    private void SayAll()
+    private void Wait()
     {
+        _timer.Stop();
+        if (_changed.Count == 0 || IsSilent) return;
+        var wait = _changed.Any(t => GetMode(t) == AutomationLiveSetting.Assertive) ? SettledError : Settled;
+        var left = Longest - Stopwatch.GetElapsedTime(_since);
+        _timer.Interval = left < wait ? TimeSpan.FromMilliseconds(Math.Max(left.TotalMilliseconds, 1)) : wait;
+        _timer.Start();
+    }
+
+    private void OnTime()
+    {
+        _timer.Stop();
+        if (_changed.Count == 0)
+        {
+            _message = "";
+            return;
+        }
         var shown = _changed.Where(t => GetMode(t) != AutomationLiveSetting.Off && !string.IsNullOrWhiteSpace(t.Text)
-            && t.IsEffectivelyVisible && t.IsAttachedToVisualTree()).ToList();
+            && t.IsEffectivelyVisible && t.IsAttachedToVisualTree()).OrderByDescending(GetMode).ToList(); // errors first
         _changed.Clear();
         if (shown.Count == 0) return;
-        var isUrgent = shown.Any(t => GetMode(t) == AutomationLiveSetting.Assertive);
-        AutomationProperties.SetLiveSetting(this, isUrgent ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
-        var text = string.Join('\n', shown.Select(t => t.Text).Distinct());
-        // The same text again would not be a change.
-        Text = text == Text ? text + '\u00A0' : text;
+        _isUrgent = shown.Any(t => GetMode(t) == AutomationLiveSetting.Assertive);
+        // One change for all of them, otherwise the last text would silence the others.
+        var message = string.Join('\n', shown.Select(t => GetSays(t) ?? t.Text).Distinct());
+        var before = _message == message ? "" : _message;
+        _message = message;
+        (ControlAutomationPeer.CreatePeerForElement(this) as Peer)?.RaiseNameChanged(before, message);
+        _timer.Interval = Forgotten;
+        _timer.Start();
+    }
+
+    private sealed class Peer(Announcer owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+        protected override bool IsControlElementCore() => true;
+        protected override string GetNameCore() => owner._message;
+        protected override AutomationLiveSetting GetLiveSettingCore() =>
+            owner._isUrgent ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite;
+
+        /// <summary>The systems tell a reader about a live element when its name changes.</summary>
+        public void RaiseNameChanged(string before, string now) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, now);
     }
 }

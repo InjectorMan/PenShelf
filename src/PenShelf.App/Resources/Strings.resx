@@ -148,9 +148,9 @@
   <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf běží ještě v jiném okně nebo pod jiným účtem ve Windows. Ukončete ho tam a zkuste aktualizaci znovu.</value></data>
   <data name="LeaveTitle" xml:space="preserve"><value>Ukončit PenShelf?</value></data>
   <data name="LeaveTransfers" xml:space="preserve"><value>Nedokončené přenosy se přeruší: {0}. To, co už v tužce je, zůstane v pořádku.</value></data>
-  <data name="LeaveSound" xml:space="preserve"><value>Nový zvuk ještě není v tužce a smaže se.</value></data>
+  <data name="LeaveRecording" xml:space="preserve"><value>Nová nahrávka ještě není v tužce a ztratí se.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Ukončit</value></data>
-  <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Nejdřív dokončete nový zvuk, pak spusťte aktualizaci znovu.</value></data>
+  <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Nejdřív dokončete novou nahrávku, pak spusťte aktualizaci znovu.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizace se nepodařila. Zkontrolujte připojení k internetu a zkuste to znovu.</value></data>
   <data name="AboutTip" xml:space="preserve"><value>O aplikaci</value></data>
   <data name="AboutTitle" xml:space="preserve"><value>O aplikaci PenShelf</value></data>
@@ -179,6 +179,7 @@
   <data name="UpdateAllButton" xml:space="preserve"><value>Aktualizovat vše</value></data>
   <data name="PenCardTitle" xml:space="preserve"><value>Albi tužka</value></data>
   <data name="PenConnected" xml:space="preserve"><value>Připojená</value></data>
+  <data name="A11yPenConnected" xml:space="preserve"><value>Albi tužka je připojená</value></data>
   <data name="EjectButton" xml:space="preserve"><value>Vysunout</value></data>
   <data name="PenEjecting" xml:space="preserve"><value>Vysouvám…</value></data>
   <data name="PenEjected" xml:space="preserve"><value>Tužku můžete odpojit.</value></data>
@@ -293,7 +294,7 @@
   <data name="SoundsBusyHint" xml:space="preserve"><value>Tužka teď pracuje. Přehrát zvuky půjde, jakmile skončí.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Smazat vše…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Smazat všechny zálohy?</value></data>
-  <data name="BackupsDeleteAllText" xml:space="preserve"><value>Trvale se smažou všechny zálohy z tohoto počítače. Je jich {0}, celkem {1}. Vrátit to nepůjde.</value></data>
+  <data name="BackupsDeleteAllText" xml:space="preserve"><value>Trvale se smažou všechny zálohy z tohoto počítače. Počet záloh: {0}, celková velikost: {1}. Vrátit to nepůjde.</value></data>
   <data name="BackupsDeleteAllSounds" xml:space="preserve"><value>Pozor, jsou mezi nimi i vaše vlastní zvuky ({0}). Ty na rozdíl od knížek znovu stáhnout nejde.</value></data>
   <data name="BackupsDeleteAllConfirm" xml:space="preserve"><value>Smazat vše</value></data>
   <data name="BackupInUse" xml:space="preserve"><value>Tuhle zálohu teď potřebuje přenos do tužky.</value></data>

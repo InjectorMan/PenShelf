@@ -17,7 +17,7 @@ namespace PenShelf.App.Views;
 /// act on the row the user is on.</item>
 /// <item>When the focus is lost with the list (the pen list hides while it reloads, e.g. after deleting the focused
 /// row), it comes back to the row now at the same position once the list is shown again. The same when only the focused
-/// row goes away.</item>
+/// row goes away. For somebody with a mouse nothing is selected, scrolled or framed then.</item>
 /// <item>A row reached with the keyboard whose title is cut short ("…") shows its tooltip with the full text,
 /// which the mouse gets on hover; Esc or leaving the row hides it (WCAG 1.4.13).</item>
 /// </list>
@@ -34,6 +34,10 @@ public static class ListKeyboard
     /// <summary>Row that had the focus last; one that is gone cannot tell where it was.</summary>
     private static readonly AttachedProperty<int> LastIndexProperty =
         AvaloniaProperty.RegisterAttached<ListBox, int>("LastIndex", typeof(ListKeyboard));
+
+    /// <summary>The row got the focus by a click; it does not have to be the selected one, e.g. after a click on its button.</summary>
+    private static readonly AttachedProperty<bool> ByPointerProperty =
+        AvaloniaProperty.RegisterAttached<ListBox, bool>("ByPointer", typeof(ListKeyboard));
 
     /// <summary>The row part whose tooltip is open because of the keyboard.</summary>
     private static readonly AttachedProperty<Control?> OpenTipProperty =
@@ -92,7 +96,11 @@ public static class ListKeyboard
         if (sender is not ListBox list) return;
         CloseTip(list);
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { } its && list.IndexFromContainer(its) is var place and >= 0)
+        {
             list.SetValue(LastIndexProperty, place);
+            // A window that becomes active again returns the focus without saying how it was got.
+            if (e.NavigationMethod != NavigationMethod.Unspecified) list.SetValue(ByPointerProperty, e.NavigationMethod == NavigationMethod.Pointer);
+        }
         if (e.Source is ListBoxItem focusedRow)
         {
             if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional)
@@ -148,10 +156,10 @@ public static class ListKeyboard
             CloseTip(list);
             // Only when the focus went nowhere: moving it elsewhere on purpose must not pull it back later, and a window that is
             // not active gives it back by itself.
-            var index = list.SelectedIndex >= 0 ? list.SelectedIndex : list.GetValue(LastIndexProperty);
+            var index = list.SelectedIndex >= 0 && !list.GetValue(ByPointerProperty) ? list.SelectedIndex : list.GetValue(LastIndexProperty);
             Dispatcher.UIThread.Post(() =>
             {
-                if (FocusedVisual(list) is not null || TopLevel.GetTopLevel(list) is WindowBase { IsActive: false }) return;
+                if (FocusedVisual(list) is not null || !IsInActiveWindow(list)) return;
                 list.SetValue(PendingIndexProperty, index);
                 RestoreFocus(list);
             }, DispatcherPriority.Loaded);
@@ -159,8 +167,25 @@ public static class ListKeyboard
         else if (e.Property == ItemsControl.ItemsSourceProperty || e.Property == Visual.IsVisibleProperty)
         {
             if (list.IsKeyboardFocusWithin) list.SetValue(PendingIndexProperty, Math.Max(list.SelectedIndex, 0));
-            Dispatcher.UIThread.Post(() => RestoreFocus(list), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() =>
+            {
+                RestoreFocus(list);
+                FollowSelection(list);
+            }, DispatcherPriority.Loaded);
         }
+    }
+
+    private static bool IsInActiveWindow(ListBox list) => TopLevel.GetTopLevel(list) is not WindowBase { IsActive: false };
+
+    /// <summary>
+    /// The rows are used again for other items when the list is read again, and the focus stays where it was on the screen.
+    /// With the keyboard it belongs to the selected item: that is what the keys work with.
+    /// </summary>
+    public static void FollowSelection(ListBox list)
+    {
+        if (!list.GetValue(ByPointerProperty) && list.SelectedIndex >= 0 && IsInActiveWindow(list)
+            && FocusedVisual(list) is ListBoxItem row && list.IndexFromContainer(row) is var index and >= 0 && index != list.SelectedIndex)
+            FocusRow(list, list.SelectedIndex);
     }
 
     private static Visual? FocusedVisual(Visual anchor) =>
@@ -171,24 +196,32 @@ public static class ListKeyboard
 
     private static void RestoreFocus(ListBox list)
     {
-        if (list.GetValue(PendingIndexProperty) is not { } index || !list.IsEffectivelyVisible) return;
+        if (list.GetValue(PendingIndexProperty) is not { } index || !list.IsEffectivelyVisible || !IsInActiveWindow(list)) return;
         list.ClearValue(PendingIndexProperty);
-        if (FocusedVisual(list) is null) FocusRow(list, index);
+        if (FocusedVisual(list) is not null) return;
+        if (list.GetValue(ByPointerProperty)) FocusQuietly(list, index);
+        else FocusRow(list, index);
     }
 
-    /// <summary>
-    /// Moves the focus to the selected row of the list. When none is selected, a row on the screen gets it without a ring and
-    /// without being selected, only so that the arrow keys work; the list itself cannot have it.
-    /// </summary>
-    /// <param name="selects">Selects the first row when none is, as Tab into the list does.</param>
-    public static bool Focus(ListBox list, bool selects) =>
-        list.SelectedIndex >= 0 || selects
-            ? FocusRow(list, Math.Max(list.SelectedIndex, 0))
-            : list.GetRealizedContainers().Where(IsOnScreen).MinBy(list.IndexFromContainer)?.Focus(NavigationMethod.Pointer) == true;
+    /// <summary>Moves the focus to the selected row of the list, or to the first one, as Tab into the list does.</summary>
+    /// <param name="usesKeyboard">Otherwise only a row on the screen gets it, so that the arrow keys work.</param>
+    public static bool Focus(ListBox list, bool usesKeyboard) =>
+        usesKeyboard ? FocusRow(list, Math.Max(list.SelectedIndex, 0)) : FocusQuietly(list, list.SelectedIndex);
 
-    private static bool IsOnScreen(Control row) =>
-        TopLevel.GetTopLevel(row) is { } window && row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window) is { } center
-        && new Rect(window.ClientSize).Contains(center);
+    /// <summary>
+    /// For somebody with a mouse: the row, or another one when it is not on the screen. Nothing is selected, scrolled or framed;
+    /// the list itself cannot have the focus.
+    /// </summary>
+    private static bool FocusQuietly(ListBox list, int index)
+    {
+        var rows = list.GetRealizedContainers().Where(IsWholeOnScreen).OrderBy(list.IndexFromContainer).ToList();
+        var row = rows.Find(r => list.IndexFromContainer(r) == Math.Min(index, list.ItemCount - 1)) ?? rows.FirstOrDefault();
+        return row?.Focus(NavigationMethod.Pointer) == true;
+    }
+
+    /// <summary>One that is cut off would be scrolled into view with the focus.</summary>
+    private static bool IsWholeOnScreen(Control row) =>
+        row.GetTransformedBounds() is { } shown && shown.Clip.Inflate(1).Contains(shown.Bounds.TransformToAABB(shown.Transform));
 
     private static bool FocusRow(ListBox list, int index)
     {

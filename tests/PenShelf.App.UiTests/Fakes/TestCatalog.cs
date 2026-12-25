@@ -31,7 +31,8 @@ public sealed class TestCatalog
     /// <summary>The Czech catalog, shown by default.</summary>
     /// <param name="withBundle">Has also the <see cref="Bundle"/>, as the real one has such twins.</param>
     /// <param name="twin">Another book with the same file as Doprava; there are small ones that share one.</param>
-    public TestCatalog(bool withBundle = false, string? twin = null) : this(Url, withBundle ? Bundle : twin)
+    /// <param name="more">How many more books it has ("Kniha 000", …), so that there is something to scroll.</param>
+    public TestCatalog(bool withBundle = false, string? twin = null, int more = 0) : this(Url, withBundle ? Bundle : twin, more)
     {
     }
 
@@ -41,7 +42,7 @@ public sealed class TestCatalog
     /// </summary>
     public static TestCatalog Polish() => new(PolishUrl);
 
-    private TestCatalog(string address, string? twin = null)
+    private TestCatalog(string address, string? twin = null, int more = 0)
     {
         Address = address;
         Books = address == PolishUrl
@@ -60,6 +61,7 @@ public sealed class TestCatalog
         ];
         if (twin is not null)
             Books = [.. Books, CreateBook("doprava-s-tuzkou", twin, null, "set_doprava_1001.bnl", 5_000, 0x558B2F, contentSeed: "doprava")];
+        Books = [.. Books, .. Enumerable.Range(0, more).Select(i => CreateBook($"kniha-{i}", $"Kniha {i:000}", null, $"kniha_{i:000}.bnl", 5_000 + i, 0x2E7D32))];
         var catalog = new BookCatalog
         {
             SchemaVersion = BookCatalog.SupportedSchemaVersion,

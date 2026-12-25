@@ -31,6 +31,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
     private readonly DispatcherTimer _timer;
     private readonly CancellationTokenSource _closed = new();
     private IRecording? _recording;
+    private bool _isPicking;
     private string _file = "";
     /// <summary>Length of the recording when it grew the last time.</summary>
     private (TimeSpan Length, long At) _last;
@@ -52,6 +53,8 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
     [NotifyPropertyChangedFor(nameof(Hint), nameof(ButtonName))]
     [NotifyCanExecuteChangedFor(nameof(PickCommand))]
     public partial bool IsRecording { get; private set; }
+
+    partial void OnIsRecordingChanged(bool value) => _owner.IsMicrophoneOn = value;
 
     public bool HasUnsavedRecording => IsRecording;
     public ObservableObject? Behind { get; }
@@ -157,8 +160,21 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         return recording;
     }
 
-    [RelayCommand(CanExecute = nameof(CanPick))]
-    private Task PickAsync() => _owner.PickAsync(_sticker);
+    /// <summary>The button stays enabled while the files are shown, so that it keeps the focus.</summary>
+    [RelayCommand(CanExecute = nameof(CanPick), AllowConcurrentExecutions = true)]
+    private async Task PickAsync()
+    {
+        if (_isPicking) return;
+        _isPicking = true;
+        try
+        {
+            await _owner.PickAsync(_sticker);
+        }
+        finally
+        {
+            _isPicking = false;
+        }
+    }
 
     private bool CanPick() => !IsRecording;
 

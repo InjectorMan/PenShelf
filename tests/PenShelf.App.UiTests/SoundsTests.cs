@@ -247,6 +247,27 @@ public sealed class SoundsTests
         Assert.False(transfers.HasFailure);
     }
 
+    [AvaloniaFact]
+    public async Task ASoundFromAFile_IsLetGoWithoutAQuestion_BecauseTheFileStays()
+    {
+        await using var ui = await StartAsync(nameof(ASoundFromAFile_IsLetGoWithoutAQuestion_BecauseTheFileStays));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["Rec/Rec303.wav"] = new IOException("The device is not ready.");
+        var source = Source(ui, "Lednice.m4a");
+        Sounds(ui).Add([source]);
+        await EditorAsync(ui);
+        ui.Click(Named<Button>(ui, "UploadButton"));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        Assert.DoesNotContain("Nahrávka počká", transfers.Failure);
+        Assert.True(ui.Host.MainViewModel.Leaving.IsFree);
+
+        ui.Click(Named<Button>(ui, "DismissFailureButton"));
+
+        await ui.WaitUntil(() => !transfers.HasFailure && WorkFiles(ui).Length == 0, "let go");
+        Assert.Null(ui.Dialog);
+        Assert.True(File.Exists(source));
+    }
+
     [AvaloniaTheory]
     [InlineData("Pohádka o Smolíčkovi", "Pohádka o Budulínkovi", "Pohadka_o.mp3", "Pohadka_o2.mp3")]
     [InlineData("", "", "sound.mp3", "sound2.mp3")]
@@ -574,7 +595,7 @@ public sealed class SoundsTests
         await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "waits for another attempt");
         Assert.False(ui.CloseWindow());
         await ui.WaitUntil(() => ui.Dialog is not null, "asks");
-        Assert.True(ui.ShowsText("Nový zvuk ještě není v tužce a smaže se."));
+        Assert.True(ui.ShowsText("Nová nahrávka ještě není v tužce a ztratí se."));
         ui.ConfirmDialog(confirm: false);
         ui.Click(Named<Button>(ui, "DismissFailureButton"));
         await ui.WaitUntil(() => ui.Dialog is not null, "asks about the recording");
@@ -1019,7 +1040,7 @@ public sealed class SoundsTests
 
         ui.Click(Named<Button>(ui, "DeleteAllButton"));
         await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
-        Assert.True(ui.ShowsTextStartingWith("Trvale se smažou všechny zálohy z tohoto počítače. Je jich 3, celkem "));
+        Assert.True(ui.ShowsTextStartingWith("Trvale se smažou všechny zálohy z tohoto počítače. Počet záloh: 3, celková velikost: "));
         Assert.Contains("vaše vlastní zvuky (2)", ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).Text);
         ui.Screenshot("asks");
         ui.PressKey(Key.Enter, PhysicalKey.Enter); // Enter alone is the safe answer

@@ -49,9 +49,9 @@
     </Style>
   </Window.Styles>
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
+  <views:Announcer IsSilent="{Binding Sounds.IsMicrophoneOn}">
   <LayoutTransformControl Name="ZoomHost" IsEnabled="{Binding !Leaving.IsLeaving}">
     <Panel>
-      <views:Announcer />
       <Panel>
         <DockPanel>
           <Border Name="Sidebar" DockPanel.Dock="Left" Width="240" Background="{DynamicResource PenShelf.Sidebar}">
@@ -104,7 +104,7 @@
                   <StackPanel Spacing="6" Margin="0,0,0,10">
                     <TextBlock Name="UpdateStatus" TextWrapping="Wrap"
                                IsVisible="{Binding Update.HasStatus}" Text="{Binding Update.StatusText}"
-                               Classes="live" Classes.secondary="{Binding !Update.IsError}" Classes.error="{Binding Update.IsError}" />
+                               Classes.secondary="{Binding !Update.IsError}" Classes.error="{Binding Update.IsError}" />
                     <Button Name="UpdateButton" Classes="primary" HorizontalAlignment="Stretch"
                             IsVisible="{Binding Update.IsAvailable}"
                             Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
@@ -198,4 +198,5 @@
                          MaxWidth="608" Margin="240,0,0,-6" />
     </Panel>
   </LayoutTransformControl>
+  </views:Announcer>
 </Window>

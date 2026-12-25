@@ -119,12 +119,14 @@ public sealed class UiSession : IAsyncDisposable
     private void Show()
     {
         Window.Show();
-        // The systems tell the screen reader that a live region has changed when its name does.
+        // The systems tell the screen reader that a live element has changed when its name does.
         var peer = ControlAutomationPeer.CreatePeerForElement(Single<Announcer>());
         peer.PropertyChanged += (_, e) =>
         {
-            if (e.Property == AutomationElementIdentifiers.NameProperty && e.NewValue is string { Length: > 0 } text)
-                Announced.Add((text.TrimEnd('\u00A0'), peer.GetLiveSetting() == AutomationLiveSetting.Assertive));
+            if (e.Property != AutomationElementIdentifiers.NameProperty) return;
+            Assert.NotEqual(e.OldValue, e.NewValue);
+            Assert.Equal(e.NewValue, peer.GetName());
+            Announced.Add((peer.GetName(), peer.GetLiveSetting() == AutomationLiveSetting.Assertive));
         };
     }
 
@@ -293,7 +295,7 @@ public sealed class UiSession : IAsyncDisposable
 
     public bool ShowsTextStartingWith(string prefix) => VisibleTexts().Any(t => t?.StartsWith(prefix, StringComparison.Ordinal) == true);
 
-    private IEnumerable<string?> VisibleTexts() => Visible<TextBlock>().Where(t => t is not Announcer).Select(t => t.Text);
+    private IEnumerable<string?> VisibleTexts() => Visible<TextBlock>().Select(t => t.Text);
 
     // ---- dialogs and the bottom bar ----
 

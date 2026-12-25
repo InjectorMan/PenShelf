@@ -193,8 +193,11 @@ public sealed class RecordingShell : IDesktopShell
     public Task<IReadOnlyList<string>> PickFilesAsync(string typeName, IReadOnlyList<string> extensions, bool several)
     {
         Picks++;
-        return Task.FromResult(FilesToPick);
+        return OpenPicker?.Task ?? Task.FromResult(FilesToPick);
     }
+
+    /// <summary>The picker stays open until this gets an answer.</summary>
+    public TaskCompletionSource<IReadOnlyList<string>>? OpenPicker { get; set; }
 }
 
 /// <summary>Offers a new version of the app without any network or installer.</summary>

@@ -20,11 +20,10 @@ public partial class MainWindow : Window
     private bool _mayClose;
     private FocusTarget? _beforePanel;
     private FocusTarget? _beforeDialog;
-    /// <summary>A panel or a dialog has just been closed and the focus is on its way back.</summary>
-    private bool _isReturning;
+    /// <summary>Panels and dialogs that have just been closed; the focus is on its way back from them.</summary>
+    private int _returns;
     private Visual? _lastFocused;
-    /// <summary>What the wheel or the trackpad has moved by since the last step of the zoom.</summary>
-    private double _wheel;
+    private readonly WheelSteps _wheel = new(hasWholeNotches: !OperatingSystem.IsMacOS());
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
     private bool _usesKeyboard;
 
@@ -110,12 +109,13 @@ public partial class MainWindow : Window
     private void Find()
     {
         if (_viewModel is not { Overlay.IsOpen: false } vm) return;
-        if (vm.IsSoundsPage) vm.Page = AppPage.Library;
         var box = vm.IsPenPage ? PenPage.Search : LibraryPage.Search;
+        // Before the page is switched: the box then has the focus when the list of the page would take it.
         AfterLayout(() =>
         {
             if (box.IsEffectivelyVisible && box.Focus(NavigationMethod.Tab)) box.SelectAll();
         });
+        if (vm.IsSoundsPage) vm.Page = AppPage.Library;
     }
 
     /// <summary>
@@ -179,25 +179,43 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnFocusGone()
     {
-        if (_isReturning) return; // that is up to OnOverlayChanged
+        if (_returns > 0) return; // that is up to OnOverlayChanged
+        var list = _lastFocused?.FindAncestorOfType<ListBox>(includeSelf: true);
+        if (HasFocus())
+        {
+            // It may have been read again while the window was not active.
+            if (list is not null) ListKeyboard.FollowSelection(list);
+        }
+        else if (list is null && _lastFocused is Control { IsEffectivelyVisible: true } control) _ = ReturnToAsync(control);
         // A list that is being read again gets it back by itself, see ListKeyboard. It may also stay hidden, without the pen.
-        if (_lastFocused?.FindAncestorOfType<ListBox>(includeSelf: true) is { IsEffectivelyVisible: false } list && ShownPage.IsVisualAncestorOf(list))
-            DispatcherTimer.RunOnce(FocusPage, TimeSpan.FromSeconds(1));
+        else if (list is { IsEffectivelyVisible: false } && ShownPage.IsVisualAncestorOf(list)) DispatcherTimer.RunOnce(FocusPage, TimeSpan.FromSeconds(1));
         else FocusPage();
     }
+
+    /// <summary>Many a button is disabled only until its command is done, and gets the focus back then.</summary>
+    private async Task ReturnToAsync(Control control)
+    {
+        for (var i = 0; i < 10 && IsActive && !HasFocus() && control.IsEffectivelyVisible && control.IsAttachedToVisualTree(); i++)
+        {
+            if (control.IsEffectivelyEnabled && control.Focus(_usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer)) return;
+            await Task.Delay(100);
+        }
+        FocusPage();
+    }
+
+    private bool HasFocus() => FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree();
 
     /// <summary>Moves to the list of the page, or to what is open over it, unless something visible has the focus.</summary>
     private void FocusPage()
     {
-        if (!IsActive || _overlay is not { } overlay) return;
-        if (FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree()) return;
+        if (!IsActive || HasFocus() || _overlay is not { } overlay) return;
         if (overlay.IsOpen)
         {
             FocusFirst(overlay.HasDialog ? OverlayDialogLayer : OverlayPanelLayer);
             return;
         }
         var list = ShownPage.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.IsEffectivelyVisible && l.ItemCount > 0);
-        if (list is not null && ListKeyboard.Focus(list, selects: _usesKeyboard)) return;
+        if (list is not null && ListKeyboard.Focus(list, _usesKeyboard)) return;
         // Not simply the first control: in the library that is the picker of the catalog, and an arrow key would switch it.
         var search = ShownPage == LibraryPage ? LibraryPage.Search : ShownPage == PenPage ? PenPage.Search : null;
         if (search is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } || !search.Focus(NavigationMethod.Pointer)) FocusFirst(ShownPage);
@@ -209,24 +227,14 @@ public partial class MainWindow : Window
         ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
     }
 
-    /// <summary>
-    /// Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus. A trackpad sends many small moves; together
-    /// they have to make a whole notch of the wheel for one step.
-    /// </summary>
+    /// <summary>Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
         var zooms = e.KeyModifiers.HasFlag(KeyModifiers.Control) || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0)
-        {
-            _wheel = 0;
-            return;
-        }
+        if (!zooms || _viewModel is not { } vm || e.Delta.Y == 0) return;
         e.Handled = true;
-        _wheel = Math.Sign(_wheel) == -Math.Sign(e.Delta.Y) ? e.Delta.Y : _wheel + e.Delta.Y;
-        if (Math.Abs(_wheel) < 0.999) return;
-        var command = _wheel > 0 ? vm.ZoomInCommand : vm.ZoomOutCommand;
-        _wheel = 0;
-        if (command.CanExecute(null)) command.Execute(null);
+        var command = _wheel.Add(e.Delta.Y, Environment.TickCount64) switch { > 0 => vm.ZoomInCommand, < 0 => vm.ZoomOutCommand, _ => null };
+        if (command?.CanExecute(null) == true) command.Execute(null);
     }
 
     /// <summary>
@@ -247,12 +255,12 @@ public partial class MainWindow : Window
             case nameof(OverlayHost.Panel):
                 var panelReturn = _beforePanel;
                 _beforePanel = null;
-                _isReturning = true;
+                _returns++;
                 AfterLayout(() =>
                 {
-                    _isReturning = false;
+                    _returns--;
                     // The control may be gone: the menu of a row, or a page that is not shown any more.
-                    if (panelReturn?.Restore() != true) FocusPage();
+                    if (panelReturn?.Restore() != true && _returns == 0) FocusPage();
                 });
                 break;
             case nameof(OverlayHost.Dialog) when overlay.HasDialog:
@@ -262,11 +270,12 @@ public partial class MainWindow : Window
             case nameof(OverlayHost.Dialog):
                 var dialogReturn = _beforeDialog;
                 _beforeDialog = null;
-                _isReturning = true;
+                _returns++;
                 AfterLayout(() =>
                 {
-                    _isReturning = false;
-                    if (dialogReturn?.Restore() != true && (overlay.HasPanel || _beforePanel?.Restore() != true)) FocusPage();
+                    _returns--;
+                    // A question and the panel it was about are closed together; then the panel knows the way back.
+                    if (dialogReturn?.Restore() != true && _returns == 0 && (overlay.HasPanel || _beforePanel?.Restore() != true)) FocusPage();
                 });
                 break;
         }

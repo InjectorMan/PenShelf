@@ -320,7 +320,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public bool HasEject => _ejector is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CardText))]
+    [NotifyPropertyChangedFor(nameof(CardText), nameof(CardName))]
     [NotifyCanExecuteChangedFor(nameof(EjectCommand))]
     public partial bool IsEjecting { get; private set; }
 
@@ -377,6 +377,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             _ => Message ?? "",
         };
 
+    /// <summary>The same for a screen reader, which does not see that the word belongs to the pen.</summary>
+    public string? CardName => CardText == Loc.Get("PenConnected") ? Loc.Get("A11yPenConnected") : null;
+
     /// <summary>Number of books on the pen, for the sidebar; empty without a pen.</summary>
     public string CountText => _allFiles.Count > 0 ? _allFiles.Count.ToString(Loc.Culture) : "";
 
@@ -391,7 +394,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public partial IReadOnlyList<PenDrive> Pens { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore), nameof(PickedPen), nameof(CardText))]
+    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore), nameof(PickedPen), nameof(CardText), nameof(CardName))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial PenDrive? SelectedPen { get; private set; }
 
@@ -422,13 +425,13 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoaded), nameof(ShowsFiles), nameof(CardText))]
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoaded), nameof(IsSettled), nameof(ShowsFiles), nameof(CardText), nameof(CardName))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial PenPanelState State { get; private set; } = PenPanelState.NoPen;
 
     /// <summary>Centered message for the empty, disconnected and error states.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(CardText))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(CardText), nameof(CardName))]
     public partial string? Message { get; private set; } = Loc.Get("PenNotConnected");
 
     [ObservableProperty]
@@ -441,11 +444,14 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public partial string StatusText { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSettled))]
     public partial bool IsMatching { get; private set; }
 
     public bool HasMultiplePens => Pens.Count > 1;
     public bool IsLoading => State == PenPanelState.Loading;
     public bool IsLoaded => State == PenPanelState.Loaded;
+    /// <summary>The status says the last word about the pen for now.</summary>
+    public bool IsSettled => IsLoaded && !IsMatching;
 
     /// <summary>The list stays on screen while the same pen is read again.</summary>
     public bool ShowsFiles => IsLoaded || (IsLoading && _allFiles.Count > 0 && _filesRoot == SelectedPen?.Root);
@@ -524,6 +530,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         UpdateStatusText();
         OnPropertyChanged(nameof(MatchProgressText));
         OnPropertyChanged(nameof(CardText));
+        OnPropertyChanged(nameof(CardName));
         _backupsPanel?.RefreshTexts();
     }
 

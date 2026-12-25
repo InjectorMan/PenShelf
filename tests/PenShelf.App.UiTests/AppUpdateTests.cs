@@ -118,7 +118,7 @@ public sealed class AppUpdateTests
 
         download.SetResult();
         await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "explanation shown");
-        Assert.StartsWith("Nejdřív dokončete nový zvuk", Status(ui).Text);
+        Assert.StartsWith("Nejdřív dokončete novou nahrávku", Status(ui).Text);
         Assert.Equal((0, 0), (ui.Updater.Installs, ui.ExitRequests));
         Assert.True(ui.Microphone.IsOn);
     }

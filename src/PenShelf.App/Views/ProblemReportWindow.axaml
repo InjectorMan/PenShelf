@@ -17,8 +17,7 @@
       <Setter Property="Padding" Value="20" />
     </Style>
   </Window.Styles>
-  <Panel>
-    <views:Announcer />
+  <views:Announcer>
     <views:ProblemReportView />
-  </Panel>
+  </views:Announcer>
 </Window>

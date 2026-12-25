@@ -3,6 +3,7 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:pen="using:PenShelf.Core.Pen"
              xmlns:loc="using:PenShelf.App.Localization"
+             xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.PenCard"
              x:DataType="vm:PenViewModel">
   <!-- The connected pen, always in sight: its state, the free space and the way to unplug it safely. -->
@@ -18,7 +19,8 @@
         </Border>
         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
           <TextBlock Text="{loc:Tr PenCardTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding CardText}" Classes="secondary caption live" TextWrapping="Wrap" />
+          <TextBlock Name="PenState" Text="{Binding CardText}" Classes="secondary caption live" TextWrapping="Wrap"
+                     views:Announcer.Says="{Binding CardName}" />
         </StackPanel>
       </Grid>
 

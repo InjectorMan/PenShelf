@@ -134,6 +134,10 @@ public sealed partial class SoundsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AddCommand), nameof(AddFileCommand))]
     public partial bool HasPen { get; private set; }
 
+    /// <summary>Everything that can be heard gets into the recording.</summary>
+    [ObservableProperty]
+    public partial bool IsMicrophoneOn { get; internal set; }
+
     /// <summary>Two reads at the same time make the pen stall, so playing waits for everything else.</summary>
     public bool CanReadPen => HasPen && !_pen.IsMatching && _transfers.Pending.Count == 0;
 
@@ -521,7 +525,7 @@ public sealed partial class SoundsViewModel : ObservableObject
                 .Concat(_failed.All.Select(j => j.Sound?.PenPath).OfType<string>()));
         var there = target.Number is null ? null : Stickers.Single(s => s.Number == target.Number);
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
-        var job = _pen.SelectedPen?.Root != pen.Root ? null : _transfers.EnqueueSound(pen, new SoundFile(file, path),
+        var job = _pen.SelectedPen?.Root != pen.Root ? null : _transfers.EnqueueSound(pen, new SoundFile(file, path) { IsOnlyCopy = editor.IsRecording },
             SoundItemViewModel.TitleOf(target.Number, name),
             there?.Sound is { } old ? new PenFileRef(old.Path, there.FullTitle, old.Size) : null);
         if (job is null)

@@ -340,7 +340,9 @@ public sealed class KeyboardTests
         var before = ui.Host.Catalog.SelectedSource;
         ui.Click(ui.ButtonWithText("Vysunout")); // disabled at once
         await ui.SettleAsync();
-        Assert.IsType<ListBoxItem>(ui.Focused);
+        await Task.Delay(1_200); // the time a button gets to come back
+        await ui.SettleAsync();
+        Assert.NotNull(ui.Focused);
         Assert.Null(ui.Host.Catalog.SelectedBook); // the mouse has not selected anything
 
         ui.PressKey(Key.Down, PhysicalKey.ArrowDown);

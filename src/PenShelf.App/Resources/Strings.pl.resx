@@ -147,10 +147,10 @@
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Dostępna jest wersja {0}. Aktualizacja będzie możliwa po zakończeniu pracy z piórem.</value></data>
   <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf działa jeszcze w innym oknie lub na innym koncie systemu Windows. Zamknij go tam i spróbuj ponownie.</value></data>
   <data name="LeaveTitle" xml:space="preserve"><value>Zakończyć PenShelf?</value></data>
-  <data name="LeaveTransfers" xml:space="preserve"><value>Nieukończone przesyłanie zostanie przerwane: {0}. To, co już jest w piórze, pozostanie bez zmian.</value></data>
-  <data name="LeaveSound" xml:space="preserve"><value>Nowy dźwięk nie został jeszcze wgrany do pióra i zostanie usunięty.</value></data>
+  <data name="LeaveTransfers" xml:space="preserve"><value>Nieukończone operacje zostaną przerwane: {0}. To, co już jest w piórze, pozostanie bez zmian.</value></data>
+  <data name="LeaveRecording" xml:space="preserve"><value>Nowe nagranie nie zostało jeszcze wgrane do pióra i przepadnie.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Zakończ</value></data>
-  <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Najpierw dokończ nowy dźwięk, a potem uruchom aktualizację ponownie.</value></data>
+  <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Najpierw dokończ nowe nagranie, potem uruchom aktualizację ponownie.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizacja nie powiodła się. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
   <data name="AboutTip" xml:space="preserve"><value>O aplikacji</value></data>
   <data name="AboutTitle" xml:space="preserve"><value>O aplikacji PenShelf</value></data>
@@ -179,6 +179,7 @@
   <data name="UpdateAllButton" xml:space="preserve"><value>Zaktualizuj wszystkie</value></data>
   <data name="PenCardTitle" xml:space="preserve"><value>Pióro Albik</value></data>
   <data name="PenConnected" xml:space="preserve"><value>Podłączone</value></data>
+  <data name="A11yPenConnected" xml:space="preserve"><value>Pióro Albik jest podłączone</value></data>
   <data name="EjectButton" xml:space="preserve"><value>Wysuń</value></data>
   <data name="PenEjecting" xml:space="preserve"><value>Wysuwanie…</value></data>
   <data name="PenEjected" xml:space="preserve"><value>Możesz odłączyć pióro.</value></data>

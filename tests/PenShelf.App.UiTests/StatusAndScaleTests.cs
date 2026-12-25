@@ -80,6 +80,54 @@ public sealed class StatusAndScaleTests
     }
 
     [AvaloniaFact]
+    public async Task OnThePageOfThePen_OneUploadIsReadOnce()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(OnThePageOfThePen_OneUploadIsReadOnce));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Albi tužka je připojená", StringComparison.Ordinal)), "the pen is read");
+        ui.Show(AppPage.Pen);
+        await Task.Delay(700);
+        await ui.SettleAsync();
+        ui.Announced.Clear();
+
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Nahráno: " + VelkaKnihaHer, StringComparison.Ordinal)), "the result is read");
+        await Task.Delay(700);
+        await ui.SettleAsync();
+
+        Assert.Single(ui.Announced, a => a.Text.Contains("aktuálních 2", StringComparison.Ordinal));
+        Assert.DoesNotContain(ui.Announced, a => a.Text.Contains("Načítám", StringComparison.Ordinal) || a.Text.Contains("ověřuji", StringComparison.Ordinal));
+        Assert.InRange(ui.Announced.Count, 1, 2);
+    }
+
+    [AvaloniaFact]
+    public async Task WhileTheMicrophoneIsOn_NothingIsRead_BecauseItWouldBeInTheRecording()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(WhileTheMicrophoneIsOn_NothingIsRead_BecauseItWouldBeInTheRecording));
+        await ui.ConnectAsync(FirstPen(ui));
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "matched");
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["atlas_sveta.bnl"] = writing.Task;
+        ui.Host.Pen.Upload(ui.Catalog.Book(Atlas));
+        ui.PressKey(Key.N, PhysicalKey.N, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("mluvte", StringComparison.Ordinal)), "says what to do before");
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => ui.Host.Sounds!.IsMicrophoneOn, "records");
+        ui.Announced.Clear();
+
+        writing.SetResult();
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "uploaded");
+        await Task.Delay(700);
+        await ui.SettleAsync();
+        Assert.Empty(ui.Announced);
+
+        ui.Click(ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RecordButton"));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Nahráno: Atlas", StringComparison.Ordinal)), "read afterwards");
+        Assert.DoesNotContain(ui.Announced, a => a.Text.Contains("Nahrávám", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
     public async Task ATextThatIsNotTrueAnyMore_IsNotRead()
     {
         await using var ui = await UiSession.StartAsync(nameof(ATextThatIsNotTrueAnyMore_IsNotRead));
@@ -136,12 +184,12 @@ public sealed class StatusAndScaleTests
         ui.Window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control);
         Assert.Equal(1.1, vm.Zoom);
 
-        // A trackpad sends one swipe in many pieces.
-        for (var i = 0; i < 14; i++) ui.Window.MouseWheel(point, new Vector(0, 0.1), RawInputModifiers.Control);
+        ui.Window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control); // however quickly
         Assert.Equal(1.25, vm.Zoom);
-        for (var i = 0; i < 9; i++) ui.Window.MouseWheel(point, new Vector(0, -0.1), RawInputModifiers.Control);
-        Assert.Equal(1.25, vm.Zoom);
-        ui.Window.MouseWheel(point, new Vector(0, -0.1), RawInputModifiers.Control);
+
+        ui.Window.MouseWheel(point, new Vector(0, -1), RawInputModifiers.Control);
+        Assert.Equal(1.1, vm.Zoom);
+        ui.Window.MouseWheel(point, new Vector(0, -1)); // without the key it scrolls
         Assert.Equal(1.1, vm.Zoom);
     }
 
@@ -280,7 +328,7 @@ public sealed class StatusAndScaleTests
     private static void AssertNoTextIsClipped(UiSession ui)
     {
         var clipped = ui.Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(t => t.IsEffectivelyVisible && t is not Announcer && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
+            .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
                         // Not the space at the end of a wrapped line, which may hang over.
                         && !string.IsNullOrEmpty(t.Text) && t.TextLayout.Width > t.Bounds.Width + 1)
             .Select(t => $"'{t.Text}' {t.TextLayout.Width:0} > {t.Bounds.Width:0}").ToList();

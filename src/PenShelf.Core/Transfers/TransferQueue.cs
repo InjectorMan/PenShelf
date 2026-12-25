@@ -69,7 +69,11 @@ public enum TransferError
 public sealed record PenFileRef(string FileName, string Title, long? Size = null);
 
 /// <summary>A prepared sound on this computer and where it belongs on the pen (see <c>PenSounds</c>).</summary>
-public sealed record SoundFile(string LocalPath, string PenPath);
+public sealed record SoundFile(string LocalPath, string PenPath)
+{
+    /// <summary>It was recorded with the microphone and exists nowhere else.</summary>
+    public bool IsOnlyCopy { get; init; }
+}
 
 /// <summary>One request for the pen: upload or update a book or a sound, delete a file, or restore a backup.</summary>
 public sealed class TransferJob
