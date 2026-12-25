@@ -41,7 +41,7 @@ public static class ProblemReport
             sb.AppendLine(CultureInfo.InvariantCulture, $"== Log (last {lines.Count} lines) ==");
             foreach (var line in lines) sb.AppendLine(line);
         }
-        return Redact(sb.ToString(), userProfile ?? DefaultUserProfile());
+        return Redact(sb.ToString(), userProfile ?? UserProfile);
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public static class ProblemReport
         CultureInfo? culture = null)
     {
         culture ??= Loc.Culture;
-        var profile = userProfile ?? DefaultUserProfile();
+        var profile = userProfile ?? UserProfile;
         var title = error is null
             ? ""
             : Redact($"Crash: {error.GetType().Name}: {FirstLine(error.Message)}", profile);
@@ -133,8 +133,7 @@ public static class ProblemReport
         return text.Replace(other, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string DefaultUserProfile() =>
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    public static string UserProfile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     private static string FirstLine(string text)
     {

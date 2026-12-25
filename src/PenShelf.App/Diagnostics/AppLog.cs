@@ -42,7 +42,7 @@ public static class AppLog
             .MinimumLevel.Is(args.Contains("--verbose") ? LogEventLevel.Debug : LogEventLevel.Information)
             .MinimumLevel.Override("System.Net.Http", LogEventLevel.Warning)
             .WriteTo.File(
-                new PrivateNames.Formatter(new MessageTemplateTextFormatter(OutputTemplate)),
+                new PrivateNames.Formatter(new MessageTemplateTextFormatter(OutputTemplate), ProblemReport.UserProfile),
                 Path.Combine(dir, FilePrefix + ".log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7,

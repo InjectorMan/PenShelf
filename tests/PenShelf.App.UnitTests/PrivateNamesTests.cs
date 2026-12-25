@@ -50,15 +50,17 @@ public sealed class PrivateNamesTests
     [Fact]
     public void TheLog_HidesThemInErrorsToo()
     {
-        var error = new IOException("Copy failed", new FileNotFoundException("Could not find file '/Users/jana/Anežka/pes.m4a'."));
+        var error = new IOException("Access to '/Users/jana/Library/PenShelf/backups' is denied", new FileNotFoundException("Could not find file '/Users/jana/Anežka/pes.m4a'."));
         var entry = new LogEvent(DateTimeOffset.Now, LogEventLevel.Warning, error, new MessageTemplateParser().Parse("A sound could not be made"), []);
         using var log = new StringWriter();
 
-        new PrivateNames.Formatter(new MessageTemplateTextFormatter(AppLog.OutputTemplate)).Format(entry, log);
+        new PrivateNames.Formatter(new MessageTemplateTextFormatter(AppLog.OutputTemplate), "/Users/jana").Format(entry, log);
 
         Assert.Contains("A sound could not be made", log.ToString());
         Assert.Contains("FileNotFoundException: Could not find file '(hidden).m4a'.", log.ToString());
+        Assert.Contains("Access to '%USERPROFILE%/Library/PenShelf/backups' is denied", log.ToString());
         Assert.DoesNotContain("Anežka", log.ToString());
+        Assert.DoesNotContain("jana", log.ToString());
     }
 
     [Fact]

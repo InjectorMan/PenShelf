@@ -46,6 +46,7 @@
   <data name="UploadChecking" xml:space="preserve"><value>Sprawdzanie zawartości pióra…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Brak w piórze</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starsza w piórze</value></data>
+  <data name="BadgeMaybeOlderOnPen" xml:space="preserve"><value>Być może starsza w piórze</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>W piórze</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>W kolejce</value></data>
   <data name="BadgeTransferring" xml:space="preserve"><value>Trwa wgrywanie</value></data>

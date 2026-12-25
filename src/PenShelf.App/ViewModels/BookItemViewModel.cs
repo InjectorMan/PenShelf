@@ -88,7 +88,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
     public string? PenBadgeText => _uploadTarget.Check(Book) switch
     {
         UploadAvailability.Ready => Loc.Get("BadgeNotOnPen"),
-        UploadAvailability.OlderOnPen => Loc.Get("BadgeOlderOnPen"),
+        UploadAvailability.OlderOnPen => Loc.Get(CanReplaceOlder ? "BadgeOlderOnPen" : "BadgeMaybeOlderOnPen"),
         UploadAvailability.AlreadyOnPen => Loc.Get("BadgeOnPen"),
         UploadAvailability.Queued or UploadAvailability.Removing => Loc.Get("BadgeQueued"),
         _ => null,

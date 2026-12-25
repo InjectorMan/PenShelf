@@ -46,6 +46,7 @@
   <data name="UploadChecking" xml:space="preserve"><value>Zjišťuji obsah tužky…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Není v tužce</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starší v tužce</value></data>
+  <data name="BadgeMaybeOlderOnPen" xml:space="preserve"><value>Možná starší v tužce</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>V tužce</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>Ve frontě</value></data>
   <data name="BadgeTransferring" xml:space="preserve"><value>Nahrává se</value></data>

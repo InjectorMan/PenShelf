@@ -46,6 +46,7 @@
   <data name="UploadChecking" xml:space="preserve"><value>Checking pen content…</value></data>
   <data name="BadgeNotOnPen" xml:space="preserve"><value>Not on pen</value></data>
   <data name="BadgeOlderOnPen" xml:space="preserve"><value>Older on pen</value></data>
+  <data name="BadgeMaybeOlderOnPen" xml:space="preserve"><value>Maybe older on pen</value></data>
   <data name="BadgeOnPen" xml:space="preserve"><value>On pen</value></data>
   <data name="BadgeQueued" xml:space="preserve"><value>Queued</value></data>
   <data name="BadgeTransferring" xml:space="preserve"><value>Uploading</value></data>

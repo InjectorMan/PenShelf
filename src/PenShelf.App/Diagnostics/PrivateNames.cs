@@ -50,14 +50,14 @@ public static partial class PrivateNames
         return DiskOfUser().Replace(text, Hidden);
     }
 
-    /// <summary>Writes the lines of the log without those names, wherever in a message or an error they are.</summary>
-    public sealed class Formatter(ITextFormatter inner) : ITextFormatter
+    /// <summary>Writes the lines of the log without those names and that of the user, wherever in a message or an error they are.</summary>
+    public sealed class Formatter(ITextFormatter inner, string userProfile) : ITextFormatter
     {
         public void Format(LogEvent logEvent, TextWriter output)
         {
             using var line = new StringWriter();
             inner.Format(logEvent, line);
-            output.Write(Hide(line.ToString()));
+            output.Write(ProblemReport.Redact(line.ToString(), userProfile));
         }
     }
 }

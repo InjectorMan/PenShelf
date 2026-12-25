@@ -444,7 +444,7 @@ public sealed class LibraryTests
         var card = ui.CatalogRow(Zverolekar);
         Assert.False(ui.HasButton("Aktualizovat vše"));
         Assert.Equal("Nahrát do tužky: " + Zverolekar, AutomationProperties.GetName(ui.ButtonWithText("Nahrát", card)));
-        Assert.EndsWith(", Starší v tužce", Book(ui, Zverolekar).AccessibleName);
+        Assert.EndsWith(", Možná starší v tužce", Book(ui, Zverolekar).AccessibleName);
         ui.Screenshot("card");
 
         ui.Click(ui.ButtonWithText("Nahrát", card));
