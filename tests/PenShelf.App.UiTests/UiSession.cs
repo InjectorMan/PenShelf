@@ -50,6 +50,7 @@ public sealed class UiSession : IAsyncDisposable
                 UrlLauncher = Launcher,
                 Shell = Shell,
                 Time = time ?? TimeProvider.System,
+                Writer = Writer,
                 Updater = Updater,
                 Ejector = ejector,
                 Sounds = sounds ? SoundTools : null,
@@ -69,6 +70,7 @@ public sealed class UiSession : IAsyncDisposable
     public FakeDriveProvider Drives { get; } = new();
     public RecordingUrlLauncher Launcher { get; } = new();
     public RecordingShell Shell { get; } = new();
+    public FakePenWriter Writer { get; } = new();
     public FakeUpdater Updater { get; }
     public FakeSoundTools SoundTools { get; } = new();
     public FakeSoundRecorder Microphone { get; } = new();

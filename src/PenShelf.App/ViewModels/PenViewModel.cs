@@ -151,11 +151,20 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         foreach (var file in files) _transfers.EnqueueDelete(pen, new PenFileRef(file.Name, book.Title), file.Size);
     }
 
-    /// <summary>Books a transfer is about, as far as the shown pen knows.</summary>
-    public IReadOnlyCollection<string> BookKeysOf(TransferJob? job) => job switch
+    /// <summary>The transfers of the shown pen by the books they are about; several books may share one file.</summary>
+    public IReadOnlyDictionary<string, TransferProgress> ByBook(IReadOnlyList<TransferProgress> transfers)
+    {
+        var books = new Dictionary<string, TransferProgress>(StringComparer.Ordinal);
+        foreach (var transfer in transfers.Where(t => t.Job.Pen.Root == SelectedPen?.Root))
+            foreach (var key in BookKeysOf(transfer.Job))
+                books.TryAdd(key, transfer);
+        return books;
+    }
+
+    private IReadOnlyCollection<string> BookKeysOf(TransferJob job) => job switch
     {
         { Book: { } book } => [book.Key],
-        { Target: { } target } when job.Pen.Root == SelectedPen?.Root => FileNamed(target.FileName)?.CurrentBookKeys ?? [],
+        { Target: { } target } => FileNamed(target.FileName)?.CurrentBookKeys ?? [],
         _ => [],
     };
 
@@ -321,19 +330,19 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _ejector is not null && SelectedPen is not null && State == PenPanelState.Loaded && !IsEjecting
         && _transfers.Pending.All(_canceled.Contains);
 
-    /// <summary>Shows the running update or deletion on the row of its file.</summary>
-    public void ShowProgress(TransferJob? job, double percent, string text)
+    /// <summary>Shows the updates and deletions on the rows of their files.</summary>
+    public void ShowProgress(IReadOnlyList<TransferProgress> transfers)
     {
-        var shown = job?.Pen.Root == SelectedPen?.Root ? job : null;
+        var shown = transfers.Where(t => t.Job.Pen.Root == SelectedPen?.Root).ToList();
         foreach (var row in _allFiles)
         {
-            var isIts = shown switch
+            var its = shown.Find(t => t.Job switch
             {
                 { Book: { } book } => row.OlderBook?.Key == book.Key,
                 { Target: { } target } => string.Equals(row.File.Name, target.FileName, StringComparison.OrdinalIgnoreCase),
                 _ => false,
-            };
-            row.ShowProgress(isIts ? text : null, percent);
+            });
+            row.ShowProgress(its?.Text, its?.Percent ?? 0);
         }
     }
 

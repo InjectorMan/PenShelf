@@ -11,6 +11,13 @@ public sealed partial class QueuedTransferViewModel(TransferJob job, CanceledJob
     public TransferJob Job { get; } = job;
     public string Title => Job.Title;
 
+    /// <summary>How far the download is, when it has begun before the pen is free; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    public partial string? Note { get; set; }
+
+    public bool HasNote => Note is not null;
+
     /// <summary>Name of the cancel button for screen readers.</summary>
     public string CancelName => Loc.Format("A11yCancelQueued", Title);
 

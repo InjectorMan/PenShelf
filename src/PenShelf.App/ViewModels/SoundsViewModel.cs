@@ -243,11 +243,14 @@ public sealed partial class SoundsViewModel : ObservableObject
     }
 
     /// <summary>Shows the running transfer on its sticker or song.</summary>
-    public void ShowProgress(TransferJob? job, string text)
+    public void ShowProgress(IReadOnlyList<TransferProgress> transfers)
     {
-        if (job is null || PathOf(job) is not { } path || job.Pen.Root != _pen.SelectedPen?.Root) return;
-        var item = Stickers.Concat(Music).FirstOrDefault(i => string.Equals(PathOf(i), path, StringComparison.OrdinalIgnoreCase));
-        if (item is not null) item.BusyText = text;
+        foreach (var (job, _, text) in transfers.Where(t => t.Job.Pen.Root == _pen.SelectedPen?.Root))
+        {
+            if (PathOf(job) is not { } path) continue;
+            var item = Stickers.Concat(Music).FirstOrDefault(i => string.Equals(PathOf(i), path, StringComparison.OrdinalIgnoreCase));
+            if (item is not null) item.BusyText = text;
+        }
     }
 
     /// <summary>The name is on the pen; the old one must not come back for the moment before the pen is read again.</summary>

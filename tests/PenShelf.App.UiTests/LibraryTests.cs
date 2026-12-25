@@ -522,6 +522,51 @@ public sealed class LibraryTests
         Assert.StartsWith("Stahuji", ui.Host.MainViewModel.Transfers.PhaseText);
     }
 
+    [AvaloniaFact]
+    public async Task TheNextBook_IsDownloadedWhileThePenIsBusy_AndItsCardSaysSo()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheNextBook_IsDownloadedWhileThePenIsBusy_AndItsCardSaysSo));
+        var pen = ui.NewPen("pen").WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        var (written, downloaded) = (new TaskCompletionSource(), new TaskCompletionSource());
+        ui.Writer.Delayed["doprava_1001.bnl"] = written.Task;
+        var url = ui.Catalog.Book(Zverolekar).Files[0].Url;
+        ui.Server.Delayed[url] = downloaded.Task;
+
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(Doprava)));
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+
+        await ui.WaitUntil(() => Book(ui, Doprava).ProgressText.StartsWith("Nahrávám", StringComparison.Ordinal)
+            && Book(ui, Zverolekar) is { IsTransferring: true, ProgressText: "Stahuji 0 %" }, "one is written, the next downloaded");
+        Assert.Equal("Ve frontě", ui.CatalogBadge(VelkaKnihaHer)); // only one ahead
+        ui.Click(Named(ui, "QueueToggle"));
+        await ui.WaitUntil(() => ui.ShowsText("+2 ve frontě") && Notes(ui).SequenceEqual(["Stahuji 0 %"]), "told in the queue too");
+        ui.Screenshot("downloading");
+
+        downloaded.SetResult();
+        await ui.WaitUntil(() => Book(ui, Zverolekar) is { ProgressText: "Staženo", Progress: 100 }, "it is here");
+        Assert.Equal(["Staženo"], Notes(ui));
+        Assert.Equal("Staženo", ((PenFileViewModel)ui.PenRow("Zverolekar.bnl").DataContext!).ProgressText);
+        ui.Show(AppPage.Library);
+        ui.Screenshot("downloaded");
+        Assert.Equal("Ve frontě", ui.CatalogBadge(VelkaKnihaHer));
+
+        // The last one goes ahead instead when the next one is canceled, and the card of that is free again.
+        ui.Click(CancelOn(ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => Book(ui, VelkaKnihaHer).ProgressText == "Staženo", "another one is here");
+        Assert.Equal("Starší v tužce", ui.CatalogBadge(Zverolekar));
+
+        written.SetResult();
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.Equal(1, ui.Server.Requests.Count(r => r == ui.Catalog.Book(VelkaKnihaHer).Files[0].Url));
+    }
+
+    private static List<string> Notes(UiSession ui) =>
+        ui.Visible<TextBlock>().Where(t => t.Name == "NoteText").Select(t => t.Text!).ToList();
+
     private static int Edges(TransferCard stack) =>
         stack.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("stacked") && b.IsEffectivelyVisible);
 

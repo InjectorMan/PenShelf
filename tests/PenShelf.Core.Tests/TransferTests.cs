@@ -303,6 +303,8 @@ public sealed class TransferTests : IDisposable
 
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) =>
             throw new NotSupportedException();
+
+        public long? FreeSpace(string penRoot) => null;
     }
 
     private static Book BookOf(string id) => new()

@@ -93,6 +93,11 @@ public sealed class TransferJob
     }
 
     public TransferState State { get; internal set; } = TransferState.Queued;
+    /// <summary>
+    /// The job still waits, but its book is being downloaded or is here already: <see cref="PhaseBytes"/> of
+    /// <see cref="TotalBytes"/> say how much of it.
+    /// </summary>
+    public bool IsAhead { get => field && State == TransferState.Queued; internal set; }
     /// <summary>Bytes done in the current phase out of <see cref="TotalBytes"/>.</summary>
     public long PhaseBytes { get; internal set; }
     /// <summary>Size of the current phase.</summary>
@@ -104,6 +109,8 @@ public sealed class TransferJob
 
     public bool IsFinished => State is TransferState.Done or TransferState.Failed or TransferState.Canceled;
     public bool IsRunning => !IsFinished && State != TransferState.Queued;
+    /// <summary>Its turn is still to come, and nobody has canceled it.</summary>
+    internal bool IsWaiting => State == TransferState.Queued && !_cts.IsCancellationRequested;
 
     /// <summary>A finished delete or update that removed files from the pen; restoring the backups reverts it.</summary>
     public bool CanUndo => State == TransferState.Done && Kind != TransferKind.Restore && Backups.Count > 0;
@@ -137,7 +144,9 @@ public sealed class TransferJob
 
 /// <summary>
 /// Runs pen jobs strictly one after another: neither the pen (slow USB flash) nor the download server
-/// should be hit by parallel transfers, and a delete must never race an upload of the same file.
+/// should be hit by parallel transfers, and a delete must never race an upload of the same file. While a job works with
+/// the pen, the next book is already being downloaded, so that the pen does not wait for it later; see
+/// <see cref="DownloadAhead"/>.
 /// </summary>
 public sealed class TransferQueue : IAsyncDisposable
 {
@@ -149,6 +158,10 @@ public sealed class TransferQueue : IAsyncDisposable
     private readonly Lock _lock = new();
     private readonly Task _worker;
     private readonly ILogger _log;
+    /// <summary>The running job is done with downloading, if it had to at all.</summary>
+    private bool _lineIsFree;
+    /// <summary>The last job whose book was downloaded before its turn, and the end of that work.</summary>
+    private (TransferJob Job, Task Work)? _ahead;
 
     /// <param name="backups">Required for deleting, updating and restoring; plain uploads work without it.</param>
     public TransferQueue(IBookDownloader downloader, IPenFileWriter writer, BackupStore? backups = null,
@@ -161,8 +174,13 @@ public sealed class TransferQueue : IAsyncDisposable
         _worker = Task.Run(RunAsync);
     }
 
-    /// <summary>Raised on the worker thread whenever a job changes state or progress.</summary>
+    /// <summary>Raised on a worker thread whenever a job changes state or progress.</summary>
     public event EventHandler<TransferJob>? JobChanged;
+
+    /// <summary>
+    /// Raised on another worker thread while the book of a waiting job is downloaded (<see cref="TransferJob.IsAhead"/>).
+    /// </summary>
+    public event EventHandler<TransferJob>? AheadChanged;
 
     /// <summary>Queued and running jobs, in order.</summary>
     public IReadOnlyList<TransferJob> Pending
@@ -256,12 +274,14 @@ public sealed class TransferQueue : IAsyncDisposable
         // Announce the queued job before the worker can pick it up, so observers see the states in order.
         JobChanged?.Invoke(this, job);
         _channel.Writer.TryWrite(job);
+        DownloadAhead();
         return job;
     }
 
     public void CancelAll()
     {
-        foreach (var job in Pending) job.Cancel();
+        // The last one first: otherwise the next one would start for the moment before it is canceled too.
+        foreach (var job in Pending.Reverse()) job.Cancel();
     }
 
     private async Task RunAsync()
@@ -269,9 +289,62 @@ public sealed class TransferQueue : IAsyncDisposable
         await foreach (var job in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
         {
             await ProcessAsync(job).ConfigureAwait(false);
-            lock (_lock) _pending.Remove(job);
+            lock (_lock)
+            {
+                _pending.Remove(job);
+                _lineIsFree = false;
+            }
             JobChanged?.Invoke(this, job);
         }
+    }
+
+    /// <summary>
+    /// Starts downloading the next book when the running job only needs the pen from now on. Always just one book, and
+    /// never two downloads at the same time. What goes wrong here is not told: the job tries again when its turn comes.
+    /// </summary>
+    private void DownloadAhead()
+    {
+        lock (_lock)
+        {
+            if (!_lineIsFree || _ahead is { Job.IsWaiting: true }) return;
+            if (_pending.Find(j => j.Kind == TransferKind.Upload && j.IsWaiting) is not { } next) return;
+            // One that was canceled may need a moment to end.
+            var before = _ahead?.Work ?? Task.CompletedTask;
+            _ahead = (next, Task.Run(() => DownloadAheadAsync(next, before)));
+            next.Token.Register(DownloadAhead); // canceled: another one can take its place
+        }
+    }
+
+    private async Task DownloadAheadAsync(TransferJob job, Task before)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        try
+        {
+            job.Token.ThrowIfCancellationRequested();
+            job.IsAhead = true;
+            AheadChanged?.Invoke(this, job);
+            await GetFilesAsync(job, bytes =>
+            {
+                job.PhaseBytes = bytes;
+                // Its turn may have come meanwhile.
+                (job.State == TransferState.Queued ? AheadChanged : JobChanged)?.Invoke(this, job);
+            }, job.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            job.IsAhead = false;
+            job.PhaseBytes = 0;
+            if (!job.Token.IsCancellationRequested)
+                _log.LogWarning(ex, "{Title} could not be downloaded ahead; trying again later", job.Title);
+            AheadChanged?.Invoke(this, job);
+        }
+    }
+
+    /// <summary>The job works only with the pen from now on.</summary>
+    private void UsePen()
+    {
+        lock (_lock) _lineIsFree = true;
+        DownloadAhead();
     }
 
     private async Task ProcessAsync(TransferJob job)
@@ -280,6 +353,7 @@ public sealed class TransferQueue : IAsyncDisposable
         try
         {
             ct.ThrowIfCancellationRequested();
+            if (job.Kind != TransferKind.Upload) UsePen();
             switch (job.Kind)
             {
                 case TransferKind.Upload:
@@ -339,26 +413,32 @@ public sealed class TransferQueue : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes the new version first and removes the older files only after it is verified, so a failure leaves the
-    /// old version on the pen. When the new file has the same name as an old one, or the pen has no room for both,
-    /// the old files are backed up and removed first and restored if the write fails.
+    /// Downloads the whole book before it touches the pen. Then it writes the new version first and removes the older
+    /// files only after it is verified, so a failure leaves the old version on the pen. When the new file has the same
+    /// name as an old one, or the pen has no room for both, the old files are backed up and removed first and restored
+    /// if the write fails.
     /// </summary>
     private async Task UploadAsync(TransferJob job, CancellationToken ct)
     {
         var newNames = job.Book!.Files.Select(f => f.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        CheckRoom(job);
+        var files = await DownloadAsync(job, ct).ConfigureAwait(false);
+        UsePen();
+
+        Task Write(TransferJob j, CancellationToken token) => WriteBookAsync(j, files, token);
         if (job.Replaces.Any(r => newNames.Contains(r.FileName)))
         {
-            await ReplaceOldFirstAsync(job, WriteBookAsync, ct).ConfigureAwait(false);
+            await ReplaceOldFirstAsync(job, Write, ct).ConfigureAwait(false);
             return;
         }
 
         try
         {
-            await WriteBookAsync(job, ct).ConfigureAwait(false);
+            await Write(job, ct).ConfigureAwait(false);
         }
         catch (InsufficientSpaceException e) when (e.OnPen && job.Replaces.Count > 0)
         {
-            await ReplaceOldFirstAsync(job, WriteBookAsync, ct).ConfigureAwait(false);
+            await ReplaceOldFirstAsync(job, Write, ct).ConfigureAwait(false);
             return;
         }
 
@@ -421,20 +501,64 @@ public sealed class TransferQueue : IAsyncDisposable
         job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
     }
 
-    private async Task WriteBookAsync(TransferJob job, CancellationToken ct)
+    /// <summary>
+    /// A book the pen has no room for, not even without the versions it replaces, is not worth downloading. A file that is
+    /// there already needs no room; whether it is the right one is up to the writer.
+    /// </summary>
+    private void CheckRoom(TransferJob job)
     {
-        var written = false;
+        var pen = job.Pen.Root;
+        var replaced = job.Replaces.Select(r => r.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var size = job.Book!.Files
+            .Where(f => replaced.Contains(f.FileName) || !File.Exists(Path.Combine(pen, f.FileName)))
+            .Sum(f => f.Size ?? 0);
+        if (size == 0 || _writer.FreeSpace(pen) is not { } free) return;
+        var needed = size + PenWriter.SpaceReserve;
+        var freed = replaced.Sum(name => SizeOnPen(pen, name));
+        if (free < needed - freed)
+            throw new InsufficientSpaceException("Not enough space on the pen.", needed, free + freed, onPen: true);
+    }
+
+    /// <summary>Gets the book to this computer; most often it has been downloaded ahead, at least a part of it.</summary>
+    private async Task<IReadOnlyList<string>> DownloadAsync(TransferJob job, CancellationToken ct)
+    {
+        Task ahead;
+        lock (_lock) ahead = _ahead?.Work ?? Task.CompletedTask;
+        Set(job, TransferState.Downloading, job.PhaseBytes, job.Book!.TotalSize);
+        await ahead.WaitAsync(ct).ConfigureAwait(false);
+        return await GetFilesAsync(job, ReportTo(job), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Local copies of the files of the book, in its order.</summary>
+    private async Task<IReadOnlyList<string>> GetFilesAsync(TransferJob job, Action<long> report, CancellationToken ct)
+    {
+        var files = new List<string>();
+        long before = 0;
         foreach (var file in job.Book!.Files)
         {
             ct.ThrowIfCancellationRequested();
+            var done = before;
+            files.Add(await _downloader.GetAsync(file, new SyncProgress(bytes => report(done + bytes)), ct).ConfigureAwait(false));
+            before += file.Size ?? 0;
+        }
+        return files;
+    }
 
-            Set(job, TransferState.Downloading, 0, job.Book.TotalSize);
-            var local = await _downloader.GetAsync(file, Progress(job), ct).ConfigureAwait(false);
-
-            Set(job, TransferState.Copying, 0);
-            var outcome = await _writer.WriteAsync(job.Pen.Root, local, file.FileName, Progress(job),
+    private async Task WriteBookAsync(TransferJob job, IReadOnlyList<string> files, CancellationToken ct)
+    {
+        var written = false;
+        var report = ReportTo(job);
+        long before = 0;
+        foreach (var (file, local) in job.Book!.Files.Zip(files))
+        {
+            ct.ThrowIfCancellationRequested();
+            var done = before;
+            Set(job, TransferState.Copying, done, job.Book.TotalSize);
+            var outcome = await _writer.WriteAsync(job.Pen.Root, local, file.FileName,
+                new SyncProgress(bytes => report(done + bytes)),
                 () => Set(job, TransferState.Verifying, job.PhaseBytes), ct).ConfigureAwait(false);
             written |= outcome == WriteOutcome.Written;
+            before += file.Size ?? 0;
         }
         job.AlreadyPresent = !written;
     }
@@ -488,17 +612,22 @@ public sealed class TransferQueue : IAsyncDisposable
     }
 
     // Synchronous progress (no SynchronizationContext capture): reported straight from the worker thread.
-    private SyncProgress Progress(TransferJob job) => new(bytes =>
+    private SyncProgress Progress(TransferJob job) => new(ReportTo(job));
+
+    private Action<long> ReportTo(TransferJob job) => bytes =>
     {
         job.PhaseBytes = bytes;
         JobChanged?.Invoke(this, job);
-    });
+    };
 
     public async ValueTask DisposeAsync()
     {
         CancelAll();
         _channel.Writer.TryComplete();
         await _worker.ConfigureAwait(false);
+        Task ahead;
+        lock (_lock) ahead = _ahead?.Work ?? Task.CompletedTask;
+        await ahead.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     private sealed class SyncProgress(Action<long> report) : IProgress<long>

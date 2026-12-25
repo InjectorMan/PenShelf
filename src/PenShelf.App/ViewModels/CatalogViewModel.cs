@@ -169,17 +169,15 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private List<BookItemViewModel> _transferring = [];
 
-    /// <summary>
-    /// Shows the running transfer on the cards of its books (several when they share the file); none when nothing runs.
-    /// </summary>
-    public void ShowProgress(IReadOnlyCollection<string> bookKeys, double percent, string text)
+    /// <summary>Shows the transfers on the cards of their books, by <see cref="Book.Key"/>; the other cards show none.</summary>
+    public void ShowProgress(IReadOnlyDictionary<string, TransferProgress> books)
     {
-        if (!_transferring.Select(b => b.Book.Key).ToHashSet().SetEquals(bookKeys))
+        if (!_transferring.Select(b => b.Book.Key).ToHashSet().SetEquals(books.Keys))
         {
-            foreach (var before in _transferring) before.HideProgress();
-            _transferring = _all.Where(b => bookKeys.Contains(b.Book.Key)).ToList();
+            foreach (var before in _transferring.Where(b => !books.ContainsKey(b.Book.Key))) before.HideProgress();
+            _transferring = _all.Where(b => books.ContainsKey(b.Book.Key)).ToList();
         }
-        foreach (var row in _transferring) row.ShowProgress(percent, text);
+        foreach (var row in _transferring) row.ShowProgress(books[row.Book.Key].Percent, books[row.Book.Key].Text);
     }
 
     /// <summary>The catalog currently shown, or null before its first successful load.</summary>

@@ -518,6 +518,8 @@ public sealed class SoundTests : IDisposable
             throw new ChecksumMismatchException("broken");
 
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => inner.DeleteAsync(penRoot, fileName, ct);
+
+        public long? FreeSpace(string penRoot) => inner.FreeSpace(penRoot);
     }
 
     private static async Task<TransferJob> FinishAsync(TransferJob? job)

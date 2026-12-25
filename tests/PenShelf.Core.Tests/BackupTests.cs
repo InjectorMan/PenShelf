@@ -246,9 +246,11 @@ public sealed class BackupTests : IDisposable
     private sealed class LocalDownloader(string dir, Dictionary<string, byte[]> files) : IBookDownloader
     {
         public bool Fail { get; set; }
+        public int Downloads { get; private set; }
 
         public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct)
         {
+            Downloads++;
             if (Fail) throw new DownloadFailedException("offline");
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, Guid.NewGuid().ToString("N"));
@@ -367,15 +369,48 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_SameName_WriteFails_RestoresOldVersion()
+    public async Task Update_SameName_DownloadFails_NothingHappensOnThePen()
     {
         var oldData = Data(1);
-        OnPen("kniha.bnl", oldData);
+        var path = OnPen("kniha.bnl", oldData);
+        var written = File.GetLastWriteTimeUtc(path);
         var (queue, store, downloader) = Queue(new() { ["kniha.bnl"] = Data(2) });
         await using var _q = queue;
         downloader.Fail = true;
 
         var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", Data(2)), _drive,
+            [new PenFileRef("kniha.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferError.Download, job.Error);
+        Assert.Equal((written, oldData.Length), (File.GetLastWriteTimeUtc(path), new FileInfo(path).Length));
+        Assert.Empty(store.List()); // the old version was not even touched
+    }
+
+    /// <summary>The new version does not get onto the pen; everything else works.</summary>
+    private sealed class FailingWriter(byte[] fails) : IPenFileWriter
+    {
+        private readonly PenWriter _inner = new(_ => long.MaxValue);
+
+        public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+            Action? onVerifying, CancellationToken ct) => File.ReadAllBytes(sourcePath).SequenceEqual(fails)
+                ? throw new IOException("The device is not ready.")
+                : _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+
+        public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
+        public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => _inner.DeleteAsync(penRoot, fileName, ct);
+        public long? FreeSpace(string penRoot) => _inner.FreeSpace(penRoot);
+    }
+
+    [Fact]
+    public async Task Update_SameName_WriteFails_RestoresOldVersion()
+    {
+        var (oldData, newData) = (Data(1), Data(2));
+        OnPen("kniha.bnl", oldData);
+        var store = Store();
+        await using var queue = new TransferQueue(
+            new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = newData }), new FailingWriter(newData), store);
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive,
             [new PenFileRef("kniha.bnl", "Kniha")])!);
 
         Assert.Equal(TransferState.Failed, job.State);
@@ -384,13 +419,46 @@ public sealed class BackupTests : IDisposable
         Assert.False(job.CanUndo);
     }
 
+    [Theory]
+    [InlineData(99_999, false)] // not even without the old version
+    [InlineData(100_000, true)] // without the old version it does
+    public async Task ABookThatDoesNotFit_IsNotEvenDownloaded(long free, bool fits)
+    {
+        var (oldData, newData) = (Data(1, 100_000), Data(2, 200_000));
+        var oldPath = OnPen("kniha-v1.bnl", oldData);
+        var (queue, _, downloader) = Queue(new() { ["kniha-v2.bnl"] = newData },
+            _ => PenWriter.SpaceReserve + free + (File.Exists(oldPath) ? 0 : oldData.Length));
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", newData), _drive,
+            [new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+
+        Assert.Equal(fits ? TransferError.None : TransferError.NoSpaceOnPen, job.Error);
+        Assert.Equal(fits, downloader.Downloads > 0);
+        Assert.Equal(fits ? newData : oldData, File.ReadAllBytes(Assert.Single(Directory.GetFiles(_pen))));
+    }
+
+    [Fact]
+    public async Task ABookThatIsOnAFullPenAlready_IsNoError()
+    {
+        var data = Data(1);
+        OnPen("kniha.bnl", data);
+        var (queue, _, _) = Queue(new() { ["kniha.bnl"] = data }, _ => 0);
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", data), _drive)!);
+
+        Assert.Equal((TransferState.Done, true), (job.State, job.AlreadyPresent));
+    }
+
     [Fact]
     public async Task Update_NoRoomForBoth_RemovesOldFirst()
     {
         var newData = Data(2);
         var oldPath = OnPen("kniha-v1.bnl", Data(1));
         // The pen only has room for the new version once the old one is gone.
-        var (queue, _, _) = Queue(new() { ["kniha-v2.bnl"] = newData }, _ => File.Exists(oldPath) ? 0 : long.MaxValue);
+        var (queue, _, _) = Queue(new() { ["kniha-v2.bnl"] = newData },
+            _ => PenWriter.SpaceReserve + (File.Exists(oldPath) ? 0 : newData.Length));
         await using var _q = queue;
 
         var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", newData), _drive,

@@ -56,11 +56,11 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 - Reads are strictly sequential, because the pen hardware (ZC3306 controller) copes badly with parallel I/O and is slow (~5 MB/s).
 - `PenViewModel` keeps the matched sets per `_matchedRoot`. Until the shown pen is matched (also after switching the catalog), `Check()` answers `Checking`, which stops the catalog badges from flickering.
 
-**Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. The job kinds:
+**Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. While the running job works with the pen, the next upload that waits is already being downloaded (`DownloadAhead`): one book at a time, never next to another download. That job stays `Queued` with `IsAhead` set and is announced by `AheadChanged`, not by `JobChanged`; a failure is not told, the job tries again in its turn. The job kinds:
 
 | Kind | Steps |
 | --- | --- |
-| `Upload` | Download through `BookStore` (SHA-256 verified, cached by hash). Then `PenWriter` writes `<name>.part`, renames it and verifies the first and last 64 KiB. It never overwrites; a different file with the same name raises `NameConflict`. |
+| `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, renames it and verifies the first and last 64 KiB. It never overwrites; a different file with the same name raises `NameConflict`. |
 | `Upload` with `Replaces` (an update) | New version first, then back up and remove the old file. When the name is the same or there is no room for both, the old file goes first and is restored automatically if the write fails. |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
 | `Restore` | Writes a backup back to the pen. |

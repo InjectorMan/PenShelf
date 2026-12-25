@@ -26,6 +26,9 @@ public interface IPenFileWriter
 
     /// <summary>Removes such a file from the pen; one that is already gone is not an error.</summary>
     Task DeleteAsync(string penRoot, string fileName, CancellationToken ct);
+
+    /// <summary>Free space of the pen; null when it cannot be told.</summary>
+    long? FreeSpace(string penRoot);
 }
 
 /// <summary>
@@ -50,6 +53,8 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     /// <summary>What may be written, deleted and backed up: a book in the root or a sound in its place.</summary>
     public static bool IsSafePenPath(string path) => IsSafePenFileName(path) || PenSounds.IsSafePath(path);
+
+    public long? FreeSpace(string penRoot) => _freeSpace(penRoot);
 
     public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct) =>

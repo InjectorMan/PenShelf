@@ -10,6 +10,9 @@ using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.ViewModels;
 
+/// <summary>What the card or the row of a book says about its transfer.</summary>
+public sealed record TransferProgress(TransferJob Job, double Percent, string Text);
+
 /// <summary>
 /// The transfers: progress of the running one and the queue length (TransferCard in the sidebar) and the result of the
 /// last one (TransferBar over the page).
@@ -46,10 +49,16 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _queue.JobChanged += (_, job) =>
         {
             if (job.IsFinished) _finished.Enqueue(job);
-            // Progress arrives every few KB; coalesce into one UI refresh at a time.
-            if (Interlocked.Exchange(ref _refreshScheduled, 1) == 0)
-                Dispatcher.UIThread.Post(Refresh, DispatcherPriority.Background);
+            ScheduleRefresh();
         };
+        _queue.AheadChanged += (_, _) => ScheduleRefresh();
+    }
+
+    /// <summary>Progress arrives every few KB; coalesces it into one UI refresh at a time.</summary>
+    private void ScheduleRefresh()
+    {
+        if (Interlocked.Exchange(ref _refreshScheduled, 1) == 0)
+            Dispatcher.UIThread.Post(Refresh, DispatcherPriority.Background);
     }
 
     [ObservableProperty]
@@ -80,8 +89,11 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     public bool CanUndo => UndoJob is not null;
 
-    /// <summary>The running transfer and its progress, for the card and the row of the book; null when none runs.</summary>
-    public event Action<TransferJob?, double, string>? ProgressChanged;
+    /// <summary>
+    /// The transfers that are doing something, for the cards and the rows of the books: the running one, and the next
+    /// book when it is being downloaded or is here already.
+    /// </summary>
+    public event Action<IReadOnlyList<TransferProgress>>? ProgressChanged;
 
     public bool HasActive => ActiveTitle is not null;
     public bool HasQueue => QueuedCount > 0;
@@ -164,16 +176,23 @@ public sealed partial class TransferBarViewModel : ObservableObject
         UpdateQueue(pending.Where(j => j.State == TransferState.Queued && !_canceled.Contains(j)).ToList());
         OnPropertyChanged(nameof(QueueText));
 
+        var progress = new List<TransferProgress>();
+        foreach (var item in Queue)
+        {
+            item.Note = item.Job.IsAhead ? AheadText(item.Job) : null;
+            if (item.Note is { } note) progress.Add(new TransferProgress(item.Job, PercentOf(item.Job), note));
+        }
+
         if (_active is not { } job)
         {
             // Between two transfers the card stays: the next one starts in a moment.
             if (!HasQueue) ActiveTitle = null;
-            ProgressChanged?.Invoke(null, 0, "");
+            ProgressChanged?.Invoke(progress);
             return;
         }
 
         ActiveTitle = job.Title;
-        var percent = job.TotalBytes > 0 ? Math.Min(100, 100.0 * job.PhaseBytes / job.TotalBytes) : 0;
+        var percent = PercentOf(job);
         UpdateSpeed(job);
         IsIndeterminate = job.State is TransferState.Verifying or TransferState.Deleting;
         Percent = percent;
@@ -190,8 +209,16 @@ public sealed partial class TransferBarViewModel : ObservableObject
             _ => (Loc.Get("CardFinishing"), false),
         };
         PhaseText = char.ToUpper(phase[0], Loc.Culture) + phase[1..] + (withSpeed ? _speed : "");
-        ProgressChanged?.Invoke(job, percent, ShortPhase(job, (int)percent));
+        progress.Insert(0, new TransferProgress(job, percent, ShortPhase(job, (int)percent)));
+        ProgressChanged?.Invoke(progress);
     }
+
+    private static double PercentOf(TransferJob job) =>
+        job.TotalBytes > 0 ? Math.Min(100, 100.0 * job.PhaseBytes / job.TotalBytes) : 0;
+
+    /// <summary>The next book does not have to wait for the pen to be downloaded.</summary>
+    private static string AheadText(TransferJob job) => job.PhaseBytes < job.TotalBytes
+        ? Loc.Format("CardDownloading", (int)PercentOf(job)) : Loc.Get("CardDownloaded");
 
     /// <summary>The phase in one or two words, for the narrow card of a book.</summary>
     private static string ShortPhase(TransferJob job, int percent) => job.State switch

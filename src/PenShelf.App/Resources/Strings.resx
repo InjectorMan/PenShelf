@@ -174,6 +174,7 @@
   <data name="MenuZoomReset" xml:space="preserve"><value>Skutečná velikost</value></data>
   <data name="SearchShort" xml:space="preserve"><value>Hledat knížku</value></data>
   <data name="CardDownloading" xml:space="preserve"><value>Stahuji {0} %</value></data>
+  <data name="CardDownloaded" xml:space="preserve"><value>Staženo</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Nahrávám {0} %</value></data>
   <data name="CardBackingUp" xml:space="preserve"><value>Zálohuji {0} %</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Dokončuji…</value></data>

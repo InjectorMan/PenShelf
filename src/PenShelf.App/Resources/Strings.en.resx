@@ -174,6 +174,7 @@
   <data name="MenuZoomReset" xml:space="preserve"><value>Actual Size</value></data>
   <data name="SearchShort" xml:space="preserve"><value>Search books</value></data>
   <data name="CardDownloading" xml:space="preserve"><value>Downloading {0} %</value></data>
+  <data name="CardDownloaded" xml:space="preserve"><value>Downloaded</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Copying {0} %</value></data>
   <data name="CardBackingUp" xml:space="preserve"><value>Backing up {0} %</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Finishing…</value></data>

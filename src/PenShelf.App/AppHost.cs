@@ -45,6 +45,9 @@ public sealed record AppHostOptions(
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
+    /// <summary>Writes to the pen; tests make it wait or fail.</summary>
+    public IPenFileWriter Writer { get; init; } = new PenWriter();
+
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
 
@@ -97,7 +100,7 @@ public sealed class AppHost : IAsyncDisposable
         _shell = options.Shell ?? new TopLevelShell(mainWindow);
         Backups = new BackupStore(options.Paths, options.Time, logger: logs.CreateLogger<BackupStore>());
         _transfers = new TransferQueue(
-            new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), new PenWriter(), Backups,
+            new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), options.Writer, Backups,
             logs.CreateLogger<TransferQueue>());
 
         var settings = new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>());
@@ -124,11 +127,11 @@ public sealed class AppHost : IAsyncDisposable
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
         var transferBar = new TransferBarViewModel(_transfers, canceled);
-        transferBar.ProgressChanged += (job, percent, text) =>
+        transferBar.ProgressChanged += transfers =>
         {
-            Catalog.ShowProgress(Pen.BookKeysOf(job), percent, text);
-            Pen.ShowProgress(job, percent, text);
-            Sounds?.ShowProgress(job, text);
+            Catalog.ShowProgress(Pen.ByBook(transfers));
+            Pen.ShowProgress(transfers);
+            Sounds?.ShowProgress(transfers);
         };
         var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout,

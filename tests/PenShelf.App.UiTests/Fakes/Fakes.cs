@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using PenShelf.App.Services;
 using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.UiTests.Fakes;
 
@@ -75,6 +76,26 @@ public sealed class FakePen
     }
 
     public string PathOf(string name) => Path.Combine(Root, name);
+}
+
+/// <summary>Writes to the folder of a <see cref="FakePen"/>, and as slowly as the test wants.</summary>
+public sealed class FakePenWriter : IPenFileWriter
+{
+    private readonly PenWriter _inner = new();
+
+    /// <summary>Files that are written only once their task completes, by their name.</summary>
+    public ConcurrentDictionary<string, Task> Delayed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+        Action? onVerifying, CancellationToken ct)
+    {
+        if (Delayed.TryGetValue(fileName, out var ready)) await ready.WaitAsync(ct);
+        return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+    }
+
+    public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
+    public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => _inner.DeleteAsync(penRoot, fileName, ct);
+    public long? FreeSpace(string penRoot) => _inner.FreeSpace(penRoot);
 }
 
 /// <summary>Drive list the tests control: connecting and disconnecting pens without hardware.</summary>
