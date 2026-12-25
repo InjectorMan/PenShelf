@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     /// <summary>Panels and dialogs that have just been closed; the focus is on its way back from them.</summary>
     private int _returns;
     private Visual? _lastFocused;
+    /// <summary>The most the results have needed since the panel was opened.</summary>
+    private double _resultsHeight;
     private readonly WheelSteps _wheel = new(hasWholeNotches: !OperatingSystem.IsMacOS());
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
     private bool _usesKeyboard;
@@ -37,7 +39,7 @@ public partial class MainWindow : Window
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
         Results.PropertyChanged += (_, e) =>
         {
-            if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) OverlayRoom.ResultsHeight = Results.IsVisible ? Results.Bounds.Height : 0;
+            if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) PlaceOverlays();
         };
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
@@ -171,7 +173,7 @@ public partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ClientSizeProperty && _viewModel is not null) PlaceResults(); // the first size comes before the content
+        if (change.Property == ClientSizeProperty && _viewModel is not null) PlaceOverlays(); // the first size comes before the content
         if (change.Property == IsKeyboardFocusWithinProperty && change.NewValue is false
             || change.Property == IsActiveProperty && change.NewValue is true && _lastFocused is not null)
             AfterLayout(OnFocusGone);
@@ -230,18 +232,34 @@ public partial class MainWindow : Window
     {
         var zoom = _viewModel?.Zoom ?? 1.0;
         ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
-        PlaceResults();
+        PlaceOverlays();
     }
 
     /// <summary>
-    /// The results are in the middle of the page, next to the sidebar. When there is not enough room for them and a panel
-    /// covers the sidebar anyway, they may take that, too: on fewer lines they cover less of the panel.
+    /// The results are in the middle of the page, next to the sidebar. They take that, too, when there would be no room for
+    /// their text, or when a panel covers it anyway: on fewer lines they cover less.
+    /// <para>An open panel makes room for them. It must not move under the mouse: so it does that from the beginning, for a
+    /// result with one line, and keeps the room until it is closed. When the window is too small for both, the results wait.</para>
     /// </summary>
-    private void PlaceResults()
+    private void PlaceOverlays()
     {
-        var width = ClientSize.Width / (_viewModel?.Zoom ?? 1.0);
-        var isNarrow = width < Sidebar.Width + Results.MaxWidth;
-        Results.Margin = new Thickness(isNarrow && _overlay?.IsOpen == true ? 0 : Sidebar.Width, 0, 0, -6);
+        if (_viewModel is not { } vm || _overlay is not { } overlay) return;
+        var (width, height) = (ClientSize.Width / vm.Zoom, ClientSize.Height / vm.Zoom);
+        var isSmall = height < 450 || width < 500;
+        Classes.Set("small", isSmall);
+        OverlayRoom.PanelMargin = isSmall ? 8 : 24;
+
+        var page = width - Sidebar.Width;
+        var isWide = page < 400 || page < Results.MaxWidth && overlay.IsOpen;
+        Results.Margin = new Thickness(isWide ? 0 : Sidebar.Width, 0, 0, -6);
+
+        const double oneLine = 66;
+        _resultsHeight = overlay.HasPanel ? Math.Max(_resultsHeight, Results.VisibleHeight) : 0;
+        ResultsLayer.IsVisible = !overlay.HasPanel || OverlayRoom.IsEnough(height, _resultsHeight);
+        if (vm.Transfers.IsOutOfSight && ResultsLayer.IsVisible) Announcer.SayAgain(Results);
+        vm.Transfers.IsOutOfSight = !ResultsLayer.IsVisible;
+        var kept = ResultsLayer.IsVisible ? _resultsHeight : 0;
+        OverlayRoom.ResultsHeight = !overlay.HasPanel ? 0 : OverlayRoom.IsEnough(height, oneLine) ? Math.Max(kept, oneLine) : kept;
     }
 
     /// <summary>Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
@@ -262,7 +280,7 @@ public partial class MainWindow : Window
     private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_overlay is not { } overlay) return;
-        if (e.PropertyName == nameof(OverlayHost.IsOpen)) PlaceResults();
+        if (e.PropertyName is nameof(OverlayHost.IsOpen) or nameof(OverlayHost.Panel)) PlaceOverlays();
         switch (e.PropertyName)
         {
             case nameof(OverlayHost.Panel) when overlay.HasPanel:

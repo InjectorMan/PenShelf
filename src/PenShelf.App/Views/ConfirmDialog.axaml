@@ -14,7 +14,7 @@
           <TextBlock Text="{Binding Text}" Classes="secondary" TextWrapping="Wrap" LineHeight="20" />
         </StackPanel>
       </ScrollViewer>
-      <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,20,0,0">
+      <WrapPanel Grid.Row="1" ItemsAlignment="End" ItemSpacing="8" LineSpacing="8" Margin="0,20,0,0">
         <!-- The key is written on the button: in this window it saves reaching for the mouse. -->
         <!-- It gets the focus, so a screen reader reads the question with it. -->
         <Button Name="CancelButton" Classes="quiet" Command="{Binding CancelCommand}" IsDefault="True"
@@ -32,7 +32,7 @@
             <Border Classes="key"><TextBlock Text="{OnPlatform 'Ctrl+Enter', macOS='⌘↩'}" /></Border>
           </StackPanel>
         </Button>
-      </StackPanel>
+      </WrapPanel>
     </Grid>
   </Border>
 </UserControl>

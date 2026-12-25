@@ -40,6 +40,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
         private Func<HashSet<int>> _asked = () => [];
         /// <summary>An editor whose recording was sent, and the panel with the earlier recording behind it.</summary>
         private (SoundEditorViewModel Editor, object? Behind, HashSet<int> Recordings)? _sent;
+        /// <summary>The user is being asked whether to throw away the recording in that panel.</summary>
+        private (SoundEditorViewModel Editor, ConfirmDialogViewModel Question)? _throwsAway;
         private readonly List<TaskCompletionSource> _held = [];
         private readonly bool[] _isPlugged = [false, false];
         private int _lengths;
@@ -159,8 +161,9 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
                     Log("close the window");
                     return _ui.CloseWindow();
             }
-            if (Overlay.Dialog is { } dialog) await AnswerAsync(dialog);
-            else ClickInThePanel();
+            if (Overlay.Dialog is not { } dialog) ClickInThePanel();
+            else if (_random.Next(4) == 0) LetWritesGoOn(fails: true); // the user is still thinking
+            else await AnswerAsync(dialog);
             return false;
         }
 
@@ -268,18 +271,20 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
 
         private void ClickInTheEditor(SoundEditorViewModel editor)
         {
-            switch (_random.Next(12))
+            // Nothing else can be done while a song is being made.
+            switch (editor.IsSending && _random.Next(3) == 0 ? 0 : _random.Next(12))
             {
                 case 0:
                     var shown = RecordingsOf(editor);
                     _asked = () => shown;
                     Click("close the editor", editor.CancelCommand);
+                    _throwsAway = Overlay is { Dialog: { } question } && Overlay.Panel == editor ? (editor, question) : null;
                     break;
                 case 1 or 2 when editor.IsRecording: Click("record again", editor.RecordAgainCommand); break;
                 case 3:
                     var places = editor.Targets.Where(t => t.Number is not { } n || Numbers.Contains(n)).ToList();
                     if (!editor.CanEdit || places.Count == 0) break;
-                    editor.Target = places[_random.Next(places.Count)];
+                    editor.Target = _random.Next(3) == 0 ? places[0] : places[_random.Next(places.Count)]; // the songs are the first
                     Log($"to {editor.Target.Number}");
                     break;
                 case 4: editor.Title = "N" + _random.Next(100); break;
@@ -330,6 +335,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
 
         private async Task CheckAsync(string when)
         {
+            if (_throwsAway is { } asked && Overlay.Dialog == asked.Question && Overlay.Panel != asked.Editor)
+                Fail($"{when}: the recording went on although the user has not answered yet whether to throw it away");
             foreach (var id in RecordingsIn(Overlay.Panel)) _recordings.TryAdd(id, $"recorded before {when}");
             // Once it is on its way, the one behind it was not good enough. But "Cancel" may have led back to that one.
             if (_sent is { } sent && Overlay.Panel != sent.Editor)

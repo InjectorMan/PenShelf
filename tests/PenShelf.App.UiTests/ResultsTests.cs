@@ -394,12 +394,7 @@ public sealed class ResultsTests
         ui.Writer.Failing["Rec/Rec304.wav"] = new Core.Pen.PenUnavailableException("unplugged");
         await RecordAsync(ui, 304, "Babička");
         await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
-        Item(ui, 305).OpenCommand.Execute(null);
-        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
-        ui.Click(Named<Button>(ui, "RecordButton"));
-        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
-        ui.Click(Named<Button>(ui, "RecordButton"));
-        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+        await RecordAnotherAsync(ui, 305);
         (ui.Window.Width, ui.Window.Height) = (width, height);
         ui.Host.MainViewModel.Zoom = zoom;
         await ui.SettleAsync();
@@ -414,7 +409,167 @@ public sealed class ResultsTests
             AssertReachable(ui, ui.Dialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name));
     }
 
-    private static void AssertReachable(UiSession ui, Button button)
+    private static async Task RecordAnotherAsync(UiSession ui, int sticker)
+    {
+        Item(ui, sticker).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+    }
+
+    private static Rect Place(UiSession ui, Visual control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(ui.Window)!.Value);
+
+    /// <summary>A Full HD screen scaled to 200 %, and the smallest window there is.</summary>
+    [AvaloniaTheory]
+    [InlineData(944, 480, 2.0, "cs")]
+    [InlineData(944, 480, 2.0, "pl")]
+    [InlineData(1180, 648, 2.0, "pl")]
+    [InlineData(720, 480, 1.5, "pl")]
+    [InlineData(720, 480, 2.0, "cs")]
+    public async Task InASmallWindow_APanelGetsAllOfIt_AndTheFailureWaits(int width, int height, double zoom, string language)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(InASmallWindow_APanelGetsAllOfIt_AndTheFailureWaits)}-{width}-{zoom}-{language}", language);
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        ui.Writer.Failing["Rec/Rec304.wav"] = new Core.Pen.PenUnavailableException("unplugged");
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        await RecordAnotherAsync(ui, 305);
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        await ui.SettleAsync();
+        ui.Screenshot("panel");
+
+        foreach (var name in new[] { "UploadButton", "CancelButton", "AgainButton" }) AssertWhole(ui, Named<Button>(ui, name));
+        AssertWhole(ui, Named<TextBox>(ui, "TitleBox"));
+        Assert.DoesNotContain(ui.Visible<TextBlock>(), t => t.Name == "FailureText");
+        ui.Announced.Clear();
+
+        ui.Click(Named<Button>(ui, "CancelButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.SettleAsync();
+        ui.Screenshot("question");
+        foreach (var name in new[] { "ConfirmButton", "CancelButton" })
+            AssertWhole(ui, ui.Dialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name));
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "closed");
+        await ui.SettleAsync();
+        ui.Screenshot("page");
+        foreach (var name in new[] { "RetryButton", "DismissFailureButton" }) AssertWhole(ui, Named<Button>(ui, name));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Babička", StringComparison.Ordinal)), "it is read once it can be seen");
+    }
+
+    /// <summary>The microphone is on, and the button that turns it off must not go away.</summary>
+    [AvaloniaTheory]
+    [InlineData(944, 480, 2.0)]
+    [InlineData(1180, 688, 2.0)]
+    [InlineData(720, 480, 1.0)]
+    public async Task AFailureDuringARecording_LeavesTheStopButtonWithinReach(int width, int height, double zoom)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(AFailureDuringARecording_LeavesTheStopButtonWithinReach)}-{width}-{zoom}", "pl");
+        await ui.ConnectAsync(FirstPen(ui));
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen && ui.Host.Pen.Check(ui.Catalog.Book(Atlas)) == UploadAvailability.Ready, "sounds read");
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["atlas_sveta.bnl"] = writing.Task;
+        ui.Writer.Failing["atlas_sveta.bnl"] = new Core.Pen.PenUnavailableException("unplugged");
+        ui.Host.Pen.Upload(ui.Catalog.Book(Atlas));
+        Item(ui, 304).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        await ui.SettleAsync();
+        ((SoundRecorderViewModel)ui.Host.MainViewModel.Overlay.Panel!).ToggleCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        AssertReachable(ui, Named<Button>(ui, "RecordButton"));
+
+        writing.SetResult();
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        await ui.SettleAsync();
+        ui.Screenshot("failed");
+
+        AssertReachable(ui, Named<Button>(ui, "RecordButton"));
+    }
+
+    /// <summary>The user is restoring one backup after another, and the mouse is over the next button when a result comes.</summary>
+    [AvaloniaTheory]
+    [InlineData(1180, 800, 1.0)]
+    [InlineData(1100, 720, 1.0)]
+    [InlineData(1180, 800, 1.25)]
+    public async Task TheBackups_DoNotMove_WhenAResultComesAndGoes(int width, int height, double zoom)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(TheBackups_DoNotMove_WhenAResultComesAndGoes)}-{height}-{zoom}");
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        for (var i = 0; i < 12; i++)
+        {
+            var name = $"kniha{i:00}.bnl";
+            pen.WithFile(name, Bytes(name, 2_000 + i));
+            await ui.Host.Backups.CreateAsync(pen.Root, name, new BackupInfo($"Knížka {i:00}", "ALBI", BackupReason.Deleted), null, CancellationToken.None);
+            File.Delete(pen.PathOf(name));
+        }
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count > 3, "listed");
+        await ui.SettleAsync();
+        var frame = panel.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("dialog"));
+        var before = Place(ui, frame);
+
+        ui.Click(ui.ButtonWithText("Obnovit", ui.BackupRows()[0]));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.HasMessage && ui.Host.Pen.IsSettled, "restored");
+        await ui.SettleAsync();
+        ui.Screenshot("result");
+        Assert.Equal(before, Place(ui, frame));
+        Assert.True(before.Bottom < Place(ui, Named<Border>(ui, "Result")).Top, "the result is under the panel");
+
+        transfers.IsResultInUse = false;
+        transfers.HideMessage();
+        await ui.SettleAsync();
+        Assert.Equal(before, Place(ui, frame));
+    }
+
+    /// <summary>At 200 % there is more of the message than of the window; it must be readable and possible to close.</summary>
+    [AvaloniaTheory]
+    [InlineData("cs")]
+    [InlineData("pl")]
+    public async Task ResultsOnAPage_CanBeReadAndUsed_InEveryWindow(string language)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(ResultsOnAPage_CanBeReadAndUsed_InEveryWindow)}-{language}", language);
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        ui.Writer.Failing["Rec/Rec304.wav"] = new Core.Pen.PenUnavailableException("unplugged");
+        await RecordAsync(ui, 304, "Pohádka o Smolíčkovi a jeskyňkách, čte dědeček");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        ui.Show(AppPage.Library);
+        foreach (var (width, height, zoom) in new[] { (720, 480, 1.0), (720, 480, 1.25), (720, 480, 2.0), (944, 480, 2.0), (1008, 700, 2.0), (1180, 800, 1.75), (1180, 800, 2.0), (1366, 728, 2.0) })
+        {
+            (ui.Window.Width, ui.Window.Height) = (width, height);
+            ui.Host.MainViewModel.Zoom = zoom;
+            await ui.SettleAsync();
+            ui.Screenshot($"{width}x{height}-{zoom}");
+            foreach (var name in new[] { "RetryButton", "DismissFailureButton" }) AssertWhole(ui, Named<Button>(ui, name));
+            var text = Named<TextBlock>(ui, "FailureText");
+            Assert.True(text.Bounds.Width >= 180, $"{width}x{height} {zoom}: the text has only {text.Bounds.Width}");
+            Assert.True(new Rect(ui.Window.ClientSize).Contains(Place(ui, text)), $"{width}x{height} {zoom}: the text is at {Place(ui, text)}");
+        }
+    }
+
+    /// <summary>Nothing of it is cut off, neither its text.</summary>
+    private static void AssertWhole(UiSession ui, Control control)
+    {
+        AssertReachable(ui, control);
+        var needed = control.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
+            .Select(t => (t.Text, Needs: t.TextLayout.WidthIncludingTrailingWhitespace, Has: t.Bounds.Width)).FirstOrDefault(t => t.Needs > t.Has + 1);
+        Assert.True(needed.Text is null, $"'{needed.Text}' needs {needed.Needs} and has {needed.Has}");
+        var shown = control.GetTransformedBounds()!.Value;
+        var whole = shown.Bounds.TransformToAABB(shown.Transform);
+        Assert.True(shown.Clip.Inflate(1).Contains(whole), $"{control.Name} is at {whole}, but only {shown.Clip} can be seen");
+    }
+
+    private static void AssertReachable(UiSession ui, Control button)
     {
         var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), ui.Window)!.Value;
         var hit = ui.Window.InputHitTest(center) as Visual;

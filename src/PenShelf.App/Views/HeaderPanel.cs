@@ -7,7 +7,7 @@ namespace PenShelf.App.Views;
 /// A panel header: the first child is the heading, the others are actions aligned to the right. When they do not
 /// fit on one line (a narrow window, 200 % zoom, a language with long texts), the actions move below the heading
 /// and wrap onto as many right-aligned lines as needed, instead of squeezing the heading or being cut off at the
-/// panel edge.
+/// panel edge. The heading can also be a longer text with a few buttons, see <see cref="SmallestHeading"/>.
 /// </summary>
 public sealed class HeaderPanel : Panel
 {
@@ -17,7 +17,10 @@ public sealed class HeaderPanel : Panel
     public static readonly StyledProperty<double> RowSpacingProperty =
         AvaloniaProperty.Register<HeaderPanel, double>(nameof(RowSpacing), 4);
 
-    static HeaderPanel() => AffectsMeasure<HeaderPanel>(SpacingProperty, RowSpacingProperty);
+    public static readonly StyledProperty<double> SmallestHeadingProperty =
+        AvaloniaProperty.Register<HeaderPanel, double>(nameof(SmallestHeading), double.PositiveInfinity);
+
+    static HeaderPanel() => AffectsMeasure<HeaderPanel>(SpacingProperty, RowSpacingProperty, SmallestHeadingProperty);
 
     private List<List<Control>> _lines = [];
 
@@ -33,6 +36,13 @@ public sealed class HeaderPanel : Panel
     {
         get => GetValue(RowSpacingProperty);
         set => SetValue(RowSpacingProperty, value);
+    }
+
+    /// <summary>A heading that wraps onto more lines stays next to the actions as long as it gets this width there.</summary>
+    public double SmallestHeading
+    {
+        get => GetValue(SmallestHeadingProperty);
+        set => SetValue(SmallestHeadingProperty, value);
     }
 
     /// <summary>True when the actions are below the heading.</summary>
@@ -58,13 +68,14 @@ public sealed class HeaderPanel : Panel
         heading?.Measure(infinite);
         var headingWidth = heading?.DesiredSize.Width ?? 0;
         var gap = heading is not null && actions.Count > 0 ? Spacing : 0;
-        IsWrapped = heading is not null && actions.Count > 0 && headingWidth + gap + actionsWidth > availableSize.Width;
+        IsWrapped = heading is not null && actions.Count > 0
+            && Math.Min(headingWidth, SmallestHeading) + gap + actionsWidth > availableSize.Width;
 
         if (!IsWrapped)
         {
             _lines = [actions];
             heading?.Measure(new Size(Math.Max(0, availableSize.Width - gap - actionsWidth), availableSize.Height));
-            return new Size(headingWidth + gap + actionsWidth,
+            return new Size((heading?.DesiredSize.Width ?? 0) + gap + actionsWidth,
                 Math.Max(heading?.DesiredSize.Height ?? 0, LineHeight(actions)));
         }
 

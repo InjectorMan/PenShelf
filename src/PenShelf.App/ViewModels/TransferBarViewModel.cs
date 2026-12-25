@@ -107,10 +107,24 @@ public sealed partial class TransferBarViewModel : ObservableObject
     /// <summary>The user is about to press a button of the result; it must not disappear in that moment.</summary>
     public bool IsResultInUse { get; set; }
 
+    /// <summary>An open panel needs the whole of a small window. The result waits, and then it gets its full time.</summary>
+    public bool IsOutOfSight
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (value || !HasMessage) return;
+            _hideTimer.Stop();
+            _hideTimer.Start();
+        }
+    }
+
     /// <summary>The time of the result is up; one in use gets another round. Then comes the next one, if there is any.</summary>
     public void HideMessage()
     {
-        if (IsResultInUse && HasMessage) return;
+        if ((IsResultInUse || IsOutOfSight) && HasMessage) return;
         DismissMessage();
         _hideTimer.Stop();
         _isPause = false;

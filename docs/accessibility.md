@@ -59,7 +59,8 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - The app follows the high contrast setting of Windows while it runs. On a Mac it does the same with **Increase contrast** (System Settings › Accessibility › Display), which nobody has checked by hand yet.
 - The window zooms from 100 % to 200 % and keeps the level you choose. Until then it starts at the Windows text size (Settings › Accessibility › Text size), on a Mac at 100 %. Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
 - Buttons and filter chips are at least 24×24 px.
-- A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
+- A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`). So does the result of a transfer when there would be room only for a word or two of it next to its buttons.
+- In a small window, or a large one at 200 %, a panel takes nearly all of it. The result of a transfer then waits until the panel is closed, and is read out when it can be seen.
 
 ### Known limitations
 

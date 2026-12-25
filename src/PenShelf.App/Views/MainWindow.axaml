@@ -47,6 +47,11 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="BoxShadow" Value="{DynamicResource PenShelf.DialogShadow}" />
     </Style>
+    <!-- Every line counts there (WCAG 1.4.4); see PlaceOverlays in MainWindow.axaml.cs. -->
+    <Style Selector="Window.small Border.dialog">
+      <Setter Property="Margin" Value="8" />
+      <Setter Property="Padding" Value="16,14" />
+    </Style>
   </Window.Styles>
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
   <views:Announcer IsSilent="{Binding Sounds.IsMicrophoneOn}">
@@ -190,9 +195,11 @@
         </Panel>
       </Panel>
 
-      <!-- Above the panels, so that Undo stays within reach of the mouse; MainWindow.axaml.cs sets the margin. -->
-      <views:TransferBar Name="Results" DataContext="{Binding Transfers}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                         MaxWidth="608" />
+      <!-- Above the panels, so that Undo stays within reach of the mouse; see PlaceOverlays in MainWindow.axaml.cs. -->
+      <Panel Name="ResultsLayer">
+        <views:TransferBar Name="Results" DataContext="{Binding Transfers}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                           MaxWidth="608" />
+      </Panel>
 
       <!-- A question, and nothing over it: the results would cover its buttons in a small window. -->
       <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"

@@ -15,4 +15,9 @@ public partial class TransferBar : UserControl
                 transfers.IsResultInUse = Result.IsKeyboardFocusWithin || Result.IsPointerOver;
         };
     }
+
+    /// <summary>
+    /// What can be seen of it, without the room for the shadows; that at the bottom reaches out of the window a bit.
+    /// </summary>
+    public double VisibleHeight => IsVisible ? Bounds.Height - Frame.Margin.Top + Margin.Bottom : 0;
 }

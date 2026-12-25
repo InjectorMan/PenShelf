@@ -67,6 +67,15 @@ public sealed class Announcer : Decorator
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
+    /// <summary>
+    /// The texts in that part of the window can be seen again. Those that have changed meanwhile were not read, because only
+    /// what is on the screen is.
+    /// </summary>
+    public static void SayAgain(Visual part)
+    {
+        foreach (var text in part.GetVisualDescendants().OfType<TextBlock>()) OnChanged(text);
+    }
+
     private static void OnChanged(TextBlock text)
     {
         if (GetMode(text) == AutomationLiveSetting.Off || string.IsNullOrWhiteSpace(text.Text)) return;
