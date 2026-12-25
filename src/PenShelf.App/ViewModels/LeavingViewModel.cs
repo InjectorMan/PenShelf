@@ -10,7 +10,7 @@ namespace PenShelf.App.ViewModels;
 /// </summary>
 public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs failed, OverlayHost overlay) : ObservableObject
 {
-    /// <summary>How long the running transfer may need to leave the pen in order. One that does not answer must not hold the app.</summary>
+    /// <summary>How long the pen may be silent while the running transfer leaves it in order. One that does not answer must not hold the app.</summary>
     public static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>The last transfer is ending; the window takes no orders any more.</summary>
@@ -20,7 +20,8 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
     /// <summary>A recording is not on the pen yet and exists nowhere else.</summary>
     public bool HasUnsavedRecording =>
         IRecordingPanel.IsAnyUnsaved(overlay.Panel)
-        || failed.All.Concat(transfers.Pending).Any(j => j.Sound is { IsOnlyCopy: true });
+        || failed.All.Concat(transfers.Pending).Concat(transfers.Ended.Where(j => j.State != TransferState.Done))
+            .Any(j => j.Sound is { IsOnlyCopy: true });
 
     /// <summary>Nothing would be lost, so there is nothing to ask about.</summary>
     public bool IsFree => transfers.Pending.Count == 0 && !HasUnsavedRecording;
@@ -36,7 +37,7 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
             return false;
         IsLeaving = true;
         overlay.ClosePanel(); // turns the microphone off
-        await Task.WhenAny(transfers.StopAsync(), Task.Delay(Patience));
+        await transfers.StopAsync(Patience);
         return true;
     }
 }

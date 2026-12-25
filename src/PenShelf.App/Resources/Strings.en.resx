@@ -69,6 +69,7 @@
   <data name="ErrorBackupFailed" xml:space="preserve"><value>the copy could not be saved on this computer without an error</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>the download failed, check the internet connection</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
+  <data name="ErrorPenAway" xml:space="preserve"><value>connect its pen first</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Update on pen {0}</value></data>
   <data name="UpdateFileOnPen" xml:space="preserve"><value>Update to the current version</value></data>

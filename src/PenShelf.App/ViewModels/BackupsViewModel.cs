@@ -26,6 +26,10 @@ public sealed partial class BackupsViewModel : ObservableObject
         _overlay = overlay;
         _store.Changed += (_, _) => Dispatcher.UIThread.Post(Reload);
         _pen.Changed += (_, _) => RefreshRestore();
+        _pen.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PenViewModel.IsLoaded)) RefreshRestore();
+        };
         Reload();
     }
 
@@ -88,7 +92,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     [RelayCommand]
     private void Close() => _overlay.ClosePanel();
 
-    internal bool CanRestore => _pen.CanRestore;
+    internal bool CanRestore(BackupItemViewModel item) => _pen.CanRestoreNow(item.Entry);
 
     internal void Restore(BackupItemViewModel item) => _pen.Restore(item.Entry);
 
@@ -212,7 +216,7 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
     [RelayCommand(CanExecute = nameof(CanRestore))]
     private void Restore() => owner.Restore(this);
 
-    private bool CanRestore() => owner.CanRestore;
+    private bool CanRestore() => owner.CanRestore(this);
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private Task DeleteAsync() => owner.DeleteAsync(this);

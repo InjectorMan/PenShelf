@@ -76,6 +76,8 @@ public sealed class BackupStore
         lock (_lock) return Entries().OrderByDescending(e => e.CreatedAt).ToList();
     }
 
+    public bool Contains(string id) => List().Any(e => e.Id == id);
+
     public string PathOf(BackupEntry entry) => Path.Combine(_dir, entry.Id + ".bnl");
 
     /// <summary>Copies <paramref name="fileName"/> from the pen and verifies the copy; the original is not touched.</summary>

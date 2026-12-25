@@ -217,6 +217,7 @@ public sealed class KeyboardTests
 
         await ui.WaitUntil(() => ui.PenFileNames().Contains("neznama.bnl"), "restored");
         await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "focus on the page");
+        await ui.WaitUntil(() => transfers.Message == "Obnoveno do tužky: neznama.bnl", "says so");
         transfers.HideMessage();
         Assert.False(transfers.HasMessage);
     }

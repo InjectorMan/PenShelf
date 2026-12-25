@@ -69,6 +69,7 @@
   <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii na komputerze nie udało się zapisać bez błędu</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>pobieranie nie powiodło się, sprawdź połączenie z internetem</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>pióro zostało odłączone</value></data>
+  <data name="ErrorPenAway" xml:space="preserve"><value>najpierw podłącz pióro, do którego należy</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>nieoczekiwany błąd: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Zaktualizuj w piórze {0}</value></data>
   <data name="UpdateFileOnPen" xml:space="preserve"><value>Zaktualizuj do aktualnej wersji</value></data>

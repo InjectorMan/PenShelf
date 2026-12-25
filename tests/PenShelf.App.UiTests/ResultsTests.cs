@@ -1,0 +1,419 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using PenShelf.App.UiTests.Fakes;
+using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
+using PenShelf.Core.Backups;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
+using static PenShelf.App.UiTests.MainWindowTests;
+
+namespace PenShelf.App.UiTests;
+
+/// <summary>What the app says after a transfer, "Undo", "Try again" and restoring from the backups.</summary>
+public sealed class ResultsTests
+{
+    private static readonly byte[] OldDoprava = Bytes("old doprava", 5_000), OldZverolekar = Bytes("old zverolekar", 6_500);
+
+    private static T Named<T>(UiSession ui, string name) where T : Control =>
+        ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+
+    private static string[] FilesOn(FakePen pen) => Directory.GetFiles(pen.Root).Select(f => Path.GetFileName(f)).Order().ToArray();
+
+    private static SoundItemViewModel Item(UiSession ui, int number) => ui.Host.Sounds!.Stickers.Single(s => s.Number == number);
+
+    private static async Task RecordAsync(UiSession ui, int sticker, string name, int seconds = 3)
+    {
+        ui.Show(AppPage.Sounds);
+        var item = Item(ui, sticker);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        item.OpenCommand.Execute(null);
+        if (item.HasSound)
+        {
+            await ui.WaitUntil(() => ui.Visible<SoundDetailView>().Any(), "detail open");
+            ui.Click(Named<Button>(ui, "ReplaceButton"));
+        }
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Microphone.Length = TimeSpan.FromSeconds(seconds);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+        ui.Type(name);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "sent");
+    }
+
+    // ---- Undo ----
+
+    [AvaloniaFact]
+    public async Task UndoOfAnUpdate_IsOneStep_ThatSaysOnlyThatTheOldVersionIsBack()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UndoOfAnUpdate_IsOneStep_ThatSaysOnlyThatTheOldVersionIsBack));
+        var pen = ui.NewPen("pen").WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => transfers.CanUndo, "updated");
+        await ui.SettleAsync();
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["Zverolekar.bnl"] = writing.Task; // the real pen needs seconds for that
+        var said = new List<string>();
+        transfers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(transfers.Message) && transfers.Message is { } message) said.Add(message);
+        };
+
+        var undo = ui.ButtonWithText("Vrátit zpět");
+        ui.Click(undo);
+        ui.Click(undo); // a double click
+        await ui.WaitUntil(() => transfers.HasActive, "being restored");
+        await ui.SettleAsync();
+        Assert.Equal(["zverolekar_2600.bnl"], FilesOn(pen)); // it is still there until the old one is complete
+        writing.SetResult();
+        await ui.WaitUntil(() => transfers is { HasActive: false, HasMessage: true }, "restored");
+
+        Assert.Equal(["Obnoveno do tužky: " + Zverolekar], said);
+        Assert.False(transfers.CanUndo);
+        Assert.False(transfers.HasFailure);
+        Assert.Equal(["Zverolekar.bnl"], FilesOn(pen));
+        Assert.Equal(OldZverolekar, File.ReadAllBytes(pen.PathOf("Zverolekar.bnl")));
+        Assert.Equal(2, ui.Host.Backups.List().Count);
+    }
+
+    [AvaloniaFact]
+    public async Task UndoOfAReplacedRecording_BringsTheOldOneBack()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UndoOfAReplacedRecording_BringsTheOldOneBack));
+        var pen = ui.NewPen("pen");
+        await ui.ConnectAsync(pen);
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Babička", IsBusy: false }, "the first one");
+        await RecordAsync(ui, 304, "Děda", seconds: 5);
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Děda", IsBusy: false } && ui.Host.MainViewModel.Transfers.CanUndo, "replaced");
+
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Babička", IsBusy: false }, "back");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.Message == "Obnoveno do tužky: REC304 · Babička", "says so");
+        Assert.Contains("REC304 · Děda", ui.Host.Backups.List().Select(b => b.Title));
+    }
+
+    [AvaloniaFact]
+    public async Task Undo_IsNotOfferedOnAnotherPenInTheSamePlace_NotEvenForAResultThatHasWaited()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Undo_IsNotOfferedOnAnotherPenInTheSamePlace_NotEvenForAResultThatHasWaited));
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava).WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var second = new TaskCompletionSource();
+        ui.Writer.Delayed["zverolekar_2600.bnl"] = second.Task;
+        ui.Click(ui.ButtonWithText("Aktualizovat vše"));
+        await ui.WaitUntil(() => transfers.CanUndo, "the first one is done");
+        ui.Hover(ui.ButtonWithText("Vrátit zpět"));
+        second.SetResult();
+        await ui.WaitUntil(() => !transfers.HasActive, "the second one is done as well");
+
+        // The pen of the other child: the same model, the same name, the same drive, and the same book on it.
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => !transfers.CanUndo, "nothing to undo without the pen");
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "V tužce");
+        ui.Hover(ui.SearchBox);
+        transfers.HideMessage();
+
+        Assert.Equal("Aktualizováno v tužce: " + Zverolekar, transfers.Message);
+        Assert.False(transfers.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public async Task Undo_EndsWithItsBackup()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Undo_EndsWithItsBackup));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.CanUndo && ui.Host.Pen.IsIdle, "updated");
+
+        await ui.OpenBackupsAsync();
+        ui.Click(Named<Button>(ui, "DeleteAllButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+
+        await ui.WaitUntil(() => ui.BackupRows().Count == 0 && !ui.Host.MainViewModel.Transfers.CanUndo, "nothing to go back to");
+    }
+
+    // ---- results one after another ----
+
+    [AvaloniaFact]
+    public async Task AfterClosingAResult_TheNextOneDoesNotAppearUnderTheMouseAtOnce()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AfterClosingAResult_TheNextOneDoesNotAppearUnderTheMouseAtOnce));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var next = new TaskCompletionSource();
+        ui.Writer.Delayed["velka_kniha_her_3000.bnl"] = next.Task;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => transfers.CanUndo, "the first one is done");
+
+        ui.Click(ui.ButtonWithText("×", Named<Border>(ui, "Result")));
+        next.SetResult();
+        await ui.WaitUntil(() => !transfers.HasActive, "the next one is done");
+        Assert.False(transfers.HasMessage);
+        await ui.WaitUntil(() => transfers.Message == "Nahráno: " + VelkaKnihaHer, "shown a moment later");
+    }
+
+    [AvaloniaFact]
+    public async Task TheFocusOnAFailure_DoesNotHoldBackTheResults()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheFocusOnAFailure_DoesNotHoldBackTheResults));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+
+        // The question is refused, and the focus returns to the button of the failure.
+        ui.Click(Named<Button>(ui, "DismissFailureButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        Assert.Equal("DismissFailureButton", ui.Focused?.Name);
+        ui.Show(AppPage.Library);
+        Named<Button>(ui, "DismissFailureButton").Focus(NavigationMethod.Tab);
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => transfers.Message == "Nahráno: " + VelkaKnihaHer, "the first one");
+        ui.Host.Pen.Upload(ui.Catalog.Book(Atlas));
+
+        await ui.WaitUntil(() => transfers.Message == "Nahráno: " + Atlas, "the next one takes its place");
+    }
+
+    // ---- what failed ----
+
+    [AvaloniaFact]
+    public async Task TryingAgainWithoutThePen_SaysWhatToDo_AndDoesNotForgetTheMissingBook()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TryingAgainWithoutThePen_SaysWhatToDo_AndDoesNotForgetTheMissingBook));
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        const string lost = " Původní soubor v tužce chybí, najdete ho v okně Zálohy.";
+        Assert.EndsWith(lost, transfers.Failure);
+        ui.Writer.LosesOld = false;
+
+        await ui.DisconnectAsync(pen);
+        await ui.WaitUntil(() => ui.Host.Pen.SelectedPen is null, "gone");
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.SettleAsync();
+        Assert.Equal($"Nepodařilo se nahrát {Doprava}: nejdřív připojte tužku, do které patří.{lost}", transfers.Failure);
+
+        // It is back. The user changes their mind while the new version is being written, and the old one returns.
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        Assert.DoesNotContain("připojte", transfers.Failure);
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["doprava_1001.bnl"] = writing.Task;
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => transfers.HasActive && transfers.PhaseText.StartsWith("Nahrávám", StringComparison.Ordinal), "being written");
+        ui.PressKey(Key.OemPeriod, PhysicalKey.Period, RawInputModifiers.Control);
+        writing.SetResult(); // the old one has the same name, up to the case
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        Assert.Equal(["Doprava_1001.bnl"], FilesOn(pen));
+        Assert.False(transfers.HasFailure);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingRightWhenATransferOfARecordingFails_AsksAllTheSame()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ClosingRightWhenATransferOfARecordingFails_AsksAllTheSame));
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["Rec/Rec304.wav"] = writing.Task;
+        ui.Writer.Failing["Rec/Rec304.wav"] = new IOException("The device is not ready.");
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasActive, "runs");
+
+        // It ends on its own thread while the window handles the click on its close button.
+        writing.SetResult();
+        Assert.True(SpinWait.SpinUntil(() => ui.Host.Pen.IsIdle, TimeSpan.FromSeconds(10)));
+
+        Assert.False(ui.CloseWindow());
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        Assert.True(ui.ShowsText("Nová nahrávka ještě není v tužce a ztratí se."));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0, 1180, 800, "cs")]
+    [InlineData(1.25, 1180, 800, "cs")]
+    [InlineData(1.5, 1180, 800, "cs")]
+    [InlineData(1.75, 1180, 800, "en")]
+    [InlineData(2.0, 1180, 800, "pl")]
+    [InlineData(2.0, 1180, 800, "cs")]
+    [InlineData(1.0, 720, 480, "cs")]
+    public async Task AFailure_DoesNotCoverTheButtonsOfAPanel_NorOfAQuestion(double zoom, double width, double height, string language)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(AFailure_DoesNotCoverTheButtonsOfAPanel_NorOfAQuestion)}-{zoom}-{width}-{language}", language);
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        ui.Writer.Failing["Rec/Rec304.wav"] = new Core.Pen.PenUnavailableException("unplugged");
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        Item(ui, 305).OpenCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        await ui.SettleAsync();
+        ui.Screenshot("panel");
+        foreach (var name in new[] { "UploadButton", "CancelButton", "AgainButton", "RetryButton" }) AssertReachable(ui, Named<Button>(ui, name));
+
+        ui.Click(Named<Button>(ui, "DismissFailureButton"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.SettleAsync();
+        ui.Screenshot("question");
+        foreach (var name in new[] { "ConfirmButton", "CancelButton" })
+            AssertReachable(ui, ui.Dialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name));
+    }
+
+    private static void AssertReachable(UiSession ui, Button button)
+    {
+        var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), ui.Window)!.Value;
+        var hit = ui.Window.InputHitTest(center) as Visual;
+        Assert.True(hit == button || hit is not null && button.IsVisualAncestorOf(hit),
+            $"{button.Name} at {center} is under {hit?.FindAncestorOfType<UserControl>(includeSelf: true)?.GetType().Name}");
+    }
+
+    // ---- from the backups ----
+
+    [AvaloniaFact]
+    public async Task ARestoredSong_DoesNotReplaceAnotherOne_ThatHasGotItsShortName()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ARestoredSong_DoesNotReplaceAnotherOne_ThatHasGotItsShortName));
+        var pen = ui.NewPen("pen");
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        IEnumerable<string> Titles() => ui.Host.Sounds!.Music.Where(m => !m.IsBusy).Select(m => m.Title).Order();
+        async Task AddAsync(string title, string content)
+        {
+            var path = Path.GetFullPath(Path.Combine(ui.Paths.Root, "..", title + ".mp3"));
+            File.WriteAllText(path, content);
+            ui.Host.Sounds!.Add([path]);
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+            ui.Click(Named<Button>(ui, "UploadButton"));
+            await ui.WaitUntil(() => Titles().Contains(title), title);
+        }
+        await AddAsync("Pohádka o Smolíčkovi", "smolicek");
+        ui.Host.Sounds!.Music.Single().DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => !Titles().Any() && ui.Host.Pen.IsIdle, "deleted");
+        await AddAsync("Pohádka o Budulínkovi", "budulinek is longer");
+        Assert.Equal(["Pohadka_o.mp3"], FilesOn(pen));
+
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "listed");
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
+
+        await ui.WaitUntil(() => Titles().SequenceEqual(["Pohádka o Budulínkovi", "Pohádka o Smolíčkovi"]), "both are there, with their names");
+        Assert.Equal(["Pohadka_o.mp3", "Pohadka_o2.mp3"], FilesOn(pen));
+        Assert.Equal("smolicek", File.ReadAllText(pen.PathOf("Pohadka_o2.mp3")));
+        Assert.Single(ui.Host.Backups.List());
+    }
+
+    [AvaloniaFact]
+    public async Task TwoVersionsOfARecording_AreRestoredOneAfterTheOther()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TwoVersionsOfARecording_AreRestoredOneAfterTheOther));
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        foreach (var (name, seconds) in new[] { ("Jedna", 2), ("Dva", 3), ("Tři", 5) })
+        {
+            await RecordAsync(ui, 304, name, seconds);
+            await ui.WaitUntil(() => Item(ui, 304).Title == name && !Item(ui, 304).IsBusy, name);
+        }
+        await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 2 && ui.Host.Pen.IsIdle, "two backups");
+        Button Restore(string name) => ui.ButtonWithText("Obnovit", ui.BackupRows().Single(r => ((BackupItemViewModel)r.DataContext!).Title.EndsWith(name, StringComparison.Ordinal)));
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["Rec/Rec304.wav"] = writing.Task;
+
+        ui.Click(Restore("Jedna"));
+        Assert.False(Restore("Dva").IsEffectivelyEnabled); // nobody knows what it would replace
+        writing.SetResult();
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Jedna", IsBusy: false } && Restore("Dva").IsEffectivelyEnabled, "the first one");
+        ui.Click(Restore("Dva"));
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Dva", IsBusy: false }, "the second one");
+
+        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
+        Assert.Contains("REC304 · Tři", ui.Host.Backups.List().Select(b => b.Title));
+    }
+
+    [AvaloniaFact]
+    public async Task ABackup_CannotBeRestored_BeforeThePenIsRead()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ABackup_CannotBeRestored_BeforeThePenIsRead));
+        var (first, other) = (ui.NewPen("pen1").WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava)),
+            ui.NewPen("pen2").WithFile("doprava_1001.bnl", Bytes("another version", 4_444)));
+        await ui.ConnectAsync(first);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var backup = await ui.Host.Backups.CreateAsync(first.Root, "doprava_1001.bnl", new BackupInfo(Doprava, "ALBI", BackupReason.Replaced), null, CancellationToken.None);
+        var pen = ui.Host.Pen;
+        Assert.True(pen.CanRestoreNow(backup));
+        var before = new List<bool>();
+        pen.PropertyChanged += (_, e) =>
+        {
+            if (pen.SelectedPen?.Root == other.Root && pen.IsLoading) before.Add(pen.CanRestoreNow(backup));
+        };
+
+        await ui.DisconnectAsync(first);
+        await ui.WaitUntil(() => pen.SelectedPen?.Root == other.Root && pen.CanRestoreNow(backup), "the other one is read");
+        Assert.DoesNotContain(true, before);
+        pen.Restore(backup);
+
+        await ui.WaitUntil(() => File.ReadAllBytes(other.PathOf("doprava_1001.bnl")).SequenceEqual(ui.Catalog.Content(Doprava)), "restored");
+        await ui.WaitUntil(() => ui.Host.Backups.List().Count == 2, "what was there has a backup");
+    }
+
+    // ---- ejecting ----
+
+    [AvaloniaFact]
+    public async Task AFailedEject_IsToldOfThatPen_AndOnlyUntilTheUserGoesOn()
+    {
+        var answer = new TaskCompletionSource();
+        await using var ui = await UiSession.StartAsync(nameof(AFailedEject_IsToldOfThatPen_AndOnlyUntilTheUserGoesOn),
+            ejector: new FakeEjector { Delay = answer.Task, OnEject = _ => false });
+        var (first, other) = (FirstPen(ui), SecondPen(ui));
+        await ui.ConnectAsync(first);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        const string busy = "Tužku ještě něco používá. Zkuste to za chvíli.";
+        ui.Click(ui.ButtonWithText("Vysunout"));
+        await ui.SelectPenAsync(other);
+        answer.SetResult();
+        await ui.WaitUntil(() => !ui.Host.Pen.IsEjecting, "answered");
+        Assert.NotEqual(busy, ui.Host.Pen.CardText);
+
+        await ui.SelectPenAsync(first);
+        await ui.WaitUntil(() => ui.Host.Pen.CardText == busy, "told of the right one");
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.Equal("Připojená", ui.Host.Pen.CardText);
+    }
+}

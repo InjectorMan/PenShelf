@@ -125,7 +125,7 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
             new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         uploadTarget.Inner = Pen;
-        var failed = new FailedJobs(_transfers, () => Watcher.Current);
+        var failed = new FailedJobs(_transfers, Watcher.Find);
         if (options.Sounds is { } tools)
             Sounds = new SoundsViewModel(Pen, _transfers, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
@@ -135,7 +135,7 @@ public sealed class AppHost : IAsyncDisposable
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, leaving, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
-        var transferBar = new TransferBarViewModel(_transfers, failed, overlay);
+        var transferBar = new TransferBarViewModel(_transfers, failed, overlay, Backups);
         Watcher.PensChanged += (_, pens) =>
         {
             _transfers.EndWithoutPen(pens);
@@ -207,25 +207,32 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>
     /// Stops the host from the UI thread when the app exits, which must block until it is done.
-    /// Returns false when it did not finish within <paramref name="timeout"/>; the process exits anyway.
+    /// Returns false when the pen or something else did not answer for <paramref name="patience"/>; the process exits anyway.
     /// </summary>
-    public bool Shutdown(TimeSpan timeout)
+    public bool Shutdown(TimeSpan patience)
     {
         // Waiting on DisposeAsync here would deadlock: the UI thread is blocked, and an await resuming
         // on its synchronization context never runs. Off that thread nothing needs it.
-        var stopping = Task.Run(() => DisposeAsync().AsTask());
+        var stopping = Task.Run(async () =>
+        {
+            if (!await _transfers.StopAsync(patience)) return false;
+            var disposing = DisposeAsync().AsTask();
+            if (await Task.WhenAny(disposing, Task.Delay(patience)) != disposing) return false;
+            await disposing; // it may have failed
+            return true;
+        });
         try
         {
-            if (stopping.Wait(timeout))
+            if (stopping.GetAwaiter().GetResult())
             {
                 _log.LogInformation("Stopped");
                 return true;
             }
-            _log.LogWarning("Stopping did not finish within {Timeout}; exiting anyway", timeout);
+            _log.LogWarning("Stopping did not go on for {Patience}; exiting anyway", patience);
         }
-        catch (AggregateException ex)
+        catch (Exception ex)
         {
-            _log.LogError(ex.InnerException ?? ex, "Stopping failed");
+            _log.LogError(ex, "Stopping failed");
         }
         return false;
     }

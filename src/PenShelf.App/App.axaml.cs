@@ -33,7 +33,7 @@ public partial class App : Application
             desktop.MainWindow = window;
             if (OperatingSystem.IsWindows()) SingleInstance.Current?.OnNextStart(() => Dispatcher.UIThread.Post(window.Return));
             if (OperatingSystem.IsMacOS()) MacMenu.Install(this, window, host.MainViewModel);
-            // Lets a running upload be cancelled and its partial file removed, but never keeps the process alive.
+            // Lets a running upload be cancelled and the old version of the book put back, as long as the pen answers.
             desktop.Exit += (_, _) =>
             {
                 // From now on a new start has to open a new window, although this process may need a while to end.

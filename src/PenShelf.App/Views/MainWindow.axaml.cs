@@ -35,6 +35,10 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, (_, _) => _usesKeyboard = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => _usesKeyboard = false, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual, RoutingStrategies.Bubble, handledEventsToo: true);
+        Results.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == BoundsProperty || e.Property == IsVisibleProperty) OverlayRoom.ResultsHeight = Results.IsVisible ? Results.Bounds.Height : 0;
+        };
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = FindCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = UndoCommand });
         if (OperatingSystem.IsMacOS()) UseMacTitleBar();
@@ -167,6 +171,7 @@ public partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ClientSizeProperty && _viewModel is not null) PlaceResults(); // the first size comes before the content
         if (change.Property == IsKeyboardFocusWithinProperty && change.NewValue is false
             || change.Property == IsActiveProperty && change.NewValue is true && _lastFocused is not null)
             AfterLayout(OnFocusGone);
@@ -225,6 +230,18 @@ public partial class MainWindow : Window
     {
         var zoom = _viewModel?.Zoom ?? 1.0;
         ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
+        PlaceResults();
+    }
+
+    /// <summary>
+    /// The results are in the middle of the page, next to the sidebar. When there is not enough room for them and a panel
+    /// covers the sidebar anyway, they may take that, too: on fewer lines they cover less of the panel.
+    /// </summary>
+    private void PlaceResults()
+    {
+        var width = ClientSize.Width / (_viewModel?.Zoom ?? 1.0);
+        var isNarrow = width < Sidebar.Width + Results.MaxWidth;
+        Results.Margin = new Thickness(isNarrow && _overlay?.IsOpen == true ? 0 : Sidebar.Width, 0, 0, -6);
     }
 
     /// <summary>Ctrl (on a Mac also ⌘) + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
@@ -245,6 +262,7 @@ public partial class MainWindow : Window
     private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_overlay is not { } overlay) return;
+        if (e.PropertyName == nameof(OverlayHost.IsOpen)) PlaceResults();
         switch (e.PropertyName)
         {
             case nameof(OverlayHost.Panel) when overlay.HasPanel:

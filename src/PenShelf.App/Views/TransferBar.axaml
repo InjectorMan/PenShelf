@@ -21,7 +21,7 @@
   </UserControl.Styles>
   <!-- The margin is room for the shadows, which would be cut off at the edge of the control. -->
   <StackPanel Spacing="8" Margin="24">
-    <Border Classes="result" IsVisible="{Binding HasMessage}">
+    <Border Name="Result" Classes="result" IsVisible="{Binding HasMessage}">
       <Grid ColumnDefinitions="*,Auto,Auto">
         <TextBlock Name="MessageText" Text="{Binding Message}" Classes="live" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="quiet" MinHeight="30" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"

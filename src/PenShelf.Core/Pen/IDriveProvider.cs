@@ -1,6 +1,7 @@
 namespace PenShelf.Core.Pen;
 
 /// <summary>Snapshot of one mounted drive or volume.</summary>
+/// <param name="IsReady">False also for one that is there but does not answer.</param>
 public sealed record DriveSnapshot(
     string Root,
     string? Label,
@@ -35,7 +36,8 @@ public sealed class SystemDriveProvider : IDriveProvider
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // A drive that disappears or refuses access while being queried is simply not a candidate.
+                // It disappears just now, refuses access, or is too busy to answer.
+                result.Add(new DriveSnapshot(drive.Name, null, DriveType.Unknown, IsReady: false, 0, 0));
             }
         }
         return result;

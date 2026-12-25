@@ -72,6 +72,8 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     /// </summary>
     private static readonly TimeSpan CountingTime = TimeSpan.FromSeconds(2);
     private long? _lastDeletion;
+    /// <summary>On Windows the name of a deleted file stays taken as long as somebody still reads it.</summary>
+    private static readonly TimeSpan NameTime = TimeSpan.FromSeconds(10);
 
     // The pen is always FAT32, so the rules must not depend on the host OS (on Linux/macOS '\' is a valid character).
     private static readonly char[] FatInvalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -151,7 +153,9 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             if (!await SameContentAsync(part, sourcePath, size, ct).ConfigureAwait(false))
                 throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.", TransferError.PenWrite);
             if (makeWay is not null) await makeWay().ConfigureAwait(false);
-            await FileHashing.WhenFreeAsync(() => File.Move(part, target, overwrite: false), needsName: makeWay is not null).ConfigureAwait(false);
+            // The name may be that of a file deleted a moment ago, by this write or by the one before.
+            await FileHashing.WhenFreeAsync(() => File.Move(part, target, overwrite: false),
+                needsName: _lastDeletion is { } deleted && Stopwatch.GetElapsedTime(deleted) < NameTime).ConfigureAwait(false);
             RemoveMacSidecar(target);
             return WriteOutcome.Written;
         }

@@ -69,6 +69,7 @@
   <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii do počítače se nepodařilo uložit bez chyby</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>stahování selhalo, zkontrolujte připojení k internetu</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>tužka se odpojila</value></data>
+  <data name="ErrorPenAway" xml:space="preserve"><value>nejdřív připojte tužku, do které patří</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>neočekávaná chyba: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Aktualizovat v tužce {0}</value></data>
   <data name="UpdateFileOnPen" xml:space="preserve"><value>Aktualizovat na aktuální verzi</value></data>

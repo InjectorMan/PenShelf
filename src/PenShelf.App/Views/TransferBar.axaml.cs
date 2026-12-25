@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using PenShelf.App.ViewModels;
 
@@ -6,13 +5,14 @@ namespace PenShelf.App.Views;
 
 public partial class TransferBar : UserControl
 {
-    public TransferBar() => InitializeComponent();
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    public TransferBar()
     {
-        base.OnPropertyChanged(change);
-        if ((change.Property == IsKeyboardFocusWithinProperty || change.Property == IsPointerOverProperty)
-            && DataContext is TransferBarViewModel transfers)
-            transfers.IsResultInUse = IsKeyboardFocusWithin || IsPointerOver;
+        InitializeComponent();
+        // Not the message about what failed: that one stays anyway.
+        Result.PropertyChanged += (_, e) =>
+        {
+            if ((e.Property == IsKeyboardFocusWithinProperty || e.Property == IsPointerOverProperty) && DataContext is TransferBarViewModel transfers)
+                transfers.IsResultInUse = Result.IsKeyboardFocusWithin || Result.IsPointerOver;
+        };
     }
 }

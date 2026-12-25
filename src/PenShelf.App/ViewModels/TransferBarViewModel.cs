@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Threading;
@@ -6,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
 using PenShelf.Core;
+using PenShelf.Core.Backups;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Transfers;
 
@@ -28,22 +28,26 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private readonly TransferQueue _queue;
     private readonly FailedJobs _failed;
     private readonly OverlayHost _overlay;
-    private readonly ConcurrentQueue<TransferJob> _finished = new();
+    private readonly BackupStore _backups;
     private readonly DispatcherTimer _hideTimer;
     private int _refreshScheduled;
     private TransferJob? _active;
     /// <summary>The finished job <see cref="Message"/> describes.</summary>
     private TransferJob? _messageJob;
-    /// <summary>One that finished while the user was about to press a button of the result on screen.</summary>
+    /// <summary>One that finished while the user was about to press a button of the result on screen, or just after that.</summary>
     private TransferJob? _nextResult;
+    /// <summary>A result has just gone away; the next one waits for a moment, see <see cref="BetweenMessages"/>.</summary>
+    private bool _isPause;
     private IReadOnlyList<PenDrive> _pens = [];
 
     // Speed sample of the running phase.
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
     private string _speed = "";
 
-    public TransferBarViewModel(TransferQueue queue, FailedJobs failed, OverlayHost overlay)
+    public TransferBarViewModel(TransferQueue queue, FailedJobs failed, OverlayHost overlay, BackupStore backups)
     {
+        _backups = backups;
+        backups.Changed += (_, _) => Dispatcher.UIThread.Post(CheckUndo);
         _failed = failed;
         _overlay = overlay;
         _queue = queue;
@@ -51,7 +55,6 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _hideTimer.Tick += (_, _) => HideMessage();
         _queue.JobChanged += (_, job) =>
         {
-            if (job.IsFinished) _finished.Enqueue(job);
             // A waiting one the user has just canceled leaves the list right under the mouse.
             if (job.IsFinished && Dispatcher.UIThread.CheckAccess()) Refresh();
             else ScheduleRefresh();
@@ -108,6 +111,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         if (IsResultInUse && HasMessage) return;
         _hideTimer.Stop();
         DismissMessage();
+        _isPause = false;
         if (_nextResult is { } next) Show(next);
     }
 
@@ -115,10 +119,18 @@ public sealed partial class TransferBarViewModel : ObservableObject
     public void ShowPens(IReadOnlyList<PenDrive> pens)
     {
         _pens = pens;
-        if (UndoJob is { } job && !IsConnected(job)) UndoJob = null;
+        CheckUndo();
+        ShowFailure(); // it may say that the pen has to be connected
     }
 
-    private bool IsConnected(TransferJob job) => _pens.Any(p => p.Root == job.Pen.Root && p.TotalBytes == job.Pen.TotalBytes);
+    /// <summary>Some backups were deleted. Without them there is nothing to go back to.</summary>
+    public void CheckUndo()
+    {
+        if (UndoJob is { } job && !IsUndoable(job)) UndoJob = null;
+    }
+
+    private bool IsUndoable(TransferJob job) =>
+        job.CanUndo && _pens.Any(p => p.Connection == job.Pen.Connection) && job.Backups.All(b => _backups.Contains(b.Id));
 
     /// <summary>
     /// The transfers that are doing something, for the cards and the rows of the books: the running one, and the next
@@ -164,7 +176,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         Message = null;
         _messageJob = null;
         UndoJob = null;
-        if (_nextResult is null) return;
+        _isPause = true;
         _hideTimer.Interval = BetweenMessages;
         _hideTimer.Start();
     }
@@ -198,7 +210,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
             Failure = null;
             return;
         }
-        var text = _failed.All.Count > 1 ? Loc.Format("TransferFailedMore", ResultText(last), _failed.All.Count) : ResultText(last);
+        var text = ResultText(last, _failed.WaitsForPen(last) ? Loc.Get("ErrorPenAway") : null);
+        if (_failed.All.Count > 1) text = Loc.Format("TransferFailedMore", text, _failed.All.Count);
         if (_failed.All.Any(j => j.HasLostOld)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferOldInBackups")}";
         if (_failed.All.Any(j => j.Sound is { IsOnlyCopy: true })) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}";
         Failure = text;
@@ -214,28 +227,33 @@ public sealed partial class TransferBarViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Reverts a delete (restores the backup) or an update (removes the new version, restores the old one).
-    /// The queue runs the steps in order, and the removed new version gets a backup of its own.
+    /// Reverts a delete (restores the backup) or an update: the old version takes the place of the new one, which gets a backup
+    /// of its own. That is one transfer, so the pen has one of them all the time.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
         if (UndoJob is not { } job) return;
         DismissMessage();
-        if (job.Book is { } book)
-            foreach (var file in book.Files)
-                _queue.EnqueueDelete(job.Pen, new PenFileRef(file.FileName, book.Title, file.Size), file.Size ?? 0);
-        if (job.Sound is { } sound)
-            _queue.EnqueueDelete(job.Pen, new PenFileRef(sound.PenPath, job.Title), job.TotalBytes);
+        IReadOnlyList<PenFileRef> written = job switch
+        {
+            { AlreadyPresent: true } => [], // it was there before
+            { Book: { } book } => book.Files.Select(f => new PenFileRef(f.FileName, book.Title, f.Size)).ToList(),
+            { Sound: { } sound } => [new PenFileRef(sound.PenPath, job.Title)],
+            _ => [],
+        };
         foreach (var backup in job.Backups)
-            _queue.EnqueueRestore(job.Pen, backup);
+        {
+            _queue.EnqueueRestore(job.Pen, backup, written);
+            written = [];
+        }
     }
 
     private void Refresh()
     {
         Interlocked.Exchange(ref _refreshScheduled, 0);
 
-        while (_finished.TryDequeue(out var done))
+        foreach (var done in _queue.TakeEnded())
         {
             // One that was canceled before its turn is gone from its card and from the list, which says enough. A sound
             // could still be wanted.
@@ -324,8 +342,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
         var failed = _failed.Finished(job);
         ShowFailure();
         if (failed) return;
-        // "Undo" must not begin to mean something else under the finger.
-        if (IsResultInUse && HasMessage) _nextResult = job;
+        // "Undo" must not begin to mean something else under the finger, nor appear there.
+        if (_isPause || IsResultInUse && HasMessage) _nextResult = job;
         else Show(job);
     }
 
@@ -334,13 +352,14 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _nextResult = null;
         _messageJob = job;
         Message = ResultText(job);
-        UndoJob = job.CanUndo && IsConnected(job) ? job : null;
+        UndoJob = IsUndoable(job) ? job : null;
         _hideTimer.Stop();
         _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
         _hideTimer.Start();
     }
 
-    private static string ResultText(TransferJob job)
+    /// <param name="problem">Why it cannot be tried again now, instead of why it failed.</param>
+    private static string ResultText(TransferJob job, string? problem = null)
     {
         var title = job.Title;
         return (job.State, job.Kind) switch
@@ -352,11 +371,11 @@ public sealed partial class TransferBarViewModel : ObservableObject
             (TransferState.Done, TransferKind.Sound) => Loc.Format("TransferDone", title),
             (TransferState.Done, _) when job.Backups.Count > 0 => Loc.Format("TransferUpdated", title),
             (TransferState.Done, _) => Loc.Format("TransferDone", title),
-            (TransferState.Canceled, _) => Loc.Format("TransferCanceled", title),
-            (_, TransferKind.Name) => Loc.Format("SoundNamingFailed", title, ErrorText(job)),
-            (_, TransferKind.Delete) => Loc.Format("TransferDeleteFailed", title, ErrorText(job)),
-            (_, TransferKind.Restore) => Loc.Format("TransferRestoreFailed", title, ErrorText(job)),
-            _ => Loc.Format("TransferFailed", title, ErrorText(job)),
+            (TransferState.Canceled, _) when problem is null => Loc.Format("TransferCanceled", title),
+            (_, TransferKind.Name) => Loc.Format("SoundNamingFailed", title, problem ?? ErrorText(job)),
+            (_, TransferKind.Delete) => Loc.Format("TransferDeleteFailed", title, problem ?? ErrorText(job)),
+            (_, TransferKind.Restore) => Loc.Format("TransferRestoreFailed", title, problem ?? ErrorText(job)),
+            _ => Loc.Format("TransferFailed", title, problem ?? ErrorText(job)),
         };
     }
 

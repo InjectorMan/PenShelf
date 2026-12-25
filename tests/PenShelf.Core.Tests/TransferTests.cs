@@ -335,11 +335,14 @@ public sealed class TransferTests : IDisposable
     private sealed class FakeWriter(Func<string, CancellationToken, Task<WriteOutcome>> write) : IPenFileWriter
     {
         public List<string> Written { get; } = [];
+        /// <summary>Of the running write.</summary>
+        public IProgress<long>? Progress { get; private set; }
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName,
             IProgress<long>? progress, Action? onVerifying, CancellationToken ct,
             Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
         {
+            Progress = progress;
             var r = await write(fileName, ct);
             lock (Written) Written.Add(fileName);
             onVerifying?.Invoke();
@@ -459,7 +462,7 @@ public sealed class TransferTests : IDisposable
     [Fact]
     public async Task Queue_EndsTheJobsOfAPenThatIsGone_BeforeAnotherOneGetsItsPlace()
     {
-        var other = PenE with { Root = _pen + "-2" };
+        var other = PenE with { Root = _pen + "-2", Connection = 2 };
         Directory.CreateDirectory(other.Root);
         var writer = new FakeWriter(async (f, ct) =>
         {
@@ -472,12 +475,11 @@ public sealed class TransferTests : IDisposable
         var c = queue.Enqueue(BookOf("c"), other)!;
         await WaitUntil(() => a.State == TransferState.Copying);
 
-        queue.EndWithoutPen([other]); // one look at the drives missed the pen, but it is still there
+        queue.EndWithoutPen([PenE, other]);
         Assert.Equal([a, b, c], queue.Pending);
 
-        Directory.Delete(_pen);
-        queue.EndWithoutPen([other]);
-        Directory.CreateDirectory(_pen); // another pen in the same place
+        // Another pen of the same model in the same place, or a flash disk that has got the letter.
+        queue.EndWithoutPen([other, PenE with { Connection = 3 }]);
         await WaitUntil(() => a.IsFinished && c.IsFinished);
 
         Assert.Equal((TransferState.Failed, TransferError.PenGone), (a.State, a.Error));
@@ -508,5 +510,73 @@ public sealed class TransferTests : IDisposable
         await WaitUntil(() => again.IsFinished);
         Assert.Equal(TransferState.Done, again.State);
         Assert.Equal(["a.bnl"], writer.Written);
+    }
+
+    [Fact]
+    public async Task Queue_RemembersWhatHasEnded_UntilSomebodyTakesIt()
+    {
+        var gate = new TaskCompletionSource();
+        var writer = new FakeWriter(async (_, ct) =>
+        {
+            await gate.Task.WaitAsync(ct);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        var b = queue.Enqueue(BookOf("b"), PenE)!;
+        Assert.Empty(queue.Ended);
+
+        b.Cancel();
+        Assert.Equal([b], queue.Ended);
+        gate.SetResult();
+        await WaitUntil(() => queue.Pending.Count == 0);
+
+        Assert.Equal([b, a], queue.Ended); // at the latest in the moment when it is not among the waiting ones
+        Assert.Equal([b, a], queue.TakeEnded());
+        Assert.Empty(queue.Ended);
+    }
+
+    [Fact]
+    public async Task Queue_ThatIsStopped_TakesNoOrders()
+    {
+        var writer = new FakeWriter((_, _) => Task.FromResult(WriteOutcome.Written));
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var failed = queue.Enqueue(BookOf("a"), PenE)!;
+        await WaitUntil(() => failed.IsFinished);
+
+        Assert.True(await queue.StopAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Null(queue.Enqueue(BookOf("b"), PenE));
+        Assert.Null(queue.EnqueueAgain(failed, PenE));
+        Assert.Empty(queue.Pending);
+    }
+
+    /// <summary>A big book goes back to a slow pen for minutes; one that does not answer at all is another thing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Stopping_WaitsAsLongAsThePenAnswers(bool answers)
+    {
+        var end = new TaskCompletionSource();
+        FakeWriter? writer = null;
+        writer = new FakeWriter(async (_, _) =>
+        {
+            for (var i = 0; answers && i < 12; i++)
+            {
+                await Task.Delay(100);
+                writer!.Progress!.Report(i);
+            }
+            if (!answers) await end.Task;
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var job = queue.Enqueue(BookOf("a"), PenE)!;
+        await WaitUntil(() => job.State == TransferState.Copying);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(answers, await queue.StopAsync(TimeSpan.FromMilliseconds(500)));
+        Assert.Equal(answers, job.IsFinished);
+        if (answers) Assert.InRange(watch.Elapsed.TotalSeconds, 0.9, 30);
+        end.TrySetResult();
     }
 }
