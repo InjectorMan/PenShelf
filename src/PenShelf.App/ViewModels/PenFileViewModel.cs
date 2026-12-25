@@ -66,11 +66,12 @@ public sealed partial class PenFileViewModel : ObservableObject
 
     /// <summary>
     /// The catalog book this file is an older version of (the first of several entries with the same files);
-    /// null when not older or ambiguous.
+    /// null when not older, ambiguous or doubtful.
     /// </summary>
     public Book? OlderBook { get; private set; }
 
     /// <summary>Books whose current version this file is; several when they share it.</summary>
+    public IReadOnlyList<Book> CurrentBooks { get; private set; } = [];
     public IReadOnlyList<string> CurrentBookKeys { get; private set; } = [];
 
     /// <summary>Name of the row's delete button for screen readers.</summary>
@@ -176,9 +177,10 @@ public sealed partial class PenFileViewModel : ObservableObject
     {
         _match = match;
         Kind = match.Kind;
-        CurrentBookKeys = match.Kind == MatchKind.Current ? match.Books.Select(b => b.Key).ToList() : [];
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
-        OlderBook = match.Kind == MatchKind.Older && PenCatalogMatcher.IsSingleContent(books) ? books[0] : null;
+        CurrentBooks = match.Kind == MatchKind.Current ? books : [];
+        CurrentBookKeys = CurrentBooks.Select(b => b.Key).ToList();
+        OlderBook = match.IsReplaceable ? books[0] : null;
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(OffersUpdate));
         ApplyTexts(match);
@@ -216,15 +218,14 @@ public sealed partial class PenFileViewModel : ObservableObject
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
         Title = match.Kind switch
         {
-            MatchKind.Current when books.Count > 1 => Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Older when books.Count > 1 && OlderBook is not null =>
+            MatchKind.Older when OlderBook is null => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
+            MatchKind.Current or MatchKind.Older when books.Count > 1 =>
                 Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Current or MatchKind.Older when books.Count == 1 => books[0].Title,
-            MatchKind.Older => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
+            MatchKind.Current or MatchKind.Older => books[0].Title,
             _ => File.Name,
         };
         Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";
-        StatusText = Loc.Get(match.Duplicate ? "MatchDuplicate" : match.Kind switch
+        StatusText = Loc.Get(match.IsUnreadable ? "MatchUnreadable" : match.Duplicate ? "MatchDuplicate" : match.Kind switch
         {
             MatchKind.Current => "MatchCurrent",
             MatchKind.Older => "MatchOlder",
@@ -250,7 +251,12 @@ public sealed partial class PenFileViewModel : ObservableObject
     private async Task LoadCoverAsync(string url)
     {
         var bitmap = await CoverLoader.LoadAsync(_covers, url);
-        if (bitmap is null || url != _coverUrl) return;
+        if (url != _coverUrl) return;
+        if (bitmap is null)
+        {
+            _coverRequested = false; // offline perhaps: tried again when the row comes into view the next time
+            return;
+        }
         _cover = bitmap;
         OnPropertyChanged(nameof(Cover));
     }

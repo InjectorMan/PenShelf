@@ -64,6 +64,9 @@ public sealed class BackupStore
         _freeSpace = freeSpace ?? FileHashing.FreeSpace;
     }
 
+    /// <summary>Somebody is going to read the backup, so it stays however old it is.</summary>
+    public Func<string, bool> IsNeeded { get; set; } = _ => false;
+
     /// <summary>Raised (on any thread) when a backup was added or removed.</summary>
     public event EventHandler? Changed;
 
@@ -72,6 +75,8 @@ public sealed class BackupStore
     {
         lock (_lock) return Entries().OrderByDescending(e => e.CreatedAt).ToList();
     }
+
+    public bool Contains(string id) => List().Any(e => e.Id == id);
 
     public string PathOf(BackupEntry entry) => Path.Combine(_dir, entry.Id + ".bnl");
 
@@ -110,7 +115,7 @@ public sealed class BackupStore
             // Read the copy back: the original may only be removed once a good copy is on this disk.
             if (new FileInfo(part).Length != size ||
                 await FileHashing.HashFileAsync(part, CancellationToken.None).ConfigureAwait(false) != sha)
-                throw new ChecksumMismatchException($"The backup of '{fileName}' does not match the original.");
+                throw new ChecksumMismatchException($"The backup of '{fileName}' does not match the original.", TransferError.BackupFailed);
             File.Move(part, target);
 
             var entry = new BackupEntry(id, fileName, size, sha, _time.GetUtcNow(), info.PenLabel, info.Reason,
@@ -158,10 +163,12 @@ public sealed class BackupStore
     {
         var limit = _time.GetUtcNow() - Retention;
         var changed = false;
+        // Asked outside the lock, the answer has one of its own.
+        var needed = List().Where(e => e.CreatedAt < limit && IsNeeded(e.Id)).Select(e => e.Id).ToHashSet();
         lock (_lock)
         {
             var entries = Entries();
-            foreach (var old in entries.Where(e => e.CreatedAt < limit || !File.Exists(PathOf(e))).ToList())
+            foreach (var old in entries.Where(e => e.CreatedAt < limit && !needed.Contains(e.Id) || !File.Exists(PathOf(e))).ToList())
             {
                 FileHashing.TryDelete(PathOf(old));
                 entries.Remove(old);
@@ -193,11 +200,33 @@ public sealed class BackupStore
             _entries = File.Exists(_indexFile) ? ReadIndex() : [];
             _entries.RemoveAll(e => e is null || !PenWriter.IsSafePenPath(e.FileName) || !IsId(e.Id));
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException ex)
+        {
+            _log.LogError(ex, "Backup index is damaged; {Count} backups are known from before", _entries.Count);
+            SetIndexAside();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogWarning(ex, "Backup index is unreadable; {Count} backups are known from before", _entries.Count);
         }
         return _entries;
+    }
+
+    /// <summary>
+    /// The next backup would write a new index over the damaged one. The copies are still in the folder, and what is left of
+    /// the index says what they are.
+    /// </summary>
+    private void SetIndexAside()
+    {
+        try
+        {
+            File.Move(_indexFile, Path.Combine(_dir, $"index-damaged-{_time.GetUtcNow():yyyyMMdd-HHmmss}.json"), overwrite: true);
+            if (_entries.Count > 0) Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "The damaged index could not be set aside");
+        }
     }
 
     private List<BackupEntry> ReadIndex()
@@ -213,7 +242,11 @@ public sealed class BackupStore
     {
         Directory.CreateDirectory(_dir);
         var tmp = _indexFile + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, JsonOptions));
+        using (var stream = File.Create(tmp))
+        {
+            JsonSerializer.Serialize(stream, _entries, JsonOptions);
+            stream.Flush(flushToDisk: true); // a power failure could leave an empty file under the new name
+        }
         File.Move(tmp, _indexFile, overwrite: true);
     }
 

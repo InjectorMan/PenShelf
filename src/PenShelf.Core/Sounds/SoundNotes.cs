@@ -37,6 +37,12 @@ public sealed class SoundNotes(AppPaths paths, ILogger? logger = null)
         }
     }
 
+    /// <summary>The same song is going to be under another name.</summary>
+    public void Copy(string path, string newPath, long size)
+    {
+        if (Notes().Find(n => IsFor(n, path, size)) is { } note) Save(note with { Path = newPath });
+    }
+
     private static bool IsFor(SoundNote note, string path, long size) =>
         note.Size == size && string.Equals(note.Path, path, StringComparison.OrdinalIgnoreCase);
 

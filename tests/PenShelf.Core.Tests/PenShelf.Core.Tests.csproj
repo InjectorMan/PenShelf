@@ -17,6 +17,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Using Include="Xunit" />
+    <Using Include="PenShelf.Tests" />
   </ItemGroup>
 </Project>

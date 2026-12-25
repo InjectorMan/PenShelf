@@ -13,6 +13,7 @@ public sealed record BookCatalog
     public DateTimeOffset GeneratedAt { get; init; }
     public DateTimeOffset CheckedAt { get; init; }
     public string Source { get; init; } = "";
+    [JsonConverter(typeof(UsableBooksConverter))]
     public List<Book> Books { get; init; } = [];
 
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -34,10 +35,42 @@ public sealed record BookCatalog
             throw new InvalidDataException("Catalog is empty.");
         if (catalog.SchemaVersion != SupportedSchemaVersion)
             throw new InvalidDataException($"Unsupported catalog schema version {catalog.SchemaVersion}.");
-        if (catalog.Books.Count == 0)
+        if (catalog.Books is not { Count: > 0 })
             throw new InvalidDataException("Catalog contains no books.");
         return catalog;
     }
+}
+
+/// <summary>
+/// Leaves out what cannot be used. One bad entry must not take the others with it, an update to a book without files would only
+/// delete the old one, and a file without its size and hash could never be verified.
+/// </summary>
+internal sealed class UsableBooksConverter : JsonConverter<List<Book>>
+{
+    public override List<Book> Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("Expected a list of books.");
+        var books = new List<Book>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            using var entry = JsonDocument.ParseValue(ref reader);
+            try
+            {
+                if (entry.Deserialize<Book>(options) is { } book && IsUsable(book)) books.Add(book);
+            }
+            catch (JsonException)
+            {
+                // Something is missing or has another type.
+            }
+        }
+        return books;
+    }
+
+    private static bool IsUsable(Book book) =>
+        !string.IsNullOrWhiteSpace(book.Title) && book.PageUrl is not null
+        && book.Files is { Count: > 0 } && book.Files.All(f => f is { FileName: not null, Url: not null, Size: > 0, Sha256: not null });
+
+    public override void Write(Utf8JsonWriter writer, List<Book> value, JsonSerializerOptions options) => JsonSerializer.Serialize(writer, value, options);
 }
 
 public sealed record Book

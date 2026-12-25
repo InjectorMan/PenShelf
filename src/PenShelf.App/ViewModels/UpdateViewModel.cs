@@ -10,16 +10,17 @@ namespace PenShelf.App.ViewModels;
 
 /// <summary>
 /// Offers a newer version of the app and installs it when the user agrees. Installing restarts the app, so it never
-/// starts while the pen is being written to.
+/// starts while the pen is being written to or a new recording is not on the pen yet.
 /// </summary>
 public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 {
-    private enum Problem { None, Failed, OtherInstance }
+    private enum Problem { None, Failed, OtherInstance, UnsavedSound }
     private enum CheckState { Running, Finished, NotInstalled, Failed }
 
     private readonly IAppUpdater _updater;
     private readonly TransferQueue _transfers;
     private readonly OverlayHost _overlay;
+    private readonly LeavingViewModel _leaving;
     private readonly Action _exit;
     private readonly ILogger _log;
     private readonly CancellationTokenSource _closing = new();
@@ -29,8 +30,10 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     private int _percent;
 
     /// <param name="exit">Closes the app the usual way; the new version is installed after that.</param>
-    public UpdateViewModel(IAppUpdater updater, TransferQueue transfers, OverlayHost overlay, Action exit, ILogger log)
+    public UpdateViewModel(IAppUpdater updater, TransferQueue transfers, OverlayHost overlay, LeavingViewModel leaving,
+        Action exit, ILogger log)
     {
+        _leaving = leaving;
         _updater = updater;
         _transfers = transfers;
         _overlay = overlay;
@@ -58,6 +61,9 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     public partial bool IsPenBusy { get; private set; }
 
+    /// <summary>There may be newer versions for this system, so it makes sense to offer to look for them.</summary>
+    public bool IsSupported => _updater.IsSupported;
+
     public bool IsAvailable => Version is not null;
     public bool IsError => _problem != Problem.None;
 
@@ -71,6 +77,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
         { IsAvailable: false } => null,
         { _problem: Problem.OtherInstance } => Loc.Get("AppUpdateOtherInstance"),
         { _problem: Problem.Failed } => Loc.Get("AppUpdateFailed"),
+        { _problem: Problem.UnsavedSound } => Loc.Get("AppUpdateUnsavedSound"),
         { IsPenBusy: true, IsUpdating: false } => Loc.Format("AppUpdatePenBusy", Version),
         _ => null,
     };
@@ -87,7 +94,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>False when <see cref="StatusText"/> already says more about the version on offer.</summary>
-    public bool HasCheckText => !HasStatus || _check is CheckState.Running or CheckState.Failed;
+    public bool HasCheckText => IsSupported && (!HasStatus || _check is CheckState.Running or CheckState.Failed);
 
     /// <summary>The user asks again. It stays enabled while a check runs, so that the button keeps the focus.</summary>
     [RelayCommand(CanExecute = nameof(CanCheck), AllowConcurrentExecutions = true)]
@@ -101,7 +108,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task CheckAsync()
     {
-        if (_check == CheckState.Running || IsUpdating) return;
+        if (!IsSupported || _check == CheckState.Running || IsUpdating) return;
         SetProblem(Problem.None);
         SetCheck(CheckState.Running);
         try
@@ -146,6 +153,12 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
             if (IsPenBusy)
             {
                 IsUpdating = false;
+                return;
+            }
+            if (_leaving.HasUnsavedRecording)
+            {
+                IsUpdating = false;
+                SetProblem(Problem.UnsavedSound);
                 return;
             }
             if (_updater.IsOtherInstanceRunning)

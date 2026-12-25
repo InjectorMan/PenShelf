@@ -14,9 +14,9 @@ Aplikacja komputerowa do zarządzania książkami w mówiącym piórze Albik. Po
 
 - **Katalog**: książki z [albi-katalog](https://github.com/TomOndrej/albi-katalog) (wydania czeskie, polskie i angielskie) z okładkami, wyszukiwaniem i jednym przyciskiem na każdej karcie, zależnie od tego, co można zrobić z książką: wgrać, zaktualizować albo usunąć z pióra. Karta pokazuje też postęp.
 - **Pióro**: wykrywa podłączone pióra (także kilka naraz), pokazuje wolne miejsce i książki w piórze oraz dopasowuje każdy plik do książek ze wszystkich katalogów, niezależnie od tego, który jest wyświetlany (aktualny, starsza wersja, nieznany, duplikat).
-- **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i zapisywaną na komputerze) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej; kolejka wygląda jak stos kart, który rozwija się w listę.
+- **Wgrywanie**: pobiera książkę (sprawdzaną za pomocą SHA-256 i przechowywaną na komputerze, dopóki nie pozostanie nieużywana przez 30 dni) i kopiuje ją do pióra z weryfikacją. Książki są wgrywane kolejno, jedna po drugiej; kolejka wygląda jak stos kart, który rozwija się w listę. Podczas wgrywania jednej książki do pióra następna jest już pobierana. To, co się nie uda, na przykład przez poluzowany kabel, zostaje na ekranie i można to ponowić jednym kliknięciem.
 - **Aktualizacja i usuwanie**: aktualizacja jednej książki lub wszystkich naraz zastępuje starszą wersję w piórze, a usunięcie wymaga potwierdzenia. Każdy plik usuwany z pióra jest najpierw zapisywany na komputerze jako sprawdzona kopia zapasowa. Operację można od razu cofnąć albo przez 30 dni przywrócić plik w oknie Kopie zapasowe.
-- **Moje dźwięki** (Windows i macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku. W systemie macOS konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/), w systemie Windows nic więcej nie jest potrzebne. W systemie Linux strona jest ukryta.
+- **Moje dźwięki** (Windows i macOS): dźwięk można nagrać mikrofonem albo wybrać z pliku i umieścić na jednej z naklejek REC301–REC408 lub wśród plików MP3. Na naklejkę aplikacja go pogłośni, przekonwertuje i zapisze nazwę w samym pliku; gotowy plik MP3 trafia między piosenki bez zmian w dźwięku, tylko bez tagów i z krótką nazwą pliku. W systemie macOS konwersja do MP3 wymaga programu [ffmpeg](https://ffmpeg.org/), w systemie Windows nic więcej nie jest potrzebne. W systemie Linux strona jest ukryta.
 - **Filtry**: wyszukiwanie i klikalne filtry na stronach z książkami.
 - **Wysuwanie**: pióro można wysunąć bezpośrednio w aplikacji (Windows i macOS).
 - **Klawiatura**: wszystko można obsłużyć z klawiatury. W systemie macOS typowe skróty z ⌘ są na pasku menu.
@@ -28,11 +28,11 @@ Windows 10 lub 11, 64-bitowy. Pobierz `TomOndrej.PenShelf-win-Setup.exe` z [najn
 
 Instalator nie jest jeszcze podpisany, dlatego system może wyświetlić okno „System Windows ochronił ten komputer”. Jeśli plik pochodzi z powyższego linku, wybierz **Więcej informacji**, a następnie **Uruchom mimo to**.
 
-Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane, w tym kopie zapasowe książek z pióra, pozostaną w `%LOCALAPPDATA%\PenShelf`; jeśli nie są już potrzebne, usuń ten folder samodzielnie.
+Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane, w tym kopie zapasowe książek i dźwięków z pióra, pozostaną w `%LOCALAPPDATA%\PenShelf`; jeśli nie są już potrzebne, usuń ten folder samodzielnie.
 
 ## Technologie
 
-- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (na razie Windows, później macOS i Linux), CommunityToolkit.Mvvm
+- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (instalator jest dla Windows, w systemach macOS i Linux aplikację uruchamia się z kodu źródłowego), CommunityToolkit.Mvvm
 - `src/PenShelf.Core`: logika niezależna od interfejsu (katalog i jego kopia offline, wykrywanie pióra, dopasowywanie, przesyłanie, kopie zapasowe)
 - `src/PenShelf.App`: interfejs w Avalonii
 - `tests/PenShelf.Core.Tests`: testy jednostkowe części Core
@@ -51,7 +51,7 @@ Katalogi, okładki, pobrane książki i kopie zapasowe są przechowywane w folde
 
 ## Diagnostyka
 
-Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** w panelu bocznym, w systemie macOS menu aplikacji) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
+Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs`, w systemie macOS w `~/Library/Application Support/PenShelf/logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** w panelu bocznym, w systemie macOS menu aplikacji) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
 
 Po uruchomieniu zainstalowana aplikacja sprawdza na GitHubie, czy jest nowsza wersja. Pobiera ją i instaluje dopiero po kliknięciu **Zaktualizuj** i potwierdzeniu. Panel O aplikacji pokazuje zainstalowaną wersję i pozwala w każdej chwili ponownie sprawdzić aktualizacje.
 

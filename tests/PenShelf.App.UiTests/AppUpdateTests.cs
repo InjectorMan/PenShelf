@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using PenShelf.App.Localization;
 using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
 using static PenShelf.App.UiTests.MainWindowTests;
 
@@ -101,13 +102,35 @@ public sealed class AppUpdateTests
     }
 
     [AvaloniaFact]
+    public async Task ARecordingMadeDuringTheDownload_PostponesTheInstall()
+    {
+        var download = new TaskCompletionSource();
+        await using var ui = await StartAsync(nameof(ARecordingMadeDuringTheDownload_PostponesTheInstall));
+        ui.Updater.DownloadReady = download.Task;
+        await ConfirmUpdateAsync(ui);
+        await ui.WaitUntil(() => ui.Updater.Downloads == 1, "download started");
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        await ui.WaitUntil(() => ui.Host.Sounds!.HasPen, "pen read");
+        ui.Host.MainViewModel.NewSoundCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Visible<Button>().Single(b => b.Name == "RecordButton").Command!.Execute(null);
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+
+        download.SetResult();
+        await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "explanation shown");
+        Assert.StartsWith("Nejdřív dokončete novou nahrávku", Status(ui).Text);
+        Assert.Equal((0, 0), (ui.Updater.Installs, ui.ExitRequests));
+        Assert.True(ui.Microphone.IsOn);
+    }
+
+    [AvaloniaFact]
     public async Task AnotherRunningCopy_StopsTheInstall()
     {
         await using var ui = await StartAsync(nameof(AnotherRunningCopy_StopsTheInstall));
         ui.Updater.IsOtherInstanceRunning = true;
         await ConfirmUpdateAsync(ui);
         await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "explanation shown");
-        Assert.StartsWith("PenShelf běží ještě v jiném okně.", Status(ui).Text);
+        Assert.StartsWith("PenShelf běží ještě v jiném okně", Status(ui).Text);
         Assert.Equal(0, ui.Updater.Installs);
         Assert.Equal(0, ui.ExitRequests);
     }
@@ -120,8 +143,7 @@ public sealed class AppUpdateTests
         await ConfirmUpdateAsync(ui);
         await ui.WaitUntil(() => Status(ui).IsEffectivelyVisible, "error shown");
         Assert.StartsWith("Aktualizace se nepodařila.", Status(ui).Text);
-        Assert.Equal(AutomationLiveSetting.Assertive,
-            ControlAutomationPeer.CreatePeerForElement(Status(ui)).GetLiveSetting());
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.StartsWith("Aktualizace se nepodařila.", StringComparison.Ordinal) && a.IsUrgent), "read at once");
         Assert.Equal(0, ui.ExitRequests);
         ui.Screenshot("error");
 

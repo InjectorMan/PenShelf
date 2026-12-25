@@ -54,8 +54,12 @@
               <DockPanel>
                 <Button Classes="quiet cancel" DockPanel.Dock="Right" Content="×" Command="{Binding CancelCommand}"
                         AutomationProperties.Name="{Binding CancelName}" ToolTip.Tip="{loc:Tr TransferCancel}" />
-                <TextBlock Classes="small" Text="{Binding Title}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Classes="small" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Title}" />
+                  <!-- The next book is downloaded while the pen is busy with this one. -->
+                  <TextBlock Name="NoteText" Classes="secondary caption" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                </StackPanel>
               </DockPanel>
             </Border>
           </DataTemplate>

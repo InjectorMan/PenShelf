@@ -14,31 +14,45 @@ public static partial class FileNameKey
     [GeneratedRegex(@"(\.bnl)+$", RegexOptions.IgnoreCase)]
     private static partial Regex Extension();
 
-    // "_3571", " 3571", "-3571" and the upload timestamp variant "_3328-20220222-123801".
-    [GeneratedRegex(@"[ _-](\d{3,5})(-\d{8}-\d{6})?$")]
-    private static partial Regex NumberSuffix();
+    // The time of the upload, before the name or behind it: "1784196189-4088_globus-junior", "_3328-20220222-123801",
+    // "_2495-2025-11-20".
+    [GeneratedRegex(@"^(\d{10}-)+|-(\d{8}-\d{6}|\d{4}-\d{2}-\d{2})$")]
+    private static partial Regex UploadTime();
+
+    // "_3571", " 3571", "-3571", and what an upload may leave behind it: "_3021-1", "_3273-".
+    [GeneratedRegex(@"[ _-](?<number>\d{3,5})(-\d{1,2}){0,2}[ _-]*$")]
+    private static partial Regex NumberBehind();
+
+    // The Polish edition has it in front: "4088_globus-junior".
+    [GeneratedRegex(@"^(?<number>\d{4})[ _-]+(?=\D)")]
+    private static partial Regex NumberInFront();
 
     [GeneratedRegex(@"[^a-z0-9]+")]
     private static partial Regex NonAlphanumeric();
 
-    public static string Key(string fileNameOrTitle)
+    /// <summary>The number of the book, if the name has one, and the name without it.</summary>
+    private static (string? Number, string Name) Split(string fileNameOrTitle)
     {
-        var s = Extension().Replace(fileNameOrTitle.Trim(), "");
-        s = NumberSuffix().Replace(s, "");
-        s = SearchText.Normalize(s);
-        return NonAlphanumeric().Replace(s, " ").Trim();
+        var s = UploadTime().Replace(Extension().Replace(fileNameOrTitle.Trim(), ""), "");
+        var match = NumberBehind().Match(s);
+        if (!match.Success) match = NumberInFront().Match(s);
+        return match.Success ? (match.Groups["number"].Value, s.Remove(match.Index, match.Length)) : (null, s);
     }
+
+    public static string Key(string fileNameOrTitle) =>
+        NonAlphanumeric().Replace(SearchText.Normalize(Split(fileNameOrTitle).Name), " ").Trim();
 
     /// <summary>
     /// Pattern for names whose "_" may stand for a letter the writing tool could not encode ("Ka_párkova hudebka"
     /// for "Kašpárkova hudebka", "Starověké _ecko" for "Starověké Řecko"). Each "_" matches one letter, a space or
-    /// nothing; the pattern must match a whole <see cref="Key"/>. Null when the name has no "_".
+    /// nothing; the pattern must match a whole <see cref="Key"/>. Null when the name has no "_", and when so little is left
+    /// of it that it would fit all kinds of titles.
     /// </summary>
     public static Regex? LostLetterPattern(string fileName)
     {
-        var s = Extension().Replace(fileName.Trim(), "");
-        s = NumberSuffix().Replace(s, "");
-        if (!s.Contains('_')) return null;
+        var s = Split(fileName).Name;
+        var lost = s.Count(c => c == '_');
+        if (lost == 0 || s.Count(char.IsLetterOrDigit) < Math.Max(4, 2 * lost)) return null;
 
         var parts = SearchText.Normalize(s).Split('_').Select(p => NonAlphanumeric().Replace(p, " ")).ToArray();
         parts[0] = parts[0].TrimStart();
@@ -55,10 +69,6 @@ public static partial class FileNameKey
         return new Regex(sb.Append('$').ToString(), RegexOptions.CultureInvariant);
     }
 
-    /// <summary>Book number from the file name suffix ("…_3571.bnl" → "3571"), or null.</summary>
-    public static string? Number(string fileName)
-    {
-        var m = NumberSuffix().Match(Extension().Replace(fileName.Trim(), ""));
-        return m.Success ? m.Groups[1].Value : null;
-    }
+    /// <summary>Book number from the file name ("…_3571.bnl", "4088_….bnl"), or null.</summary>
+    public static string? Number(string fileName) => Split(fileName).Number;
 }

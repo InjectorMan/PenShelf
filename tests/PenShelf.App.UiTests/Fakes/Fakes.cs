@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using PenShelf.App.Services;
 using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.UiTests.Fakes;
 
@@ -77,11 +78,65 @@ public sealed class FakePen
     public string PathOf(string name) => Path.Combine(Root, name);
 }
 
+/// <summary>Writes to the folder of a <see cref="FakePen"/>, and as slowly as the test wants.</summary>
+public sealed class FakePenWriter : IPenFileWriter
+{
+    private readonly PenWriter _inner = new();
+
+    /// <summary>Files that are written only once their task completes, by their name.</summary>
+    public ConcurrentDictionary<string, Task> Delayed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Files that cannot be written.</summary>
+    public ConcurrentDictionary<string, Exception> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The pen does not answer until this completes, whatever the app does.</summary>
+    public Task? Stuck { get; set; }
+    public bool IsStuck { get; private set; }
+
+    /// <summary>Asked before every write; it waits for the answer and fails with it.</summary>
+    public Func<string, Task>? Hold { get; set; }
+
+    /// <summary>A file is going to be written.</summary>
+    public event Action<string>? Writing;
+
+    /// <summary>The pen is unplugged in the moment when the old version has gone and the new one has no name yet.</summary>
+    public bool LosesOld { get; set; }
+
+    public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
+    {
+        Writing?.Invoke(fileName);
+        if (Stuck is { } answer)
+        {
+            IsStuck = true;
+            await answer;
+        }
+        if (Hold is { } hold) await hold(fileName).WaitAsync(ct);
+        if (LosesOld && reserve is null) throw new PenUnavailableException("unplugged");
+        if (LosesOld && makeWay is { } way)
+            makeWay = async () =>
+            {
+                await way();
+                throw new PenUnavailableException("unplugged");
+            };
+        if (Delayed.TryGetValue(fileName, out var ready)) await ready.WaitAsync(ct);
+        if (Failing.TryGetValue(fileName, out var error)) throw error;
+        return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
+    }
+
+    public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
+    public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => _inner.DeleteAsync(penRoot, fileName, ct);
+    public long? FreeSpace(string penRoot) => _inner.FreeSpace(penRoot);
+}
+
 /// <summary>Drive list the tests control: connecting and disconnecting pens without hardware.</summary>
 public sealed class FakeDriveProvider : IDriveProvider
 {
     private readonly List<FakePen> _pens = [];
     private readonly Lock _lock = new();
+
+    /// <summary>Changes with every book, on every pen at once.</summary>
+    public long FreeBytes { get; set; } = 16L << 30;
 
     public void Connect(FakePen pen)
     {
@@ -99,7 +154,7 @@ public sealed class FakeDriveProvider : IDriveProvider
         {
             return _pens
                 .Select(p => new DriveSnapshot(p.Root, PenDetector.PenLabel, DriveType.Removable, IsReady: true,
-                    TotalBytes: 32L << 30, FreeBytes: 16L << 30))
+                    TotalBytes: 32L << 30, FreeBytes))
                 .ToList();
         }
     }
@@ -142,13 +197,17 @@ public sealed class RecordingShell : IDesktopShell
     public Task<IReadOnlyList<string>> PickFilesAsync(string typeName, IReadOnlyList<string> extensions, bool several)
     {
         Picks++;
-        return Task.FromResult(FilesToPick);
+        return OpenPicker?.Task ?? Task.FromResult(FilesToPick);
     }
+
+    /// <summary>The picker stays open until this gets an answer.</summary>
+    public TaskCompletionSource<IReadOnlyList<string>>? OpenPicker { get; set; }
 }
 
 /// <summary>Offers a new version of the app without any network or installer.</summary>
 public sealed class FakeUpdater : IAppUpdater
 {
+    public bool IsSupported { get; set; } = true;
     /// <summary>The version on offer; null when the app is up to date.</summary>
     public string? NewVersion { get; set; }
     public Exception? CheckError { get; set; }

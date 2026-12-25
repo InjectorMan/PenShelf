@@ -7,7 +7,8 @@ namespace PenShelf.Core.Settings;
 /// <summary>User choices kept between runs.</summary>
 /// <param name="Language">Culture name of the UI language, e.g. "en-US"; null means the default.</param>
 /// <param name="Catalog">Id of the chosen catalog, e.g. "pl"; null means the default. Independent of the language.</param>
-public sealed record UserSettings(string? Language = null, string? Catalog = null);
+/// <param name="Zoom">Chosen scale of the window, 1 is 100 %; null follows the text size of the system.</param>
+public sealed record UserSettings(string? Language = null, string? Catalog = null, double? Zoom = null);
 
 /// <summary>Reads and writes <see cref="UserSettings"/> as JSON in <see cref="AppPaths.SettingsFile"/>.</summary>
 public sealed class UserSettingsStore(AppPaths paths, ILogger? logger = null)

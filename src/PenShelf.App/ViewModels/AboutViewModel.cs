@@ -9,7 +9,7 @@ namespace PenShelf.App.ViewModels;
 /// <summary>The About panel: the installed version, the check for a newer one, links and the problem report.</summary>
 public sealed partial class AboutViewModel(
     UpdateViewModel update, string dataDirectory, IUrlLauncher launcher, IDesktopShell shell,
-    Action reportProblem, Action close) : ObservableObject
+    Action reportProblem, Action close) : ObservableObject, ILocalizedPanel
 {
     public UpdateViewModel Update { get; } = update;
 
@@ -18,6 +18,8 @@ public sealed partial class AboutViewModel(
     public partial bool IsModified { get; set; } = AppLinks.IsModified;
 
     public string VersionText => Loc.Format("AboutVersion", SystemInfo.ReleaseVersion);
+
+    public void RefreshTexts() => OnPropertyChanged(nameof(VersionText));
 
     [RelayCommand]
     private Task OpenReleasesAsync() => launcher.OpenAsync(AppLinks.Releases);

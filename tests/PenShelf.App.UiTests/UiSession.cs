@@ -1,4 +1,8 @@
+using System.Diagnostics;
+using System.Reflection;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -26,8 +30,16 @@ public sealed class UiSession : IAsyncDisposable
     private readonly string _testName;
     private bool _restarted;
 
+    /// <summary>Folders that stand for pens do not need a moment to disappear, and the tests know what they click on.</summary>
+    static UiSession()
+    {
+        Core.Transfers.TransferQueue.LeavingTime = TimeSpan.Zero;
+        TransferBar.ClicksPass = TimeSpan.Zero;
+    }
+
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true)
+        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true,
+        double textScale = 1, TestCatalog? catalog = null)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -35,7 +47,7 @@ public sealed class UiSession : IAsyncDisposable
         Directory.CreateDirectory(_root);
         Paths = new AppPaths(Path.Combine(_root, "appdata"));
 
-        Catalog = new TestCatalog();
+        Catalog = catalog ?? new TestCatalog();
         PolishCatalog = TestCatalog.Polish();
         Server = new FakeServer(Catalog, PolishCatalog);
         Updater = updater ?? new FakeUpdater();
@@ -50,6 +62,8 @@ public sealed class UiSession : IAsyncDisposable
                 UrlLauncher = Launcher,
                 Shell = Shell,
                 Time = time ?? TimeProvider.System,
+                Writer = Writer,
+                TextScale = textScale,
                 Updater = Updater,
                 Ejector = ejector,
                 Sounds = sounds ? SoundTools : null,
@@ -69,6 +83,7 @@ public sealed class UiSession : IAsyncDisposable
     public FakeDriveProvider Drives { get; } = new();
     public RecordingUrlLauncher Launcher { get; } = new();
     public RecordingShell Shell { get; } = new();
+    public FakePenWriter Writer { get; } = new();
     public FakeUpdater Updater { get; }
     public FakeSoundTools SoundTools { get; } = new();
     public FakeSoundRecorder Microphone { get; } = new();
@@ -80,11 +95,11 @@ public sealed class UiSession : IAsyncDisposable
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
         TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true,
-        bool microphone = true)
+        bool microphone = true, TestCatalog? catalog = null)
     {
         var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds,
-            microphone: microphone);
-        session.Window.Show();
+            microphone: microphone, catalog: catalog);
+        session.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
         return session;
@@ -95,18 +110,36 @@ public sealed class UiSession : IAsyncDisposable
     /// only disposed.
     /// </summary>
     /// <param name="configure">Changes the server before the app starts, e.g. to simulate no internet.</param>
-    public async Task<UiSession> RestartAsync(string language = "cs", Action<FakeServer>? configure = null)
+    /// <param name="textScale">Text size set in the system meanwhile.</param>
+    public async Task<UiSession> RestartAsync(string language = "cs", Action<FakeServer>? configure = null, double textScale = 1)
     {
         _restarted = true;
         Window.Close();
         await Host.DisposeAsync();
-        var session = new UiSession(_testName, language, Window.Width, time: null, _root);
+        var session = new UiSession(_testName, language, Window.Width, time: null, _root, textScale: textScale);
         configure?.Invoke(session.Server);
-        session.Window.Show();
+        session.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count > 0, "catalog rows shown");
         return session;
     }
+
+    private void Show()
+    {
+        Window.Show();
+        // The systems tell the screen reader that a live element has changed when its name does.
+        var peer = ControlAutomationPeer.CreatePeerForElement(Single<Announcer>());
+        peer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != AutomationElementIdentifiers.NameProperty) return;
+            Assert.NotEqual(e.OldValue, e.NewValue);
+            Assert.Equal(e.NewValue, peer.GetName());
+            Announced.Add((peer.GetName(), peer.GetLiveSetting() == AutomationLiveSetting.Assertive));
+        };
+    }
+
+    /// <summary>What a screen reader has read out by itself, and whether it interrupted what it was reading.</summary>
+    public List<(string Text, bool IsUrgent)> Announced { get; } = [];
 
     // ---- pens ----
 
@@ -266,12 +299,11 @@ public sealed class UiSession : IAsyncDisposable
     public string? CatalogBadge(string title) => Badge(CatalogRow(title));
 
     /// <summary>Whether a visible text element shows exactly this text.</summary>
-    public bool ShowsText(string text) =>
-        Window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+    public bool ShowsText(string text) => VisibleTexts().Any(t => t == text);
 
-    public bool ShowsTextStartingWith(string prefix) =>
-        Window.GetVisualDescendants().OfType<TextBlock>()
-            .Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith(prefix, StringComparison.Ordinal) == true);
+    public bool ShowsTextStartingWith(string prefix) => VisibleTexts().Any(t => t?.StartsWith(prefix, StringComparison.Ordinal) == true);
+
+    private IEnumerable<string?> VisibleTexts() => Visible<TextBlock>().Select(t => t.Text);
 
     // ---- dialogs and the bottom bar ----
 
@@ -313,19 +345,51 @@ public sealed class UiSession : IAsyncDisposable
         (within ?? Window).GetVisualDescendants().OfType<Button>()
             .Any(b => b.IsEffectivelyVisible && b.Content as string == text);
 
+    /// <summary>
+    /// Closes the window the way its close button does, or quits the app; the headless platform has neither.
+    /// </summary>
+    /// <returns>False when the window stays open, e.g. because it asks first.</returns>
+    public bool CloseWindow(WindowCloseReason reason = WindowCloseReason.WindowClosing)
+    {
+        var stays = (bool)typeof(Window).GetMethod("HandleClosing", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Window, [reason])!;
+        Dispatcher.UIThread.RunJobs();
+        return !stays;
+    }
+
+    /// <summary>The user goes to another app, or comes back. Avalonia takes the focus away meanwhile.</summary>
+    public async Task SwitchAppAsync(bool back)
+    {
+        var platform = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(Window)!;
+        foreach (var name in back ? new[] { "Activated" } : ["Deactivated", "LostFocus"])
+            (platform.GetType().GetProperty(name)!.GetValue(platform) as Action)?.Invoke();
+        await SettleAsync();
+    }
+
     // ---- input ----
 
-    private Point CenterOf(Visual control) =>
-        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
-        ?? throw new InvalidOperationException($"{control} is not in the window.");
+    /// <summary>Where it is right now: a button that has just appeared next to it may have moved it.</summary>
+    private Point CenterOf(Visual control)
+    {
+        Window.UpdateLayout();
+        return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
+            ?? throw new InvalidOperationException($"{control} is not in the window.");
+    }
 
     public void Hover(Visual control) => Window.MouseMove(CenterOf(control));
+
+    private (Point At, (Visual?, object?) Thing, Stopwatch Since) _lastClick = (default, default, Stopwatch.StartNew());
 
     public void Click(Visual control, MouseButton button = MouseButton.Left)
     {
         var point = CenterOf(control);
+        // Two quick clicks in the same place are a double click, and nobody makes one on two different things. A view is used again
+        // for the next panel of its kind.
+        var thing = (control, (control as StyledElement)?.DataContext);
+        var pause = TimeSpan.FromMilliseconds(520) - _lastClick.Since.Elapsed;
+        if (_lastClick.Thing != thing && Point.Distance(point, _lastClick.At) < 5 && pause > TimeSpan.Zero) Thread.Sleep(pause);
         Window.MouseMove(point);
         Window.MouseDown(point, button);
+        _lastClick = (point, thing, Stopwatch.StartNew());
         Window.MouseUp(point, button);
         Dispatcher.UIThread.RunJobs();
     }

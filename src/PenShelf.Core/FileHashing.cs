@@ -30,7 +30,10 @@ public static class FileHashing
     /// Something else may be reading the file just now: the list of the sounds, or an antivirus. Windows then refuses to
     /// change or delete it, so it is worth waiting for a moment.
     /// </summary>
-    public static async Task WhenFreeAsync(Action change)
+    /// <param name="needsName">
+    /// The change needs the name of a file that has just been deleted. Windows keeps it until nobody reads that file any more.
+    /// </param>
+    public static async Task WhenFreeAsync(Action change, bool needsName = false)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -39,7 +42,7 @@ public static class FileHashing
                 change();
                 return;
             }
-            catch (IOException ex) when (attempt < 10 && IsInUse(ex))
+            catch (Exception ex) when (attempt < 10 && (IsInUse(ex) || needsName && IsNameTaken(ex)))
             {
                 await Task.Delay(200).ConfigureAwait(false);
             }
@@ -47,8 +50,11 @@ public static class FileHashing
     }
 
     /// <summary>A sharing or lock violation on Windows; EWOULDBLOCK on Linux and macOS.</summary>
-    private static bool IsInUse(IOException ex) =>
-        OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 32 or 33 : ex.HResult is 11 or 35;
+    private static bool IsInUse(Exception ex) =>
+        ex is IOException && (OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 32 or 33 : ex.HResult is 11 or 35);
+
+    /// <summary>"File exists", "already exists" and "access denied"; which of them depends on the file system.</summary>
+    private static bool IsNameTaken(Exception ex) => OperatingSystem.IsWindows() && (ex.HResult & 0xFFFF) is 80 or 183 or 5;
 
     /// <summary>Free space of the volume that holds <paramref name="path"/>, or null when it cannot be determined.</summary>
     public static long? FreeSpace(string path)

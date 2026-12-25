@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,11 +12,16 @@ namespace PenShelf.App.ViewModels;
 /// Panel where a new sound begins: records it with the microphone, or lets the user choose a file instead. The
 /// microphone is on only between the two clicks on the button.
 /// </summary>
-public sealed partial class SoundRecorderViewModel : ObservableObject
+public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordingPanel, ILocalizedPanel
 {
-    /// <summary>Longer recordings are most likely forgotten ones.</summary>
-    public static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
+    /// <summary>Longer recordings are most likely forgotten ones; a fairy tale read aloud should fit in.</summary>
+    public static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(0.4);
+    /// <summary>
+    /// The microphone gives something every 50 ms. This long without anything means that it was unplugged or that the disk is
+    /// full; one that has just been turned on may need a while.
+    /// </summary>
+    private static readonly TimeSpan Standstill = TimeSpan.FromSeconds(3);
     /// <summary>-60 dB: less than any working microphone hears in a quiet room.</summary>
     private const double Nothing = 0.001;
 
@@ -25,24 +31,33 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly CancellationTokenSource _closed = new();
     private IRecording? _recording;
+    private bool _isPicking;
     private string _file = "";
+    /// <summary>Length of the recording when it grew the last time.</summary>
+    private (TimeSpan Length, long At) _last;
 
-    public SoundRecorderViewModel(SoundsViewModel owner, ISoundRecorder microphone, int? sticker)
+    /// <param name="behind">An earlier recording that comes back when there is no better one.</param>
+    public SoundRecorderViewModel(SoundsViewModel owner, ISoundRecorder microphone, int? sticker, SoundEditorViewModel? behind = null)
     {
+        Behind = behind;
         _owner = owner;
         _microphone = microphone;
         _sticker = sticker;
-        Heading = sticker is { } n ? SoundItemViewModel.LabelOf(n) : Loc.Get("SoundNew");
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
         _timer.Tick += (_, _) => Refresh();
     }
 
-    public string Heading { get; }
+    public string Heading => _sticker is { } n ? SoundItemViewModel.LabelOf(n) : Loc.Get("SoundNew");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Hint), nameof(ButtonName))]
     [NotifyCanExecuteChangedFor(nameof(PickCommand))]
     public partial bool IsRecording { get; private set; }
+
+    partial void OnIsRecordingChanged(bool value) => _owner.IsMicrophoneOn = value;
+
+    public bool HasUnsavedRecording => IsRecording;
+    public ObservableObject? Behind { get; }
 
     [ObservableProperty]
     public partial string TimeText { get; private set; } = "0:00";
@@ -51,11 +66,15 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
     [ObservableProperty]
     public partial double Level { get; private set; }
 
+    /// <summary>Key of the text that says what went wrong.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    public partial string? Problem { get; private set; }
+    [NotifyPropertyChangedFor(nameof(Problem), nameof(HasProblem))]
+    private partial string? ProblemKey { get; set; }
 
-    public bool HasProblem => Problem is not null;
+    public string? Problem => ProblemKey is { } key ? Loc.Get(key) : null;
+    public bool HasProblem => ProblemKey is not null;
+
+    public void RefreshTexts() => OnPropertyChanged(string.Empty);
 
     /// <summary>The user has to allow the microphone in the system settings.</summary>
     [ObservableProperty]
@@ -73,14 +92,14 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
             Finish();
             return;
         }
-        Problem = null;
+        ProblemKey = null;
         IsDenied = false;
         try
         {
             if (!await _microphone.RequestAccessAsync(_closed.Token))
             {
                 IsDenied = true;
-                Problem = Loc.Get(OperatingSystem.IsWindows() ? "SoundNotAllowedWindows" : "SoundNotAllowed");
+                ProblemKey = OperatingSystem.IsWindows() ? "SoundNotAllowedWindows" : "SoundNotAllowed";
                 return;
             }
             _closed.Token.ThrowIfCancellationRequested();
@@ -93,10 +112,11 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is SoundException or IOException or UnauthorizedAccessException)
         {
-            Problem = Loc.Get("SoundNoMicrophone");
+            ProblemKey = "SoundNoMicrophone";
             return;
         }
         IsRecording = true;
+        _last = (TimeSpan.Zero, Stopwatch.GetTimestamp());
         Refresh();
         _timer.Start();
     }
@@ -108,20 +128,24 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
         TimeText = $"{(int)length.TotalMinutes}:{length.Seconds:00}";
         // -50 dB to 0 dB; the ear does not hear in a straight line either.
         Level = Math.Clamp(100 + 40 * Math.Log10(Math.Max(recording.Level, 1e-6)), 0, 100);
-        if (length >= Longest) Finish();
+        if (length > _last.Length) _last = (length, Stopwatch.GetTimestamp());
+        if (length >= Longest) Finish("SoundTooLong");
+        else if (Stopwatch.GetElapsedTime(_last.At) > Standstill) Finish("SoundInterrupted", "SoundNoMicrophone");
     }
 
-    private void Finish()
+    /// <param name="warningKey">The recording has ended by itself, although the user may still be talking.</param>
+    /// <param name="problemKey">What to say when there is nothing in it.</param>
+    private void Finish(string? warningKey = null, string? problemKey = null)
     {
         if (StopRecording() is not { } recording) return;
         if (recording.Length < Shortest || recording.Peak < Nothing)
         {
-            Problem = Loc.Get(recording.Length < Shortest ? "SoundTooShort"
+            ProblemKey = problemKey ?? (recording.Length < Shortest ? "SoundTooShort"
                 : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard");
             FileHashing.TryDelete(_file);
             return;
         }
-        _owner.UseRecording(_file, _sticker);
+        _owner.UseRecording(_file, _sticker, warningKey);
     }
 
     private IRecording? StopRecording()
@@ -136,16 +160,32 @@ public sealed partial class SoundRecorderViewModel : ObservableObject
         return recording;
     }
 
-    [RelayCommand(CanExecute = nameof(CanPick))]
-    private Task PickAsync() => _owner.PickAsync(_sticker);
+    /// <summary>The button stays enabled while the files are shown, so that it keeps the focus.</summary>
+    [RelayCommand(CanExecute = nameof(CanPick), AllowConcurrentExecutions = true)]
+    private async Task PickAsync()
+    {
+        if (_isPicking) return;
+        _isPicking = true;
+        try
+        {
+            await _owner.PickAsync(_sticker);
+        }
+        finally
+        {
+            _isPicking = false;
+        }
+    }
 
-    private bool CanPick() => !IsRecording;
+    private bool CanPick() => !IsRecording && OffersFile;
+
+    /// <summary>"Record again" is about a recording; that one would have to make way for the file.</summary>
+    public bool OffersFile => Behind is null;
 
     [RelayCommand]
     private void OpenSettings() => _microphone.OpenSettings();
 
     [RelayCommand]
-    private void Cancel() => _owner.ClosePanel();
+    private Task CancelAsync() => _owner.LeavePanelAsync();
 
     /// <summary>The panel is gone, whichever way; an unfinished recording is thrown away.</summary>
     internal void Abandon()

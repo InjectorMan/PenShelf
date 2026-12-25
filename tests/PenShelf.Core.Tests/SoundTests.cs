@@ -124,10 +124,22 @@ public sealed class SoundTests : IDisposable
     }
 
     [Fact]
+    public void CleanTitle_DropsHalvesOfCharacters()
+    {
+        Assert.Equal("Pes 🐶", PenSounds.CleanTitle("  Pes 🐶 "));
+        Assert.Equal("Pes a kočka", PenSounds.CleanTitle("\tPes a\tkočka\r\n"));
+        var cut = PenSounds.CleanTitle("Pes 🐶"[..^1]);
+        Assert.Equal("Pes", cut);
+        Assert.Equal("Pes.mp3", PenSounds.MusicName(cut, []));
+    }
+
+    [Fact]
     public void MusicName_AvoidsTheTakenOnes()
     {
         Assert.Equal("Kouzelnic2.mp3", PenSounds.MusicName("Kouzelníci", ["kouzelnici.mp3"]));
         Assert.Equal("sound3.mp3", PenSounds.MusicName("", ["sound.mp3", "sound2.mp3"]));
+        Assert.Equal("Con2.mp3", PenSounds.MusicName("Con", [])); // Windows cannot make a file of that name
+        Assert.Equal("Lpt12.mp3", PenSounds.MusicName("Lpt1", []));
     }
 
     [Fact]
@@ -261,6 +273,67 @@ public sealed class SoundTests : IDisposable
         Assert.InRange(LengthAfterTrimming(Recording(2, 1, 2, Click)), 1.5, 1.6);
     }
 
+    [Theory]
+    [InlineData(0.001)]
+    [InlineData(0.05)]
+    [InlineData(0.19)]
+    [InlineData(0.38)]
+    public void AClickAtTheEnd_DoesNotMakeTheVoiceQuieter(double more)
+    {
+        // The voice is quiet, and somebody clicks right after the last word.
+        static void Quiet(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++) samples[i] = (short)(samples[i] / 10);
+        }
+        static void WithClick(short[] samples)
+        {
+            Quiet(samples);
+            for (var i = 0; i < 900; i++) samples[^(200 + i)] = (short)(i % 2 == 0 ? 9000 : -9000); // 20 ms
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var expected = SoundLevel.Normalize(Recording(0.3, 2 + more, 0.2, Quiet), target, trim: true);
+
+        var gain = SoundLevel.Normalize(Recording(0.3, 2 + more, 0.2, WithClick), target, trim: true);
+
+        Assert.InRange(gain, expected - 0.5, expected + 0.5);
+        Assert.True(Samples(target).Skip(2 * 44100).Max(s => Math.Abs((int)s)) < 20_000, "the click is gone");
+    }
+
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.2)]
+    [InlineData(0.4)]
+    [InlineData(0.55)]
+    [InlineData(0.62)]
+    public void AWordInAShortRecording_IsAsLoudAsInALongOne(double before)
+    {
+        static void Noise(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++) samples[i] += (short)(i % 7 * 10 - 30); // that of a quiet room
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var expected = SoundLevel.Normalize(Recording(1, 0.35, 1, Noise), target, trim: true);
+
+        var gain = SoundLevel.Normalize(Recording(before, 0.35, 0.65 - before, Noise), target, trim: true);
+
+        Assert.InRange(gain, expected - 3, expected + 3);
+    }
+
+    /// <summary>They belong to the voice, which seems quieter with them than one long tone.</summary>
+    [Fact]
+    public void PausesBetweenSyllables_CountIntoTheLoudness()
+    {
+        static void Syllables(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++)
+                if (i / 4410 % 2 == 1) samples[i] = 0; // each has 0.1 s and so does the pause after it
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var tone = SoundLevel.Normalize(Recording(0, 3, 0), target);
+
+        Assert.Equal(tone + 3, SoundLevel.Normalize(Recording(0, 3, 0, Syllables), target), 1);
+    }
+
     [Fact]
     public void Trimming_KeepsASoundWithoutAnySilence_AndSilenceItself()
     {
@@ -337,8 +410,58 @@ public sealed class SoundTests : IDisposable
         bytes.InsertRange(36, [.. "LIST"u8, 16, 0, 0, 0, .. "INFOINAM"u8, 4, 0, 0, 0, .. "Pes\0"u8]);
         var path = Local("named.wav", [.. bytes]);
         Assert.Equal("Pes", WavFile.TryReadInfo(path)!.Title);
+        var audio = AudioOf(path);
         WavFile.SetTitle(path, "Kočka");
         Assert.Equal("Kočka", WavFile.TryReadInfo(path)!.Title);
+        WavFile.SetTitle(path, "");
+        Assert.Null(WavFile.TryReadInfo(path)!.Title); // the old one does not come back
+        Assert.Equal(audio, AudioOf(path));
+    }
+
+    [Theory]
+    [InlineData(0u)] // the battery ran out before the length was written
+    [InlineData(0xFFFFFFFFu)] // written by a program that did not know it yet
+    public void Name_InARecordingWithAWrongLength_DoesNotTouchTheSound(uint length)
+    {
+        var path = Tone("in.wav", 0.1);
+        var (audio, info) = (AudioOf(path), WavFile.TryReadInfo(path)!);
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = info.DataStart - 4;
+            file.Write(BitConverter.GetBytes(length));
+        }
+        Assert.Equal(info, WavFile.TryReadInfo(path));
+
+        foreach (var title in new[] { "Lednice", "Děda" })
+        {
+            WavFile.SetTitle(path, title);
+            Assert.Equal(info with { Title = title }, WavFile.TryReadInfo(path));
+            Assert.Equal(audio, AudioOf(path));
+        }
+    }
+
+    [Fact]
+    public void Name_IsRefused_WhenTheSoundGoesOnBehindItsEnd()
+    {
+        var path = Tone("in.wav", 0.1);
+        var info = WavFile.TryReadInfo(path)!;
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = info.DataStart - 4;
+            file.Write(BitConverter.GetBytes((int)info.DataLength / 2));
+        }
+        var before = File.ReadAllBytes(path);
+
+        Assert.Throws<InvalidDataException>(() => WavFile.SetTitle(path, "Lednice"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void AnEmptySound_IsNotTakenForACutOne()
+    {
+        var path = Tone("in.wav", 0.1, seconds: 0);
+        WavFile.SetTitle(path, "Ticho");
+        Assert.Equal((0, "Ticho"), (WavFile.TryReadInfo(path)!.DataLength, WavFile.TryReadInfo(path)!.Title));
     }
 
     [Fact]
@@ -416,6 +539,24 @@ public sealed class SoundTests : IDisposable
         await reader.DisposeAsync();
         await deleting.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(File.Exists(file));
+    }
+
+    /// <summary>An antivirus or a preview allows the deletion, but on Windows the name is taken until it is done.</summary>
+    [Fact]
+    public async Task Replacing_WorksAlsoWhileSomebodyStillReadsTheOldSound()
+    {
+        var old = OnPen("Rec/Rec306.wav", File.ReadAllBytes(Tone("old.wav", 0.1)));
+        var sound = Tone("new.wav", 0.2);
+        var content = File.ReadAllBytes(sound);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(), new BackupStore(_paths));
+        var reader = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var done = Task.Delay(500).ContinueWith(_ => reader.Dispose());
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(sound, "Rec/Rec306.wav"), "REC306", new PenFileRef("Rec/Rec306.wav", "REC306")));
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
+        Assert.Equal(content, File.ReadAllBytes(old));
+        await done;
     }
 
     [Fact]
@@ -509,15 +650,17 @@ public sealed class SoundTests : IDisposable
     private sealed class BrokenWriter(PenWriter inner, string failsFor) : IPenFileWriter
     {
         public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct) =>
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve) =>
             sourcePath == failsFor
                 ? throw new ChecksumMismatchException("broken")
-                : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+                : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
 
         public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) =>
             throw new ChecksumMismatchException("broken");
 
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => inner.DeleteAsync(penRoot, fileName, ct);
+
+        public long? FreeSpace(string penRoot) => inner.FreeSpace(penRoot);
     }
 
     private static async Task<TransferJob> FinishAsync(TransferJob? job)
@@ -573,6 +716,21 @@ public sealed class SoundTests : IDisposable
 
         Assert.Equal(TransferState.Failed, job.State);
         Assert.Equal([9, 9], File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public async Task ASoundThatDoesNotFit_LeavesTheOldOneAlone()
+    {
+        var backups = new BackupStore(_paths);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(_ => PenWriter.SpaceReserve), backups);
+        var file = OnPen("Rec/Rec306.wav", [9, 9]);
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(Local("a.wav", [1, 2, 3]), "Rec/Rec306.wav"), "Nová",
+            new PenFileRef("Rec/Rec306.wav", "Stará")));
+
+        Assert.Equal(TransferError.NoSpaceOnPen, job.Error);
+        Assert.Equal([9, 9], File.ReadAllBytes(file));
+        Assert.Empty(backups.List());
     }
 
     [Fact]

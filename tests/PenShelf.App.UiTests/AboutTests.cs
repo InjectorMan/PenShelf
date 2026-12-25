@@ -125,6 +125,21 @@ public sealed class AboutTests
     }
 
     [AvaloniaFact]
+    public async Task WithoutAnInstallerForTheSystem_NothingIsLookedFor()
+    {
+        var updater = new FakeUpdater { IsSupported = false, NewVersion = "9.8.7" };
+        await using var ui = await UiSession.StartAsync(nameof(WithoutAnInstallerForTheSystem_NothingIsLookedFor), updater: updater);
+        var about = await ui.OpenAboutAsync();
+        ui.Screenshot("without-updates");
+
+        Assert.False(Named<Button>(about, "CheckUpdatesButton").IsEffectivelyVisible);
+        Assert.False(Named<TextBlock>(about, "CheckText").IsEffectivelyVisible);
+        Assert.False(Named<Button>(about, "AboutUpdateButton").IsEffectivelyVisible);
+        Assert.True(Named<Button>(about, "ReleasesButton").IsEffectivelyVisible);
+        Assert.Equal(0, updater.Checks);
+    }
+
+    [AvaloniaFact]
     public async Task Update_StartsFromThePanel_AndBlocksTheCheckMeanwhile()
     {
         var download = new TaskCompletionSource();
@@ -146,11 +161,11 @@ public sealed class AboutTests
     }
 
     [AvaloniaFact]
-    public async Task FailedUpdate_IsShownInThePanel_ButAnnouncedOnlyByTheMainWindow()
+    public async Task FailedUpdate_IsShownInThePanel_AndAnnouncedOnce()
     {
         var updater = new FakeUpdater { NewVersion = "9.8.7", DownloadError = new HttpRequestException("No network") };
         await using var ui = await UiSession.StartAsync(
-            nameof(FailedUpdate_IsShownInThePanel_ButAnnouncedOnlyByTheMainWindow), updater: updater);
+            nameof(FailedUpdate_IsShownInThePanel_AndAnnouncedOnce), updater: updater);
         var about = await ui.OpenAboutAsync();
         var update = Named<Button>(about, "AboutUpdateButton");
         await ui.WaitUntil(() => update.IsEffectivelyEnabled && update.IsEffectivelyVisible, "update offered");
@@ -163,9 +178,33 @@ public sealed class AboutTests
         ui.Screenshot("failed");
         Assert.StartsWith("Aktualizace se nepodařila.", status.Text);
         Assert.False(Named<TextBlock>(about, "CheckText").IsEffectivelyVisible);
-        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(status));
-        Assert.Equal(AutomationLiveSetting.Assertive,
-            AutomationProperties.GetLiveSetting(Named<TextBlock>(ui.Window, "UpdateStatus")));
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.StartsWith(status.Text!, StringComparison.Ordinal) && a.IsUrgent), "read at once");
+        await Task.Delay(700);
+        await ui.SettleAsync();
+        // The same text is in the main window.
+        Assert.Equal(1, ui.Announced.Sum(a => a.Text.Split(status.Text!).Length - 1));
+    }
+
+    /// <summary>The user asks for it, so the answer is read also when the update has to wait for a transfer.</summary>
+    [AvaloniaFact]
+    public async Task ANewVersionFoundDuringATransfer_IsReadOut()
+    {
+        var updater = new FakeUpdater();
+        await using var ui = await UiSession.StartAsync(nameof(ANewVersionFoundDuringATransfer_IsReadOut), updater: updater);
+        await ui.ConnectAsync(MainWindowTests.FirstPen(ui));
+        await MainWindowTests.WaitForMatchedPen(ui, TestCatalog.VelkaKnihaHer, "Není v tužce");
+        ui.Server.HoldBooks = true;
+        ui.Host.Pen.Upload(ui.Catalog.Book(TestCatalog.VelkaKnihaHer));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Update.IsPenBusy, "a transfer runs");
+        var about = await ui.OpenAboutAsync();
+        await Task.Delay(700);
+        await ui.SettleAsync();
+        ui.Announced.Clear();
+
+        updater.NewVersion = "9.9.9";
+        ui.Click(Named<Button>(about, "CheckUpdatesButton"));
+
+        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("9.9.9", StringComparison.Ordinal)), "read out");
     }
 
     [AvaloniaTheory]

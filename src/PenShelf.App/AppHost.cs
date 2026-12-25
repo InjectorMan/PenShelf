@@ -1,15 +1,18 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
 using PenShelf.App.Services;
+using PenShelf.App.Theming;
 using PenShelf.App.ViewModels;
 using PenShelf.Core;
 using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 using PenShelf.Core.Library;
+using PenShelf.Core.Matching;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Settings;
 using PenShelf.Core.Sounds;
@@ -40,10 +43,17 @@ public sealed record AppHostOptions(
             : OperatingSystem.IsMacOS() ? new MacSoundRecorder() : null,
         Ejector = OperatingSystem.IsWindows() ? new WindowsPenEjector(AppLog.For("Eject"))
             : OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
+        TextScale = SystemTextScale.Read(),
     };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>Text size set in the system, 1 is 100 %.</summary>
+    public double TextScale { get; init; } = 1;
+
+    /// <summary>Writes to the pen; tests make it wait or fail.</summary>
+    public IPenFileWriter Writer { get; init; } = new PenWriter();
 
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
@@ -74,6 +84,7 @@ public sealed record AppHostOptions(
 public sealed class AppHost : IAsyncDisposable
 {
     private readonly HttpClient _http;
+    private readonly BookStore _books;
     private readonly TransferQueue _transfers;
     private readonly ILogger _log;
     private readonly AppPaths _paths;
@@ -96,9 +107,8 @@ public sealed class AppHost : IAsyncDisposable
         var launcher = _launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
         _shell = options.Shell ?? new TopLevelShell(mainWindow);
         Backups = new BackupStore(options.Paths, options.Time, logger: logs.CreateLogger<BackupStore>());
-        _transfers = new TransferQueue(
-            new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), new PenWriter(), Backups,
-            logs.CreateLogger<TransferQueue>());
+        _books = new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>(), time: options.Time);
+        _transfers = new TransferQueue(_books, options.Writer, Backups, logs.CreateLogger<TransferQueue>());
 
         var settings = new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>());
 
@@ -112,27 +122,40 @@ public sealed class AppHost : IAsyncDisposable
 
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
         var overlay = _overlay = new OverlayHost();
-        var canceled = new CanceledJobs();
-        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, canceled, options.Ejector);
+        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
+            new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         uploadTarget.Inner = Pen;
+        // The user is looking at the shown pen, so a question is about that one first.
+        var failed = Failed = new FailedJobs(_transfers, pen => Watcher.Find(pen).OrderByDescending(Pen.IsShown).ToList());
+        Pen.ContentRead += (pen, content) =>
+        {
+            _transfers.Pens.Remember(pen, content);
+            _ = failed.LookForLostAsync(pen, content);
+        };
         if (options.Sounds is { } tools)
-            Sounds = new SoundsViewModel(Pen, _transfers, canceled, overlay,
+            Sounds = new SoundsViewModel(Pen, _transfers, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
                 options.Paths.SoundsDirectory, logs.CreateLogger<SoundsViewModel>());
 
-        var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
+        var leaving = new LeavingViewModel(_transfers, failed, overlay);
+        var update = new UpdateViewModel(options.Updater, _transfers, overlay, leaving, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
-        var transferBar = new TransferBarViewModel(_transfers, canceled);
-        transferBar.ProgressChanged += (job, percent, text) =>
+        var transferBar = new TransferBarViewModel(_transfers, failed, overlay, Backups);
+        Watcher.PensChanged += (_, pens) =>
         {
-            Catalog.ShowProgress(Pen.BookKeysOf(job), percent, text);
-            Pen.ShowProgress(job, percent, text);
-            Sounds?.ShowProgress(job, text);
+            _transfers.EndWithoutPen(pens);
+            Dispatcher.UIThread.Post(() => transferBar.ShowPens(pens));
+        };
+        transferBar.ProgressChanged += transfers =>
+        {
+            Catalog.ShowProgress(Pen.ByBook(transfers));
+            Pen.ShowProgress(transfers);
+            Sounds?.ShowProgress(transfers);
         };
         var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout,
-            Sounds);
+            leaving, Sounds, settings, options.TextScale);
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();
@@ -144,14 +167,18 @@ public sealed class AppHost : IAsyncDisposable
     public SoundsViewModel? Sounds { get; }
     public PenWatcher Watcher { get; }
     public BackupStore Backups { get; }
+    public FailedJobs Failed { get; }
     public MainWindowViewModel MainViewModel { get; }
 
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>
     public static AppHost Create(AppHostOptions options, Func<TopLevel?> mainWindow) => new(options, mainWindow);
 
-    private void ShowAbout() =>
+    private void ShowAbout()
+    {
+        if (_overlay.IsOpen) return; // it could be a recording that is not saved yet
         _overlay.ShowPanel(new AboutViewModel(MainViewModel.Update, _paths.Root, _launcher, _shell,
             () => ShowProblemReport(ProblemReportKind.UserReport), _overlay.ClosePanel));
+    }
 
     /// <summary>Shows the problem report as a panel over the main window; a fresh report unless one is given.</summary>
     public void ShowProblemReport(ProblemReportKind kind, string? report = null) =>
@@ -161,14 +188,11 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>Loads the catalog and starts watching for pens.</summary>
     public Task StartAsync()
     {
-        // Retention cleanup off the UI thread; a damaged backup folder must not stop the app from starting.
+        // Retention cleanup off the UI thread; a damaged folder must not stop the app from starting.
         _ = Task.Run(() =>
         {
-            try { Backups.Prune(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _log.LogWarning(ex, "Backup cleanup failed");
-            }
+            CleanUp(Backups.Prune, "Backup");
+            CleanUp(_books.Prune, "Download");
         });
         CatalogClient.MoveLegacyCache(_paths, _log);
         Watcher.Start();
@@ -176,27 +200,46 @@ public sealed class AppHost : IAsyncDisposable
         return Catalog.InitializeAsync();
     }
 
+    private void CleanUp(Action prune, string what)
+    {
+        try
+        {
+            prune();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "{What} cleanup failed", what);
+        }
+    }
+
     /// <summary>
     /// Stops the host from the UI thread when the app exits, which must block until it is done.
-    /// Returns false when it did not finish within <paramref name="timeout"/>; the process exits anyway.
+    /// Returns false when the pen or something else did not answer for <paramref name="patience"/>; the process exits anyway.
     /// </summary>
-    public bool Shutdown(TimeSpan timeout)
+    public bool Shutdown(TimeSpan patience)
     {
         // Waiting on DisposeAsync here would deadlock: the UI thread is blocked, and an await resuming
         // on its synchronization context never runs. Off that thread nothing needs it.
-        var stopping = Task.Run(() => DisposeAsync().AsTask());
+        var stopping = Task.Run(async () =>
+        {
+            if (!await _transfers.StopAsync(patience)) return false;
+            var disposing = DisposeAsync().AsTask();
+            if (await Task.WhenAny(disposing, Task.Delay(patience)) != disposing) return false;
+            await disposing; // it may have failed
+            return true;
+        });
         try
         {
-            if (stopping.Wait(timeout))
+            if (stopping.GetAwaiter().GetResult())
             {
                 _log.LogInformation("Stopped");
                 return true;
             }
-            _log.LogWarning("Stopping did not finish within {Timeout}; exiting anyway", timeout);
+            _log.LogWarning("Stopping did not go on for {Patience}; exiting anyway", patience);
         }
-        catch (AggregateException ex)
+        catch (Exception ex)
         {
-            _log.LogError(ex.InnerException ?? ex, "Stopping failed");
+            _log.LogError(ex, "Stopping failed");
         }
         return false;
     }

@@ -4,7 +4,7 @@ namespace PenShelf.App.Theming;
 
 /// <summary>
 /// The "Text size" accessibility setting of Windows (100–225 %). Avalonia does not apply it, so the app starts
-/// at the matching zoom level instead (MainWindowViewModel.Zoom).
+/// at the matching zoom level instead, until the user picks another one (MainWindowViewModel.Zoom).
 /// </summary>
 public static class SystemTextScale
 {

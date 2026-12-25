@@ -103,7 +103,7 @@ public sealed class ContrastTests
         Check("text in a selected row under the mouse", foreground,
             Resolve(window, "SystemControlHighlightListAccentMediumBrush", windowBg), Text);
         Check("error text", Resolve(window, "PenShelf.ErrorText", windowBg), windowBg, Text);
-        Check("dialog border", Resolve(window, "PenShelf.DialogBorder", windowBg), dialogBg, NonText);
+        Check("frame of a flag, scroll bar", Resolve(window, "PenShelf.DialogBorder", windowBg), windowBg, NonText);
         Check("focus ring", foreground, windowBg, NonText);
 
         Assert.True(failures.Count == 0, variant + ":\n" + string.Join("\n", failures));
@@ -137,13 +137,12 @@ public sealed class ContrastTests
             Solid(selectedDetails.Foreground, Colors.White));
     }
 
-    /// <summary>The soft fills of the other themes would not be seen there.</summary>
+    /// <summary>The soft fills alone are hard to see, and in high contrast there are none.</summary>
     [AvaloniaTheory]
-    [InlineData("HighContrastDark")]
-    [InlineData("HighContrastLight")]
-    public async Task HighContrast_ShowsWhatIsSelected_ByALine(string variant)
+    [MemberData(nameof(Variants))]
+    public async Task WhatIsSelected_HasALine(string variant)
     {
-        await using var ui = await UiSession.StartAsync(nameof(HighContrast_ShowsWhatIsSelected_ByALine) + "-" + variant);
+        await using var ui = await UiSession.StartAsync(nameof(WhatIsSelected_HasALine) + "-" + variant);
         ui.Window.RequestedThemeVariant = ToVariant(variant);
         var background = Solid(ui.Window.Background, Colors.White);
         var row = ui.CatalogRows().First();
@@ -160,8 +159,11 @@ public sealed class ContrastTests
         ui.Screenshot("selected");
 
         Assert.True(Ratio(Presenter().BorderBrush) >= NonText && Presenter().BorderThickness.Left > 0, "selected card");
+        Assert.True(Contrast.Ratio(Solid(Presenter().BorderBrush, background), Solid(Presenter().Background, background)) >= NonText,
+            "line around the fill of the card");
         Assert.True(Ratio(Mark("LibraryNav").Background) >= NonText, "shown page");
         Assert.InRange(Ratio(Mark("PenNav").Background), 1, 1.01);
+        if (!variant.StartsWith("HighContrast", StringComparison.Ordinal)) return; // elsewhere the hint in it is enough
         var search = ui.SearchBox.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BorderElement");
         Assert.True(Ratio(search.BorderBrush) >= NonText, "search box");
     }

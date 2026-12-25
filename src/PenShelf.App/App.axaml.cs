@@ -28,13 +28,12 @@ public partial class App : Application
             CrashHandler.InstallUiHandler(desktop);
             var host = AppHost.Create(AppHostOptions.Production() with { Exit = () => desktop.Shutdown() },
                 ()  => desktop.MainWindow);
-            host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
             window.FitToScreen();
             desktop.MainWindow = window;
             if (OperatingSystem.IsWindows()) SingleInstance.Current?.OnNextStart(() => Dispatcher.UIThread.Post(window.Return));
             if (OperatingSystem.IsMacOS()) MacMenu.Install(this, window, host.MainViewModel);
-            // Lets a running upload be cancelled and its partial file removed, but never keeps the process alive.
+            // Lets a running upload be cancelled and the old version of the book put back, as long as the pen answers.
             desktop.Exit += (_, _) =>
             {
                 // From now on a new start has to open a new window, although this process may need a while to end.

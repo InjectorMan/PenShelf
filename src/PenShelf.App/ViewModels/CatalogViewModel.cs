@@ -6,6 +6,7 @@ using PenShelf.App.Services;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
+using PenShelf.Core.Matching;
 
 namespace PenShelf.App.ViewModels;
 
@@ -132,11 +133,10 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private void FindUpdates()
     {
-        _updates = _all.Where(b => b.CanReplaceOlder)
-            .DistinctBy(b => string.Join('|', b.Book.Files.Select(f => f.Sha256 ?? f.FileName)))
-            .ToList();
+        _updates = _all.Where(b => b.CanReplaceOlder).DistinctBy(b => PenCatalogMatcher.ContentKey(b.Book)).ToList();
         // The notice stays while the updates run: the cards below it must not jump when they start.
-        var running = _all.Count(b => b.HeldBadge == BadgeKind.OlderOnPen && !b.IsDone);
+        var running = _all.Where(b => b.HeldBadge == BadgeKind.OlderOnPen && !b.IsDone)
+            .DistinctBy(b => PenCatalogMatcher.ContentKey(b.Book)).Count();
         HasUpdates = _updates.Count > 0;
         ShowsUpdates = HasUpdates || running > 0;
         if (ShowsUpdates)
@@ -169,17 +169,15 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private List<BookItemViewModel> _transferring = [];
 
-    /// <summary>
-    /// Shows the running transfer on the cards of its books (several when they share the file); none when nothing runs.
-    /// </summary>
-    public void ShowProgress(IReadOnlyCollection<string> bookKeys, double percent, string text)
+    /// <summary>Shows the transfers on the cards of their books, by <see cref="Book.Key"/>; the other cards show none.</summary>
+    public void ShowProgress(IReadOnlyDictionary<string, TransferProgress> books)
     {
-        if (!_transferring.Select(b => b.Book.Key).ToHashSet().SetEquals(bookKeys))
+        if (!_transferring.Select(b => b.Book.Key).ToHashSet().SetEquals(books.Keys))
         {
-            foreach (var before in _transferring) before.HideProgress();
-            _transferring = _all.Where(b => bookKeys.Contains(b.Book.Key)).ToList();
+            foreach (var before in _transferring.Where(b => !books.ContainsKey(b.Book.Key))) before.HideProgress();
+            _transferring = _all.Where(b => books.ContainsKey(b.Book.Key)).ToList();
         }
-        foreach (var row in _transferring) row.ShowProgress(percent, text);
+        foreach (var row in _transferring) row.ShowProgress(books[row.Book.Key].Percent, books[row.Book.Key].Text);
     }
 
     /// <summary>The catalog currently shown, or null before its first successful load.</summary>
@@ -258,12 +256,15 @@ public sealed partial class CatalogViewModel : ObservableObject
     {
         var result = await entry.Client.RefreshAsync();
         var changed = result.Catalog is not null && result.Catalog.GeneratedAt != entry.Catalog?.GeneratedAt;
+        var isBack = entry.Offline;
         entry.Catalog = result.Catalog ?? entry.Catalog;
         entry.Offline = result.Status is RefreshStatus.Offline or RefreshStatus.Failed;
         entry.Failed = entry.Catalog is null;
         // The user may have switched meanwhile; a late answer must not replace what is shown now.
         if (entry == _selected) ShowSelected();
         else if (changed) CatalogChanged?.Invoke(this, EventArgs.Empty);
+        if (isBack && !entry.Offline && entry == _selected)
+            foreach (var row in _all) row.RetryCover();
     }
 
     private bool CanRefresh() => !IsBusy;
@@ -312,6 +313,7 @@ public sealed partial class CatalogViewModel : ObservableObject
         foreach (var row in _all) row.RefreshTexts();
         Chips.RefreshTexts();
         if (ErrorText is not null) ErrorText = Loc.Get("ErrorNoCatalog");
+        FindUpdates();
         UpdateStatus();
     }
 

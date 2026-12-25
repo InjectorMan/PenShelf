@@ -48,8 +48,7 @@ public static class PenContentReader
             var root = new DirectoryInfo(pen.Root);
             if (!root.Exists) throw new PenUnavailableException($"Pen root '{pen.Root}' does not exist.");
 
-            var files = root.EnumerateFiles("*.bnl", RootOnly)
-                .Where(f => f.Name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase))
+            var files = Books(root)
                 .Select(f => new PenFile(f.Name, f.Length, new DateTimeOffset(f.LastWriteTimeUtc, TimeSpan.Zero)))
                 .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -66,7 +65,10 @@ public static class PenContentReader
         }
     }
 
-    private static (long Total, long Free) ReadSpace(PenDrive pen)
+    internal static IEnumerable<FileInfo> Books(DirectoryInfo root) =>
+        root.EnumerateFiles("*.bnl", RootOnly).Where(f => f.Name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase));
+
+    public static (long Total, long Free) ReadSpace(PenDrive pen)
     {
         try
         {

@@ -31,6 +31,10 @@ public static partial class PenSounds
     /// <summary>The pen shows no names, but it is known to have trouble with long ones.</summary>
     private const int MusicNameLength = 10;
 
+    /// <summary>Windows keeps these names for devices, whatever the type of the file.</summary>
+    private static readonly string[] NotForFiles =
+        [.. new[] { "con", "prn", "aux", "nul" }.Concat(Enumerable.Range(1, 9).SelectMany(n => new[] { $"com{n}", $"lpt{n}" })).Select(n => n + ".mp3")];
+
     private static readonly EnumerationOptions FilesOnly = new()
     {
         RecurseSubdirectories = false,
@@ -78,6 +82,13 @@ public static partial class PenSounds
     private static PenSound Describe(FileInfo file, string path, WavInfo? info) =>
         new(path, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), info?.Duration, info?.Title);
 
+    /// <summary>
+    /// What the user typed as a name, without spaces around it. The text box counts halves of characters, so an emoji at its
+    /// limit is cut in two, and a half cannot be written anywhere. A pasted tab or end of a line becomes a space.
+    /// </summary>
+    public static string CleanTitle(string title) =>
+        string.Concat(title.EnumerateRunes().Where(r => r != Rune.ReplacementChar).Select(r => Rune.IsControl(r) ? " " : r.ToString())).Trim();
+
     /// <summary>A short name without diacritics for a song, different from all <paramref name="taken"/> paths.</summary>
     public static string MusicName(string title, IEnumerable<string> taken)
     {
@@ -92,7 +103,7 @@ public static partial class PenSounds
         if (name.Length == 0) name = "sound";
         if (name.Length > MusicNameLength) name = name[..MusicNameLength].TrimEnd('_', '-');
 
-        var used = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var used = taken.Concat(NotForFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var candidate = name + ".mp3";
         for (var i = 2; used.Contains(candidate); i++)
         {

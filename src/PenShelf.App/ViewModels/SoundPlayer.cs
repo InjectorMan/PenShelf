@@ -11,6 +11,8 @@ public sealed partial class SoundPlayer(ISoundTools tools, string workDirectory,
 {
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
+    /// <summary>Counts the clicks, so that only the last one of several quick ones starts a sound.</summary>
+    private int _turn;
 
     /// <summary>File that is being played; null when it is quiet.</summary>
     [ObservableProperty]
@@ -20,8 +22,10 @@ public sealed partial class SoundPlayer(ISoundTools tools, string workDirectory,
     public async Task ToggleAsync(string file)
     {
         var again = Playing == file;
-        await StopAsync();
-        if (again) return;
+        var stopping = StopAsync();
+        var turn = _turn;
+        await stopping;
+        if (again || turn != _turn) return;
         var stop = _stop = new CancellationTokenSource();
         Playing = file;
         await (_running = RunAsync(file, stop));
@@ -30,6 +34,7 @@ public sealed partial class SoundPlayer(ISoundTools tools, string workDirectory,
     /// <summary>Completes when nothing holds the file any more, so the pen can be ejected.</summary>
     public Task StopAsync()
     {
+        _turn++;
         _stop?.Cancel();
         _stop = null;
         Playing = null;
@@ -57,7 +62,7 @@ public sealed partial class SoundPlayer(ISoundTools tools, string workDirectory,
         {
             // Stopped by the user, by another sound or because the pen is needed.
         }
-        catch (Exception ex) when (ex is SoundException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is SoundException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
             log.LogWarning(ex, "A sound could not be played");
         }

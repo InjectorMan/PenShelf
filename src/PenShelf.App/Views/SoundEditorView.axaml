@@ -4,21 +4,43 @@
              xmlns:loc="using:PenShelf.App.Localization"
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.SoundEditorView"
-             x:DataType="vm:SoundEditorViewModel">
-  <Border Classes="dialog" Width="440" AutomationProperties.Name="{Binding Heading}">
+             x:DataType="vm:SoundEditorViewModel"
+             AutomationProperties.Name="{Binding Heading}">
+  <UserControl.Styles>
+    <Style Selector="StackPanel#Form">
+      <Setter Property="Spacing" Value="16" />
+    </Style>
+    <!-- What has happened to the recording must be seen at once, together with the name that has the focus. -->
+    <Style Selector="Window.small StackPanel#Form">
+      <Setter Property="Spacing" Value="6" />
+    </Style>
+    <Style Selector="views|HeaderPanel#Buttons">
+      <Setter Property="Margin" Value="0,16,0,0" />
+    </Style>
+    <Style Selector="Window.small views|HeaderPanel#Buttons">
+      <Setter Property="Margin" Value="0,10,0,0" />
+    </Style>
+    <Style Selector="Window.small StackPanel#Form.warns TextBlock.h2">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="dialog" MaxWidth="440" HorizontalAlignment="Stretch">
     <!-- The buttons stay in sight when the rest has to scroll (WCAG 1.4.4). -->
     <Grid RowDefinitions="*,Auto">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16">
+        <StackPanel Name="Form" Classes.warns="{Binding HasWarning}">
           <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Name="WarningText" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" Classes="error" TextWrapping="Wrap" />
+          <TextBlock Name="KeptText" Text="{Binding KeptNote}" IsVisible="{Binding HasKeptNote}" Classes="live" TextWrapping="Wrap" />
           <StackPanel Spacing="6">
             <TextBlock Classes="small" Text="{loc:Tr SoundName}" FontWeight="SemiBold" />
             <TextBox Name="TitleBox" Classes="search" Text="{Binding Title}" MaxLength="60" PlaceholderText="{loc:Tr SoundNameExample}"
+                     IsEnabled="{Binding CanEdit}"
                      AutomationProperties.Name="{loc:Tr SoundName}" />
           </StackPanel>
           <StackPanel Spacing="6">
             <TextBlock Classes="small" Text="{loc:Tr SoundTarget}" FontWeight="SemiBold" />
-            <ComboBox Name="TargetPicker" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinHeight="36" Background="{DynamicResource PenShelf.Quiet}"
+            <ComboBox Name="TargetPicker" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinHeight="36" IsEnabled="{Binding CanEdit}" Background="{DynamicResource PenShelf.Quiet}"
                       HorizontalAlignment="Stretch" MaxDropDownHeight="300" AutomationProperties.Name="{loc:Tr SoundTarget}">
               <ComboBox.ItemContainerTheme>
                 <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="vm:SoundTarget">
@@ -42,16 +64,16 @@
             </StackPanel>
           </Grid>
           <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap" />
+          <Button Name="PrepareAgainButton" Classes="quiet" Content="{loc:Tr RetryButton}" Command="{Binding PrepareAgainCommand}"
+                  IsVisible="{Binding CanPrepareAgain}" />
         </StackPanel>
       </ScrollViewer>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+      <views:HeaderPanel Name="Buttons" Grid.Row="1" RowSpacing="8">
         <Button Name="AgainButton" Classes="quiet" Content="{loc:Tr SoundRecordAgain}" Command="{Binding RecordAgainCommand}"
                 IsVisible="{Binding IsRecording}" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
-          <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
-          <Button Name="UploadButton" Classes="primary" Content="{loc:Tr SoundUpload}" Command="{Binding UploadCommand}" IsDefault="True" />
-        </StackPanel>
-      </Grid>
+        <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
+        <Button Name="UploadButton" Classes="primary" Content="{loc:Tr SoundUpload}" Command="{Binding UploadCommand}" IsDefault="True" />
+      </views:HeaderPanel>
     </Grid>
   </Border>
 </UserControl>

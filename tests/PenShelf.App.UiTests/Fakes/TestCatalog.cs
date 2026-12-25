@@ -25,8 +25,14 @@ public sealed class TestCatalog
 
     private readonly Dictionary<string, byte[]> _contents = new(StringComparer.Ordinal);
 
+    /// <summary>Doprava sold together with a pen: the same file under another name.</summary>
+    public const string Bundle = "Doprava s tužkou";
+
     /// <summary>The Czech catalog, shown by default.</summary>
-    public TestCatalog() : this(Url)
+    /// <param name="withBundle">Has also the <see cref="Bundle"/>, as the real one has such twins.</param>
+    /// <param name="twin">Another book with the same file as Doprava; there are small ones that share one.</param>
+    /// <param name="more">How many more books it has ("Kniha 000", …), so that there is something to scroll.</param>
+    public TestCatalog(bool withBundle = false, string? twin = null, int more = 0) : this(Url, withBundle ? Bundle : twin, more)
     {
     }
 
@@ -36,7 +42,7 @@ public sealed class TestCatalog
     /// </summary>
     public static TestCatalog Polish() => new(PolishUrl);
 
-    private TestCatalog(string address)
+    private TestCatalog(string address, string? twin = null, int more = 0)
     {
         Address = address;
         Books = address == PolishUrl
@@ -53,6 +59,9 @@ public sealed class TestCatalog
             CreateBook("zverolekar", Zverolekar, "2600", "zverolekar_2600.bnl", 7_000, 0xE65100),
             CreateBook("atlas", Atlas, null, "atlas_sveta.bnl", 8_000, 0x6A1B9A),
         ];
+        if (twin is not null)
+            Books = [.. Books, CreateBook("doprava-s-tuzkou", twin, null, "set_doprava_1001.bnl", 5_000, 0x558B2F, contentSeed: "doprava")];
+        Books = [.. Books, .. Enumerable.Range(0, more).Select(i => CreateBook($"kniha-{i}", $"Kniha {i:000}", null, $"kniha_{i:000}.bnl", 5_000 + i, 0x2E7D32))];
         var catalog = new BookCatalog
         {
             SchemaVersion = BookCatalog.SupportedSchemaVersion,

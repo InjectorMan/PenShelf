@@ -35,6 +35,7 @@
     <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding ZoomResetCommand}" />
   </Window.KeyBindings>
   <Window.Styles>
+    <!-- The panels have a MaxWidth, not a Width: at 200 % zoom the window may be narrower than they are. -->
     <Style Selector="Border.dialog">
       <Setter Property="Background" Value="{DynamicResource PenShelf.Dialog}" />
       <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.DialogEdge}" />
@@ -46,9 +47,22 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="BoxShadow" Value="{DynamicResource PenShelf.DialogShadow}" />
     </Style>
+    <!-- Every line counts there (WCAG 1.4.4); see PlaceOverlays in MainWindow.axaml.cs. -->
+    <Style Selector="Window.small Border.dialog">
+      <Setter Property="Margin" Value="8" />
+      <Setter Property="Padding" Value="16,14" />
+    </Style>
+    <!-- The search in the header of a page; in a narrow one it would reach out of the window. -->
+    <Style Selector="TextBox.header">
+      <Setter Property="Width" Value="250" />
+    </Style>
+    <Style Selector="Window.narrow TextBox.header">
+      <Setter Property="Width" Value="170" />
+    </Style>
   </Window.Styles>
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
-  <LayoutTransformControl Name="ZoomHost">
+  <views:Announcer IsSilent="{Binding Sounds.IsMicrophoneOn}">
+  <LayoutTransformControl Name="ZoomHost" IsEnabled="{Binding !Leaving.IsLeaving}">
     <Panel>
       <Panel>
         <DockPanel>
@@ -57,7 +71,9 @@
               <!-- On a Mac the window buttons are here and the window can be dragged by it. -->
               <Border Name="TitleArea" DockPanel.Dock="Top" Height="20" Background="Transparent" />
 
-              <StackPanel DockPanel.Dock="Top" Spacing="2" AutomationProperties.Name="{loc:Tr A11yNavigation}">
+              <StackPanel DockPanel.Dock="Top" Spacing="2" AutomationProperties.Name="{loc:Tr A11yNavigation}"
+                          AutomationProperties.IsControlElementOverride="True" AutomationProperties.LandmarkType="Navigation"
+                          AutomationProperties.ControlTypeOverride="Group">
                 <RadioButton Name="LibraryNav" Classes="nav" GroupName="Page" IsChecked="{Binding IsLibrary}"
                              AutomationProperties.Name="{loc:Tr CatalogHeader}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
@@ -94,13 +110,13 @@
               </StackPanel>
 
               <!-- At the bottom; scrolls when the window is too low for all of it (WCAG 1.4.4). -->
-              <ScrollViewer VerticalAlignment="Bottom" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
+              <ScrollViewer Name="SidebarScroller" VerticalAlignment="Bottom" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                   <!-- Shown only when there is a newer version of the app, and why it cannot be updated now. -->
                   <StackPanel Spacing="6" Margin="0,0,0,10">
                     <TextBlock Name="UpdateStatus" TextWrapping="Wrap"
                                IsVisible="{Binding Update.HasStatus}" Text="{Binding Update.StatusText}"
-                               Classes="live" Classes.secondary="{Binding !Update.IsError}" Classes.error="{Binding Update.IsError}" />
+                               Classes.secondary="{Binding !Update.IsError}" Classes.error="{Binding Update.IsError}" />
                     <Button Name="UpdateButton" Classes="primary" HorizontalAlignment="Stretch"
                             IsVisible="{Binding Update.IsAvailable}"
                             Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
@@ -141,7 +157,7 @@
             </DockPanel>
           </Border>
 
-          <Panel>
+          <Panel Name="Pages">
             <Border Name="DragArea" Height="28" VerticalAlignment="Top" Background="Transparent" />
             <!-- The page not shown stays alive: its list keeps the scroll position, the selection and the search. -->
             <Panel IsVisible="{Binding IsLibrary}">
@@ -151,14 +167,14 @@
               <views:PenPanel Name="PenPage" DataContext="{Binding Pen}" />
             </Panel>
             <Panel IsVisible="{Binding IsSoundsPage}">
-              <views:SoundsPanel DataContext="{Binding Sounds}" />
+              <views:SoundsPanel Name="SoundsPage" DataContext="{Binding Sounds}" />
             </Panel>
           </Panel>
         </DockPanel>
 
-        <!-- Dialogs over the pages; the transfer result stays usable (Undo) with the mouse.
-             Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->
-        <Panel Name="OverlayPanel" IsVisible="{Binding Overlay.IsOpen}" Background="#66000000">
+        <!-- A panel over the pages. Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->
+        <Panel IsVisible="{Binding Overlay.IsOpen}" Background="#66000000">
+          <views:RoomForResults Name="OverlayRoom">
           <ContentControl Name="OverlayPanelLayer" Content="{Binding Overlay.Panel}" IsVisible="{Binding Overlay.HasPanel}"
                           KeyboardNavigation.TabNavigation="Cycle">
             <ContentControl.DataTemplates>
@@ -182,16 +198,22 @@
               </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
-          <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"
-                 KeyboardNavigation.TabNavigation="Cycle">
-            <views:ConfirmDialog DataContext="{Binding Overlay.Dialog}" />
-          </Panel>
+          </views:RoomForResults>
         </Panel>
       </Panel>
 
-      <!-- Above the dialogs, so that Undo stays within reach of the mouse. -->
-      <views:TransferBar DataContext="{Binding Transfers}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                         MaxWidth="560" Margin="264,0,24,18" />
+      <!-- Above the panels, so that Undo stays within reach of the mouse; see PlaceOverlays in MainWindow.axaml.cs. -->
+      <Panel Name="ResultsLayer">
+        <views:TransferBar Name="Results" DataContext="{Binding Transfers}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                           MaxWidth="608" />
+      </Panel>
+
+      <!-- A question, and nothing over it: the results would cover its buttons in a small window. -->
+      <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"
+             KeyboardNavigation.TabNavigation="Cycle">
+        <views:ConfirmDialog DataContext="{Binding Overlay.Dialog}" />
+      </Panel>
     </Panel>
   </LayoutTransformControl>
+  </views:Announcer>
 </Window>

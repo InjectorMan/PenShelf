@@ -5,8 +5,17 @@ public sealed record PenDrive(string Root, string? Label, long TotalBytes, long 
 {
     public string DisplayName => string.IsNullOrEmpty(Label) ? Root : $"{Label} ({Root})";
 
+    /// <summary>
+    /// Number the <see cref="PenWatcher"/> gives to the pen when it is connected. The place, the name and the size may be those
+    /// of another pen (all of them are sold the same) or even of another disk, once this one has been unplugged.
+    /// </summary>
+    public long Connection { get; init; }
+
+    /// <summary>The same pen, and it has not been unplugged since then.</summary>
+    public bool IsSameAs(PenDrive? other) => Connection == other?.Connection;
+
     /// <summary>Stable identity between two checks; free space is deliberately not part of it.</summary>
-    public string Key => $"{Root}|{Label}|{TotalBytes}";
+    public string Key => $"{Root}|{Label}|{TotalBytes}|{Connection}";
 }
 
 public static class PenDetector
@@ -18,9 +27,10 @@ public static class PenDetector
     private static readonly string[] SystemMountPrefixes =
         ["/proc", "/sys", "/dev", "/snap", "/boot", "/System/Volumes", "/private/var"];
 
-    public static IReadOnlyList<PenDrive> Detect(IDriveProvider drives) =>
-        drives.GetDrives()
-            .Where(IsPen)
+    public static IReadOnlyList<PenDrive> Detect(IDriveProvider drives) => Detect(drives.GetDrives());
+
+    public static IReadOnlyList<PenDrive> Detect(IReadOnlyList<DriveSnapshot> drives) =>
+        drives.Where(IsPen)
             .Select(d => new PenDrive(d.Root, string.IsNullOrEmpty(d.Label) ? null : d.Label, d.TotalBytes, d.FreeBytes))
             .OrderBy(p => p.Root, StringComparer.Ordinal)
             .ToList();

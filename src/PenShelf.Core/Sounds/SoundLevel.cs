@@ -27,6 +27,11 @@ public static class SoundLevel
     private const double ShortestSound = 0.05;
     private const double SilenceBefore = 0.2;
     private const double SilenceAfter = 0.35;
+    /// <summary>
+    /// In the first and the last moment of a recording there is the click on the button. It is louder than a quiet voice, so it
+    /// must not count into the loudness.
+    /// </summary>
+    private const double Edge = 0.15;
 
     /// <summary>
     /// Writes a 16-bit PCM file as stereo with the right loudness; returns by how many decibels it changed. Stereo,
@@ -39,7 +44,7 @@ public static class SoundLevel
         if (info is not { Format: WavInfo.Pcm, BitsPerSample: 16 } || info.BlockAlign != info.Channels * 2)
             throw new InvalidDataException("Expected a 16-bit PCM file.");
 
-        var loudness = Measure(source, info, ct);
+        var loudness = Measure(source, trim ? WithoutEdges(info) : info, ct);
         if (trim && !double.IsNaN(loudness)) info = Trim(source, info, loudness - EdgeGate, ct);
         var gain = Math.Clamp(Target - loudness, MinGain, MaxGain);
         if (double.IsNaN(gain)) gain = 0;
@@ -70,15 +75,22 @@ public static class SoundLevel
         return (short)Math.Round(value * 32767);
     }
 
-    /// <summary>Average loudness of the parts that are not silent; NaN when all of it is.</summary>
+    /// <summary>
+    /// Average loudness of the blocks that are not silent; NaN when all of them are. A block has 0.4 s and the next one begins
+    /// 0.1 s later, as in BS.1770: a single word in a short recording counts wherever it is.
+    /// </summary>
     private static double Measure(string source, WavInfo info, CancellationToken ct)
     {
-        var powers = new List<double>();
-        foreach (var part in Parts(source, info, 0.4))
+        const int block = 4;
+        var steps = new List<(double Energy, int Length)>();
+        foreach (var part in Parts(source, info, 0.1))
         {
             ct.ThrowIfCancellationRequested();
-            powers.Add(Power(part, info));
+            steps.Add((Power(part, info) * part.Length, part.Length)); // the last one is shorter
         }
+        if (steps.Count == 0) return double.NaN;
+        var powers = Enumerable.Range(0, Math.Max(1, steps.Count - block + 1)).Select(first => steps.Slice(first, Math.Min(block, steps.Count - first)))
+            .Select(b => b.Sum(s => s.Energy) / b.Sum(s => s.Length));
         var heard = powers.Where(p => Loudness(p) > SilenceGate).ToList();
         if (heard.Count == 0) return double.NaN;
         var gate = Loudness(heard.Average()) - PauseGate;
@@ -112,10 +124,23 @@ public static class SoundLevel
         }
         if (first < 0) return info;
 
-        var frames = info.DataLength / info.BlockAlign;
-        var from = Math.Max(0, (long)((first * step - SilenceBefore) * info.SampleRate));
-        var to = Math.Min(frames, (long)(((last + 1) * step + SilenceAfter) * info.SampleRate));
-        return info with { DataStart = info.DataStart + from * info.BlockAlign, DataLength = (to - from) * info.BlockAlign };
+        var (begins, ends, length) = (first * step, (last + 1) * step, (double)info.DataLength / info.BlockAlign / info.SampleRate);
+        // The click goes too, unless the sound reaches up to it.
+        var from = Math.Max(begins - SilenceBefore, begins > Edge ? Edge : 0);
+        var to = Math.Min(ends + SilenceAfter, ends < length - Edge ? length - Edge : length);
+        return Part(info, from, to);
+    }
+
+    private static WavInfo WithoutEdges(WavInfo info)
+    {
+        var length = (double)info.DataLength / info.BlockAlign / info.SampleRate;
+        return length > 4 * Edge ? Part(info, Edge, length - Edge) : info;
+    }
+
+    private static WavInfo Part(WavInfo info, double from, double to)
+    {
+        var (first, last) = ((long)Math.Round(from * info.SampleRate), Math.Min((long)Math.Round(to * info.SampleRate), info.DataLength / info.BlockAlign));
+        return info with { DataStart = info.DataStart + first * info.BlockAlign, DataLength = (last - first) * info.BlockAlign };
     }
 
     private static double Loudness(double power) => 10 * Math.Log10(power) - 0.691;

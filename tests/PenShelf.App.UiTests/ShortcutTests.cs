@@ -232,10 +232,45 @@ public sealed class ShortcutTests
 
         Assert.All(shortcuts, g => Assert.True(g.KeyModifiers.HasFlag(KeyModifiers.Meta), g.ToString()));
         Assert.Equal(shortcuts.Count, shortcuts.Distinct().Count());
-        Assert.All(new[] { Key.N, Key.O, Key.Z, Key.F, Key.U, Key.OemPeriod, Key.E, Key.B },
+        Assert.All(new[] { Key.N, Key.O, Key.Z, Key.F, Key.U, Key.OemPeriod, Key.E, Key.B, Key.W, Key.M },
             key => Assert.Contains(shortcuts, g => g.Key == key));
         Assert.All(items, i => Assert.False(string.IsNullOrWhiteSpace(i.Header)));
         NativeMenu.SetMenu(Application.Current!, null!);
+    }
+
+    [AvaloniaFact]
+    public async Task MenuBar_ClosesWhatIsOnTop_AndTheWindowOnlyWhenNothingIsLost()
+    {
+        await using var ui = await StartAsync(nameof(MenuBar_ClosesWhatIsOnTop_AndTheWindowOnlyWhenNothingIsLost));
+        MacMenu.Install(Application.Current!, ui.Window, ui.Host.MainViewModel);
+        NativeMenu.SetMenu(Application.Current!, null!);
+        void Choose(string header) => NativeMenu.GetMenu(ui.Window)!.Items.OfType<NativeMenuItem>()
+            .SelectMany(g => g.Menu!.Items.OfType<NativeMenuItem>()).Single(i => i.Header == header).Command!.Execute(null);
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+
+        Choose("Minimalizovat");
+        Assert.Equal(WindowState.Minimized, ui.Window.WindowState);
+        ui.Window.WindowState = WindowState.Normal;
+
+        ui.Host.Pen.ShowBackupsCommand.Execute(null);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "backups open");
+        Choose("Zavřít okno");
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "only the panel closed");
+
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasActive, "uploading");
+        Choose("Zavřít okno");
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+        Choose("Zavřít okno"); // the question is on top now
+        await ui.WaitUntil(() => ui.Dialog is null, "stays");
+        Assert.False(closed);
+
+        ui.PressKey(Key.OemPeriod, PhysicalKey.Period, Ctrl);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Transfers.HasActive, "canceled");
+        Choose("Zavřít okno");
+        await ui.WaitUntil(() => closed, "window closed");
     }
 
     [AvaloniaFact]

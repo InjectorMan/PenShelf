@@ -21,7 +21,8 @@ public sealed class MacPenEjector(ILogger log) : IPenEjector
         {
             // Finder or Spotlight may hold the disk for a moment.
             if (attempt > 1) await Task.Delay(TimeSpan.FromSeconds(1));
-            if (await RunAsync(root)) return true;
+            // It may be unmounted although the program complains, e.g. that it could not turn off the power as well.
+            if (await RunAsync(root) || !Directory.Exists(root)) return true;
         }
         return false;
     }
@@ -42,11 +43,13 @@ public sealed class MacPenEjector(ILogger log) : IPenEjector
             var error = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             if (process.ExitCode == 0) return true;
-            log.LogWarning("Ejecting {Root} failed: {Output}", root, (await output + await error).Trim());
+            // It says why, but calls the pen by its name, and that may be the name of a child.
+            var why = (await output + await error).Trim().Replace(Path.GetFileName(root.TrimEnd('/')), "(pen)");
+            log.LogWarning("Ejecting '{Root}' failed: {Output}", root, why);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            log.LogWarning(ex, "Ejecting {Root} failed", root);
+            log.LogWarning(ex, "Ejecting '{Root}' failed", root);
         }
         return false;
     }

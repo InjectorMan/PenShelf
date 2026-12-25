@@ -18,6 +18,8 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
     private bool _coverWanted;
     /// <summary>The answer of the upload target at the last refresh.</summary>
     private UploadAvailability _state;
+    /// <summary>At the last refresh the book could take the place of an older version.</summary>
+    private bool _replaces;
     private bool _hasProgress;
 
     public BookItemViewModel(Book book, CoverCache covers, IUrlLauncher launcher, IUploadTarget uploadTarget)
@@ -31,6 +33,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         SearchKey = SearchText.Normalize(string.Join(' ',
             new[] { book.Title, book.Number }.Concat(book.Files.Select(f => f.FileName))));
         _state = uploadTarget.Check(book);
+        _replaces = CanReplaceOlder;
     }
 
     public Book Book { get; }
@@ -49,6 +52,12 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         _coverWanted = near;
         if (near) _ = LoadCoverAsync(url);
         else Cover = null;
+    }
+
+    /// <summary>The computer is online again: gets the cover that could not be downloaded before.</summary>
+    public void RetryCover()
+    {
+        if (_coverWanted && Cover is null && Book.CoverUrl is { } url) _ = LoadCoverAsync(url);
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenPage))]
@@ -79,7 +88,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
     public string? PenBadgeText => _uploadTarget.Check(Book) switch
     {
         UploadAvailability.Ready => Loc.Get("BadgeNotOnPen"),
-        UploadAvailability.OlderOnPen => Loc.Get("BadgeOlderOnPen"),
+        UploadAvailability.OlderOnPen => Loc.Get(CanReplaceOlder ? "BadgeOlderOnPen" : "BadgeMaybeOlderOnPen"),
         UploadAvailability.AlreadyOnPen => Loc.Get("BadgeOnPen"),
         UploadAvailability.Queued or UploadAvailability.Removing => Loc.Get("BadgeQueued"),
         _ => null,
@@ -87,8 +96,12 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
 
     public bool HasPenBadge => PenBadgeText is not null;
 
-    /// <summary>What a screen reader announces for the row: title, details and the pen state.</summary>
-    public string AccessibleName => AccessibleText.Join(Title, Details, PenBadgeText);
+    /// <summary>
+    /// What a screen reader announces for the row: title, details and the pen state. No percentage, because it would read the
+    /// card again with every change of it.
+    /// </summary>
+    public string AccessibleName => AccessibleText.Join(Title, Details,
+        !IsTransferring ? PenBadgeText : Loc.Get(_state == UploadAvailability.Removing ? "UploadRemoving" : "BadgeTransferring"));
 
     /// <summary>Label of the row for filtering; null while no pen is matched.</summary>
     public BadgeKind? Badge => _uploadTarget.Check(Book) switch
@@ -99,8 +112,11 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         UploadAvailability.Queued or UploadAvailability.Removing => BadgeKind.Queued,
         _ => null,
     };
-    public bool IsMissing => _uploadTarget.Check(Book) == UploadAvailability.Ready && !IsDone;
-    public bool IsOlderOnPen => _uploadTarget.Check(Book) == UploadAvailability.OlderOnPen && !IsDone;
+    /// <summary>
+    /// The pen does not have the book, or it is not sure which book the older file is; that one stays where it is then.
+    /// </summary>
+    public bool OffersUpload => CanUpload() && !CanReplaceOlder && !IsDone;
+    public bool OffersUpdate => CanReplaceOlder && !IsDone;
     public bool IsOnPen => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen && !IsDone;
     /// <summary>Waiting for its turn; the running transfer shows its progress instead.</summary>
     public bool IsQueued => IsPending && !_hasProgress;
@@ -146,6 +162,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         _hasProgress = value;
         OnPropertyChanged(nameof(IsTransferring));
         OnPropertyChanged(nameof(IsQueued));
+        OnPropertyChanged(nameof(AccessibleName));
     }
 
     [RelayCommand]
@@ -161,7 +178,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
 
     /// <summary>"Updated", "Uploaded" or "Removed", for a moment after the transfer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDone), nameof(IsOnPen), nameof(IsMissing), nameof(IsOlderOnPen))]
+    [NotifyPropertyChangedFor(nameof(IsDone), nameof(IsOnPen), nameof(OffersUpload), nameof(OffersUpdate))]
     public partial string? DoneText { get; private set; }
 
     public bool IsDone => DoneText is not null;
@@ -173,6 +190,7 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
     public int Version { get; private set; }
 
     private string _doneKey = "CardUploaded";
+    private string _uploadedKey = "CardUploaded";
 
     public void ShowDone() => DoneText = Loc.Get(_doneKey);
     public void Leave() => IsLeaving = true;
@@ -195,18 +213,19 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
     /// <returns>True when the transfer of the book has just finished and the card should say so.</returns>
     public bool RefreshUploadState()
     {
-        var before = _state;
+        var (before, replaced) = (_state, _replaces);
         _state = _uploadTarget.Check(Book);
+        _replaces = CanReplaceOlder;
         string? done = null;
         if (IsBusy(_state))
         {
-            if (!IsBusy(before)) Hold(before);
+            if (!IsBusy(before)) Hold(before, replaced);
         }
         else if (IsBusy(before))
         {
             done = (before, _state) switch
             {
-                (UploadAvailability.Queued, UploadAvailability.AlreadyOnPen) => UploadedKey,
+                (UploadAvailability.Queued, UploadAvailability.AlreadyOnPen) => _uploadedKey,
                 (UploadAvailability.Removing, UploadAvailability.Ready or UploadAvailability.OlderOnPen) => "CardRemoved",
                 _ => null,
             };
@@ -216,8 +235,8 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
                  && before is (UploadAvailability.OlderOnPen or UploadAvailability.Ready))
         {
             // The same file came with another book, e.g. the bundle of this one with the pen.
-            Hold(before);
-            done = UploadedKey;
+            Hold(before, replaced);
+            done = _uploadedKey;
         }
         else if (_state is UploadAvailability.NoPen or UploadAvailability.Checking && HeldBadge is not null)
         {
@@ -230,8 +249,8 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         OnPropertyChanged(nameof(PenBadgeText));
         OnPropertyChanged(nameof(HasPenBadge));
         OnPropertyChanged(nameof(AccessibleName));
-        OnPropertyChanged(nameof(IsMissing));
-        OnPropertyChanged(nameof(IsOlderOnPen));
+        OnPropertyChanged(nameof(OffersUpload));
+        OnPropertyChanged(nameof(OffersUpdate));
         OnPropertyChanged(nameof(IsOnPen));
         OnPropertyChanged(nameof(IsQueued));
         OnPropertyChanged(nameof(IsTransferring));
@@ -240,12 +259,11 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         return done is not null;
     }
 
-    private string UploadedKey => HeldBadge == BadgeKind.OlderOnPen ? "CardUpdated" : "CardUploaded";
-
-    private void Hold(UploadAvailability state)
+    private void Hold(UploadAvailability state, bool replaces)
     {
         Release();
         ResetLook();
+        _uploadedKey = replaces ? "CardUpdated" : "CardUploaded";
         HeldBadge = state switch
         {
             UploadAvailability.OlderOnPen => BadgeKind.OlderOnPen,

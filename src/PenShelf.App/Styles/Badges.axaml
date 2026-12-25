@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:PenShelf.App.Views">
   <!-- Minimum target size (WCAG 2.5.8). A floor, not a padding, because the line height depends on the
        platform font. -->
   <Style Selector="Button, ToggleButton">
@@ -242,7 +243,7 @@
     <Setter Property="Background" Value="{DynamicResource PenShelf.NavSelected}" />
   </Style>
   <Style Selector="RadioButton.nav:checked /template/ Border#PART_Mark">
-    <Setter Property="Background" Value="{DynamicResource PenShelf.Edge}" />
+    <Setter Property="Background" Value="{DynamicResource PenShelf.AccentText}" />
   </Style>
   <Style Selector="RadioButton.nav:focus-visible">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
@@ -257,6 +258,8 @@
   <!-- Cards of the library: no fill of their own, a soft one under the mouse and a ring for the selected card. -->
   <Style Selector="ListBox.cards, ListBox.rows">
     <Setter Property="Background" Value="Transparent" />
+    <!-- So that also the last items can be scrolled above what covers the bottom of the page. -->
+    <Setter Property="Padding" Value="{Binding $self.(views:MainWindow.RoomAtTheEnd)}" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
   <Style Selector="ListBox.cards">
@@ -264,7 +267,7 @@
   </Style>
   <Style Selector="ListBox.cards ListBoxItem, ListBox.rows ListBoxItem">
     <Setter Property="CornerRadius" Value="16" />
-    <!-- The line of a selected item in high contrast, always there so that nothing moves. -->
+    <!-- The line of a selected item, always there so that nothing moves. The fill alone is too soft to be seen by everybody. -->
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="Padding" Value="6" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -280,7 +283,7 @@
   </Style>
   <Style Selector="ListBox.cards ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PenShelf.CardSelected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.Edge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PenShelf.AccentText}" />
   </Style>
   <!-- A card that leaves the filter fades out; CatalogViewModel.LeaveTime waits for it. -->
   <Style Selector="DockPanel.card">
@@ -561,14 +564,14 @@
     <Setter Property="SelectionBrush" Value="{DynamicResource PenShelf.Primary}" />
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource PenShelf.PrimaryText}" />
   </Style>
-  <!-- Status text the narrator reads out when it changes, without moving the focus (WCAG 4.1.3). -->
+  <!-- Status text the narrator reads out when it changes, without moving the focus (WCAG 4.1.3), see Announcer. -->
   <Style Selector="TextBlock.live">
-    <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    <Setter Property="views:Announcer.Mode" Value="Polite" />
   </Style>
   <Style Selector="TextBlock.error">
     <Setter Property="Foreground" Value="{DynamicResource PenShelf.ErrorText}" />
     <!-- A live error interrupts the narrator instead of waiting (WCAG 4.1.3). -->
-    <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+    <Setter Property="views:Announcer.Mode" Value="Assertive" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 </Styles>

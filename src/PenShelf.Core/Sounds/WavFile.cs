@@ -58,9 +58,10 @@ public static class WavFile
     {
         try
         {
-            // A small buffer: on the pen every read counts.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 512);
-            return ReadInfo(stream);
+            // A small buffer: on the pen every read counts. Nobody may delete the file meanwhile: on Windows its name would stay
+            // taken until the end, and the sound that replaces it could not get it.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 512);
+            return ReadInfo(stream, out _);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -68,8 +69,10 @@ public static class WavFile
         }
     }
 
-    private static WavInfo? ReadInfo(Stream stream)
+    /// <param name="titleBefore">Place of a name before the sound, where some other programs write it.</param>
+    private static WavInfo? ReadInfo(Stream stream, out (long At, int Size)? titleBefore)
     {
+        titleBefore = null;
         Span<byte> head = stackalloc byte[12];
         if (stream.ReadAtLeast(head, 12, throwOnEndOfStream: false) < 12
             || !head[..4].SequenceEqual("RIFF"u8) || !head[8..].SequenceEqual("WAVE"u8)) return null;
@@ -86,8 +89,10 @@ public static class WavFile
             if (chunk[..4].SequenceEqual("data"u8))
             {
                 if (format is not var (kind, channels, rate, bits, align)) return null;
-                // A recorder that was cut off leaves a wrong length behind.
-                var info = new WavInfo(kind, channels, rate, bits, align, start, Math.Min(length, stream.Length - start));
+                // A recorder that was cut off leaves a wrong length behind: none yet, or more than there is.
+                var rest = stream.Length - start;
+                if (length > rest || length == 0 && EndOfChunks(stream, start) < stream.Length) length = rest;
+                var info = new WavInfo(kind, channels, rate, bits, align, start, length);
                 return info with { Title = FindTitle(stream, info.DataEnd, end) ?? title };
             }
             if (chunk[..4].SequenceEqual("fmt "u8))
@@ -103,7 +108,7 @@ public static class WavFile
                     || read.Format == WavInfo.ImaAdpcm && read.Align <= 4 * read.Channels) return null;
                 format = read;
             }
-            if (chunk[..4].SequenceEqual("LIST"u8)) title = ReadTitle(stream, length);
+            if (chunk[..4].SequenceEqual("LIST"u8)) title = ReadTitle(stream, length, out titleBefore);
             stream.Position = start + length + (length & 1);
         }
         return null;
@@ -118,16 +123,33 @@ public static class WavFile
             stream.Position = position;
             if (stream.ReadAtLeast(chunk, 8, throwOnEndOfStream: false) < 8) return null;
             long length = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-            if (chunk[..4].SequenceEqual("LIST"u8) && ReadTitle(stream, length) is { } title) return title;
+            if (chunk[..4].SequenceEqual("LIST"u8) && ReadTitle(stream, length, out _) is { } title) return title;
             position += 8 + length + (length & 1);
         }
         return null;
     }
 
-    /// <summary>The name in a list of texts about the sound ("INFO"); null when there is none.</summary>
-    private static string? ReadTitle(Stream stream, long length)
+    /// <summary>Where the chunks that begin at the position end; what is behind that is something else.</summary>
+    private static long EndOfChunks(Stream stream, long position)
     {
+        Span<byte> chunk = stackalloc byte[8];
+        while (true)
+        {
+            stream.Position = position;
+            if (stream.ReadAtLeast(chunk, 8, throwOnEndOfStream: false) < 8 || chunk[..4].ContainsAnyExceptInRange((byte)' ', (byte)'~'))
+                return position;
+            long length = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+            if (position + 8 + length > stream.Length) return position;
+            position += 8 + length + (length & 1);
+        }
+    }
+
+    /// <summary>The name in a list of texts about the sound ("INFO"); null when there is none.</summary>
+    private static string? ReadTitle(Stream stream, long length, out (long At, int Size)? place)
+    {
+        place = null;
         if (length is < 4 or > LongestList) return null;
+        var start = stream.Position;
         var list = new byte[length];
         if (stream.ReadAtLeast(list, list.Length, throwOnEndOfStream: false) < list.Length || !list.AsSpan(0, 4).SequenceEqual("INFO"u8))
             return null;
@@ -137,6 +159,7 @@ public static class WavFile
             if (size < 0 || size > list.Length - at - 8) return null;
             if (list.AsSpan(at, 4).SequenceEqual("INAM"u8))
             {
+                place = (start + at + 8, size);
                 var text = new string(Encoding.UTF8.GetString(list, at + 8, size).TakeWhile(c => c != '\0').Where(c => !char.IsControl(c)).ToArray());
                 return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
             }
@@ -152,7 +175,11 @@ public static class WavFile
     public static void SetTitle(string path, string title)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var info = ReadInfo(stream) ?? throw new InvalidDataException("Not a WAV file.");
+        var info = ReadInfo(stream, out var titleBefore) ?? throw new InvalidDataException("Not a WAV file.");
+        // The texts there are replaced and the pen fills its files up to whole sectors. Anything more could be a part of the
+        // sound the header does not know about, and nobody would get it back.
+        if (stream.Length - EndOfChunks(stream, info.DataEnd) > Sector)
+            throw new InvalidDataException("There is more in the file than its header says.");
         var list = string.IsNullOrWhiteSpace(title) ? [] : TitleList(title.Trim());
         var end = info.DataEnd + list.Length;
         if (end - 8 > uint.MaxValue) throw new InvalidDataException("The sound is too long for a WAV file.");
@@ -163,14 +190,25 @@ public static class WavFile
         stream.Write(list);
         stream.Write(new byte[length - end]);
         stream.SetLength(length);
+        if (list.Length == 0 && titleBefore is var (at, size)) // it would be found again
+        {
+            stream.Position = at;
+            stream.Write(new byte[size]);
+        }
         stream.Flush(flushToDisk: true);
 
-        // Only now does the file say that there is something behind the sound.
-        Span<byte> size = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)(end - 8));
-        stream.Position = 4;
-        stream.Write(size);
+        // Only now does the file say that there is something behind the sound, and where the sound really ends.
+        WriteNumber(stream, info.DataStart - 4, info.DataLength);
+        WriteNumber(stream, 4, end - 8);
         stream.Flush(flushToDisk: true);
+    }
+
+    private static void WriteNumber(Stream stream, long position, long number)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)number);
+        stream.Position = position;
+        stream.Write(bytes);
     }
 
     private static byte[] TitleList(string title)

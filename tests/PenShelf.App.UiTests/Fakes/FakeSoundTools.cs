@@ -9,7 +9,12 @@ public sealed class FakeSoundTools : ISoundTools
     /// <summary>A file with this content cannot be read as a sound.</summary>
     public const string Unreadable = "not a sound";
 
+    /// <summary>What is made of a sound ends with this; the rest is the sound, so that the tests recognize it.</summary>
+    public static byte[] EncodedMp3 => "encoded mp3"u8.ToArray();
+
     public bool CanEncodeMp3 { get; set; } = true;
+    /// <summary>The program for that is there, but broken.</summary>
+    public bool FailsToEncode { get; set; }
     public bool HasMedia { get; set; } = true;
 
     /// <summary>The file being played now.</summary>
@@ -21,6 +26,8 @@ public sealed class FakeSoundTools : ISoundTools
 
     /// <summary>How long it takes to let go of the file after it is stopped.</summary>
     public TimeSpan TimeToStop { get; set; }
+    /// <summary>A sound that was stopped is not silent until this completes.</summary>
+    public Task Silence { get; set; } = Task.CompletedTask;
 
     /// <summary>The sound that is playing reaches its end.</summary>
     public void EndOfSound() => _end.TrySetResult();
@@ -31,11 +38,19 @@ public sealed class FakeSoundTools : ISoundTools
         await File.WriteAllBytesAsync(wav, Tone(TimeSpan.FromSeconds(4), 0.02), ct);
     }
 
-    public Task EncodeMp3Async(string wav, string mp3, CancellationToken ct) => File.WriteAllTextAsync(mp3, "encoded mp3", ct);
+    /// <summary>Making of an MP3 takes until this completes.</summary>
+    public Task Encoding { get; set; } = Task.CompletedTask;
+
+    public async Task EncodeMp3Async(string wav, string mp3, CancellationToken ct)
+    {
+        if (FailsToEncode) throw new SoundException("broken");
+        await Encoding.WaitAsync(ct);
+        await File.WriteAllBytesAsync(mp3, [.. await File.ReadAllBytesAsync(wav, ct), .. EncodedMp3], ct);
+    }
 
     public async Task PlayAsync(string file, CancellationToken ct)
     {
-        Assert.True(File.Exists(file));
+        if (!File.Exists(file)) throw new SoundException("The file is gone."); // the cable has come loose right after the click
         Playing = file;
         Played.Add(file);
         _end = new TaskCompletionSource();
@@ -46,6 +61,7 @@ public sealed class FakeSoundTools : ISoundTools
         }
         finally
         {
+            await Silence;
             if (TimeToStop > TimeSpan.Zero) await Task.Delay(TimeToStop, CancellationToken.None);
             Playing = null;
         }

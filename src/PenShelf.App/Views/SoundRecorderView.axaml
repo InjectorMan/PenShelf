@@ -3,8 +3,9 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.SoundRecorderView"
-             x:DataType="vm:SoundRecorderViewModel">
-  <Border Classes="dialog" Width="400" AutomationProperties.Name="{Binding Heading}">
+             x:DataType="vm:SoundRecorderViewModel"
+             AutomationProperties.Name="{Binding Heading}">
+  <Border Classes="dialog" MaxWidth="400" HorizontalAlignment="Stretch">
     <!-- Scrolls when zoomed in (WCAG 1.4.4). -->
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="14">
@@ -29,7 +30,7 @@
         <Button Name="SettingsButton" Classes="quiet" HorizontalAlignment="Center" Content="{loc:Tr SoundOpenSettings}"
                 Command="{Binding OpenSettingsCommand}" IsVisible="{Binding IsDenied}" />
         <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,6,0,0">
-          <Button Name="PickButton" Classes="quiet" Content="{loc:Tr SoundPickFile}" Command="{Binding PickCommand}"
+          <Button Name="PickButton" Classes="quiet" Content="{loc:Tr SoundPickFile}" Command="{Binding PickCommand}" IsVisible="{Binding OffersFile}"
                   ToolTip.Tip="{OnPlatform 'Ctrl+O', macOS='⌘O'}" AutomationProperties.AcceleratorKey="Ctrl+O" />
           <Button Name="CancelButton" Classes="quiet" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}" />
         </WrapPanel>
