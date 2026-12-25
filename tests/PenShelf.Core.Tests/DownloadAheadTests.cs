@@ -79,9 +79,10 @@ public sealed class DownloadAheadTests : IDisposable
     private sealed class Writer(Work work) : IPenFileWriter
     {
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct)
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
         {
             await work.RunAsync(fileName, ct);
+            if (makeWay is not null) await makeWay();
             return WriteOutcome.Written;
         }
 

@@ -518,10 +518,10 @@ public sealed class SoundTests : IDisposable
     private sealed class BrokenWriter(PenWriter inner, string failsFor) : IPenFileWriter
     {
         public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct) =>
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve) =>
             sourcePath == failsFor
                 ? throw new ChecksumMismatchException("broken")
-                : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+                : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
 
         public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) =>
             throw new ChecksumMismatchException("broken");
@@ -584,6 +584,21 @@ public sealed class SoundTests : IDisposable
 
         Assert.Equal(TransferState.Failed, job.State);
         Assert.Equal([9, 9], File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public async Task ASoundThatDoesNotFit_LeavesTheOldOneAlone()
+    {
+        var backups = new BackupStore(_paths);
+        await using var queue = new TransferQueue(new NoDownloads(), new PenWriter(_ => PenWriter.SpaceReserve), backups);
+        var file = OnPen("Rec/Rec306.wav", [9, 9]);
+
+        var job = await FinishAsync(queue.EnqueueSound(Pen, new SoundFile(Local("a.wav", [1, 2, 3]), "Rec/Rec306.wav"), "Nová",
+            new PenFileRef("Rec/Rec306.wav", "Stará")));
+
+        Assert.Equal(TransferError.NoSpaceOnPen, job.Error);
+        Assert.Equal([9, 9], File.ReadAllBytes(file));
+        Assert.Empty(backups.List());
     }
 
     [Fact]

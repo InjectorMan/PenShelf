@@ -86,6 +86,7 @@
   <data name="DeleteBackup" xml:space="preserve"><value>Delete backup</value></data>
   <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Delete the backup?</value></data>
   <data name="DeleteBackupConfirmText" xml:space="preserve"><value>The backup “{0}” will be permanently deleted from this computer.</value></data>
+  <data name="TransferPuttingBack" xml:space="preserve"><value>putting the old version back {0} %</value></data>
   <data name="TransferBackingUp" xml:space="preserve"><value>backing up {0} %</value></data>
   <data name="TransferDeleting" xml:space="preserve"><value>deleting from pen</value></data>
   <data name="TransferRestoring" xml:space="preserve"><value>restoring to pen {0} %</value></data>
@@ -180,6 +181,7 @@
   <data name="CardDownloading" xml:space="preserve"><value>Downloading {0} %</value></data>
   <data name="CardDownloaded" xml:space="preserve"><value>Downloaded</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Copying {0} %</value></data>
+  <data name="CardPuttingBack" xml:space="preserve"><value>Putting back {0} %</value></data>
   <data name="CardBackingUp" xml:space="preserve"><value>Backing up {0} %</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Finishing…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Updated</value></data>

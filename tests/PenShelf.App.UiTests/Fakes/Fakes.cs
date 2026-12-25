@@ -90,11 +90,11 @@ public sealed class FakePenWriter : IPenFileWriter
     public ConcurrentDictionary<string, Exception> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-        Action? onVerifying, CancellationToken ct)
+        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
     {
         if (Delayed.TryGetValue(fileName, out var ready)) await ready.WaitAsync(ct);
         if (Failing.TryGetValue(fileName, out var error)) throw error;
-        return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+        return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
     }
 
     public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);

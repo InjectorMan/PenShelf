@@ -31,6 +31,8 @@ public enum TransferState
     Verifying,
     BackingUp,
     Deleting,
+    /// <summary>The old version goes back to the pen after an update that failed or was canceled.</summary>
+    PuttingBack,
     Done,
     Failed,
     Canceled,
@@ -423,6 +425,7 @@ public sealed class TransferQueue : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
             // Nothing can be done without the pen, and there is no need to download the rest of the queue for it.
             if (!Directory.Exists(job.Pen.Root)) throw new PenUnavailableException($"Pen '{job.Pen.Root}' is not connected.");
+            _writer.RemoveLeftovers(job.Pen.Root);
             if (job.Kind != TransferKind.Upload) UsePen();
             switch (job.Kind)
             {
@@ -438,11 +441,9 @@ public sealed class TransferQueue : IAsyncDisposable
                 case TransferKind.Name:
                     await NameAsync(job, ct).ConfigureAwait(false);
                     break;
-                case TransferKind.Sound when job.Replaces.Count > 0:
-                    await ReplaceOldFirstAsync(job, WriteSoundAsync, ct).ConfigureAwait(false);
-                    break;
                 case TransferKind.Sound:
-                    await WriteSoundAsync(job, ct).ConfigureAwait(false);
+                    CheckRoom(job, [(job.Sound!.PenPath, new FileInfo(job.Sound.LocalPath).Length)]);
+                    await ReplaceAsync(job, token => WriteSoundAsync(job, token), ct).ConfigureAwait(false);
                     break;
             }
             job.State = TransferState.Done;
@@ -498,69 +499,91 @@ public sealed class TransferQueue : IAsyncDisposable
         return path is null || !PenSounds.IsSafePath(path) ? job.Title : PenSounds.StickerOf(path) is null ? "a song" : path;
     }
 
-    /// <summary>
-    /// Downloads the whole book before it touches the pen. Then it writes the new version first and removes the older
-    /// files only after it is verified, so a failure leaves the old version on the pen. When the new file has the same
-    /// name as an old one, or the pen has no room for both, the old files are backed up and removed first and restored
-    /// if the write fails.
-    /// </summary>
+    /// <summary>Downloads the whole book before it touches the pen.</summary>
     private async Task UploadAsync(TransferJob job, CancellationToken ct)
     {
-        var newNames = job.Book!.Files.Select(f => f.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        CheckRoom(job);
+        CheckRoom(job, job.Book!.Files.Select(f => (f.FileName, f.Size ?? 0)));
         var files = await DownloadAsync(job, ct).ConfigureAwait(false);
         UsePen();
-
-        Task Write(TransferJob j, CancellationToken token) => WriteBookAsync(j, files, token);
-        if (job.Replaces.Any(r => newNames.Contains(r.FileName)))
-        {
-            await ReplaceOldFirstAsync(job, Write, ct).ConfigureAwait(false);
-            return;
-        }
-
-        try
-        {
-            await Write(job, ct).ConfigureAwait(false);
-        }
-        catch (InsufficientSpaceException e) when (e.OnPen && job.Replaces.Count > 0)
-        {
-            await ReplaceOldFirstAsync(job, Write, ct).ConfigureAwait(false);
-            return;
-        }
-
-        // The new version is on the pen; finish the swap even if the user cancels now, to avoid a duplicate.
-        foreach (var old in job.Replaces)
-            await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, CancellationToken.None).ConfigureAwait(false);
+        await ReplaceAsync(job, token => WriteBookAsync(job, files, token), ct).ConfigureAwait(false);
     }
 
-    private async Task ReplaceOldFirstAsync(TransferJob job, Func<TransferJob, CancellationToken, Task> write,
-        CancellationToken ct)
+    /// <summary>
+    /// Writes the new version while the old one is still on the pen; they are swapped only when the new one is complete and
+    /// verified, see <see cref="WayFor"/>. A failure or a cancellation until then leaves the pen as it was. When there is no
+    /// room for both, the old files go first and come back if the write fails.
+    /// </summary>
+    private async Task ReplaceAsync(TransferJob job, Func<CancellationToken, Task> write, CancellationToken ct)
     {
-        var removed = new List<BackupEntry>();
         try
         {
-            foreach (var old in job.Replaces)
-                if (await BackUpAndDeleteAsync(job, old, BackupReason.Replaced, ct).ConfigureAwait(false) is { } backup)
-                    removed.Add(backup);
-            await write(job, ct).ConfigureAwait(false);
+            try
+            {
+                await write(ct).ConfigureAwait(false);
+            }
+            catch (InsufficientSpaceException e) when (e.OnPen && job.Replaces.Count > 0 && job.Backups.Count == 0)
+            {
+                _log.LogInformation("No room for both versions of {Title}; the old one goes first", NameForLog(job));
+                await RemoveOldAsync(job, job.Replaces, ct).ConfigureAwait(false);
+                await write(ct).ConfigureAwait(false);
+            }
         }
         catch
         {
-            // Put the old version back; its backup stays in the list either way.
-            foreach (var backup in removed)
-            {
-                try
-                {
-                    await _writer.WriteAsync(job.Pen.Root, _backups!.PathOf(backup), backup.FileName, null, null,
-                        CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-                {
-                    _log.LogWarning(ex, "Could not put {File} back on the pen after a failed update", backup.FileName);
-                    // The pen is gone or the name is taken; the user can still restore it from the backup list.
-                }
-            }
+            await PutBackAsync(job).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// What to do with the old files when the new one waits on the pen for its name: the last file of a book replaces all
+    /// of them, an earlier one only that of the same name. Null when nothing is replaced, and when the name belongs to a
+    /// file nobody wanted to replace; that is a conflict.
+    /// </summary>
+    private Func<Task>? WayFor(TransferJob job, string fileName, bool isLast, CancellationToken ct)
+    {
+        var isReplaced = job.Replaces.Any(r => IsSameFile(r.FileName, fileName));
+        if (job.Replaces.Count == 0 || !isReplaced && File.Exists(Path.Combine(job.Pen.Root, fileName))) return null;
+        return () => RemoveOldAsync(job, job.Replaces.Where(r => isLast || IsSameFile(r.FileName, fileName)), ct);
+    }
+
+    private static bool IsSameFile(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Copies all the files to this computer first; it can be canceled until the first one is deleted.</summary>
+    private async Task RemoveOldAsync(TransferJob job, IEnumerable<PenFileRef> old, CancellationToken ct)
+    {
+        var copies = new List<BackupEntry>();
+        try
+        {
+            foreach (var file in old)
+                if (await BackUpAsync(job, file, BackupReason.Replaced, ct).ConfigureAwait(false) is { } copy) copies.Add(copy);
+            ct.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            _backups!.Delete(copies.Select(c => c.Id).ToList()); // the files are still on the pen
+            throw;
+        }
+        foreach (var copy in copies) await RemoveAsync(job, copy).ConfigureAwait(false);
+    }
+
+    /// <summary>What was removed goes back to the pen; the copies stay in the list either way.</summary>
+    private async Task PutBackAsync(TransferJob job)
+    {
+        foreach (var backup in job.Backups)
+        {
+            try
+            {
+                Set(job, TransferState.PuttingBack, 0, backup.Size);
+                // It was there before, so it needs no reserve.
+                await _writer.WriteAsync(job.Pen.Root, _backups!.PathOf(backup), backup.FileName, Progress(job), null,
+                    CancellationToken.None, reserve: 0).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // The pen is gone or the name is taken; the user can still restore it from the backup list.
+                _log.LogWarning(ex, "Could not put {File} back on the pen after a failed update", NameForLog(job));
+            }
         }
     }
 
@@ -584,21 +607,21 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         Set(job, TransferState.Copying, 0, new FileInfo(job.Sound!.LocalPath).Length);
         var outcome = await _writer.WriteAsync(job.Pen.Root, job.Sound.LocalPath, job.Sound.PenPath, Progress(job),
-            () => Set(job, TransferState.Verifying, job.PhaseBytes), ct).ConfigureAwait(false);
+            () => Set(job, TransferState.Verifying, job.PhaseBytes), ct,
+            WayFor(job, job.Sound.PenPath, isLast: true, ct)).ConfigureAwait(false);
         job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
     }
 
     /// <summary>
-    /// A book the pen has no room for, not even without the versions it replaces, is not worth downloading. A file that is
-    /// there already needs no room; whether it is the right one is up to the writer.
+    /// What the pen has no room for, not even without the versions it replaces, is not worth downloading, and the old
+    /// versions must not go away for it. A file that is there already needs no room; whether it is the right one is up to
+    /// the writer.
     /// </summary>
-    private void CheckRoom(TransferJob job)
+    private void CheckRoom(TransferJob job, IEnumerable<(string Name, long Size)> files)
     {
         var pen = job.Pen.Root;
         var replaced = job.Replaces.Select(r => r.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var size = job.Book!.Files
-            .Where(f => replaced.Contains(f.FileName) || !File.Exists(Path.Combine(pen, f.FileName)))
-            .Sum(f => f.Size ?? 0);
+        var size = files.Where(f => replaced.Contains(f.Name) || !File.Exists(Path.Combine(pen, f.Name))).Sum(f => f.Size);
         if (size == 0 || _writer.FreeSpace(pen) is not { } free) return;
         var needed = size + PenWriter.SpaceReserve;
         var freed = replaced.Sum(name => SizeOnPen(pen, name));
@@ -638,34 +661,46 @@ public sealed class TransferQueue : IAsyncDisposable
         long before = 0;
         foreach (var (file, local) in job.Book!.Files.Zip(files))
         {
+            var isLast = file == job.Book.Files[^1];
             ct.ThrowIfCancellationRequested();
             var done = before;
             Set(job, TransferState.Copying, done, job.Book.TotalSize);
             var outcome = await _writer.WriteAsync(job.Pen.Root, local, file.FileName,
                 new SyncProgress(bytes => report(done + bytes)),
-                () => Set(job, TransferState.Verifying, job.PhaseBytes), ct).ConfigureAwait(false);
+                () => Set(job, TransferState.Verifying, job.PhaseBytes), ct,
+                WayFor(job, file.FileName, isLast, ct)).ConfigureAwait(false);
             written |= outcome == WriteOutcome.Written;
             before += file.Size ?? 0;
+            // The new version was there already, so nothing had to make way for it.
+            if (isLast && outcome == WriteOutcome.AlreadyPresent)
+                await RemoveOldAsync(job, job.Replaces.Where(r => !job.Book.Files.Any(f => IsSameFile(f.FileName, r.FileName))), ct)
+                    .ConfigureAwait(false);
         }
         job.AlreadyPresent = !written;
+    }
+
+    private async Task BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
+    {
+        if (await BackUpAsync(job, file, reason, ct).ConfigureAwait(false) is { } copy) await RemoveAsync(job, copy).ConfigureAwait(false);
     }
 
     /// <returns>
     /// Null when the file is gone already: somebody else removed it, or an earlier attempt did before the pen was unplugged.
     /// </returns>
-    private async Task<BackupEntry?> BackUpAndDeleteAsync(TransferJob job, PenFileRef file, BackupReason reason,
-        CancellationToken ct)
+    private async Task<BackupEntry?> BackUpAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
     {
         if (Directory.Exists(job.Pen.Root) && !File.Exists(Path.Combine(job.Pen.Root, file.FileName))) return null;
         Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
-        var backup = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
+        return await _backups!.CreateAsync(job.Pen.Root, file.FileName,
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);
-        job.AddBackup(backup);
+    }
 
-        // Not cancelable any more: the verified copy exists, deleting is a single quick step.
+    /// <summary>Not cancelable: the verified copy exists, and deleting is a single quick step.</summary>
+    private async Task RemoveAsync(TransferJob job, BackupEntry copy)
+    {
+        job.AddBackup(copy);
         Set(job, TransferState.Deleting, 0);
-        await _writer.DeleteAsync(job.Pen.Root, file.FileName, CancellationToken.None).ConfigureAwait(false);
-        return backup;
+        await _writer.DeleteAsync(job.Pen.Root, copy.FileName, CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task RestoreAsync(TransferJob job, CancellationToken ct)

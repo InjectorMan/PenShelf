@@ -86,6 +86,7 @@
   <data name="DeleteBackup" xml:space="preserve"><value>Usuń kopię zapasową</value></data>
   <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Usunąć kopię zapasową?</value></data>
   <data name="DeleteBackupConfirmText" xml:space="preserve"><value>Kopia zapasowa „{0}” zostanie trwale usunięta z tego komputera.</value></data>
+  <data name="TransferPuttingBack" xml:space="preserve"><value>przywracanie poprzedniej wersji {0}%</value></data>
   <data name="TransferBackingUp" xml:space="preserve"><value>tworzenie kopii zapasowej {0}%</value></data>
   <data name="TransferDeleting" xml:space="preserve"><value>usuwanie z pióra</value></data>
   <data name="TransferRestoring" xml:space="preserve"><value>przywracanie do pióra {0}%</value></data>
@@ -180,6 +181,7 @@
   <data name="CardDownloading" xml:space="preserve"><value>Pobieranie {0}%</value></data>
   <data name="CardDownloaded" xml:space="preserve"><value>Pobrano</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Wgrywanie {0}%</value></data>
+  <data name="CardPuttingBack" xml:space="preserve"><value>Przywracanie {0}%</value></data>
   <data name="CardBackingUp" xml:space="preserve"><value>Kopia zapasowa {0}%</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Kończenie…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Zaktualizowano</value></data>

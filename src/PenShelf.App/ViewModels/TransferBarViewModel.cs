@@ -246,6 +246,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
             TransferState.Copying => (Loc.Format("TransferCopying", (int)percent), true),
             TransferState.Verifying => (Loc.Get("TransferVerifying"), false),
             TransferState.BackingUp => (Loc.Format("TransferBackingUp", (int)percent), true),
+            TransferState.PuttingBack => (Loc.Format("TransferPuttingBack", (int)percent), true),
             TransferState.Deleting => (Loc.Get("TransferDeleting"), false),
             _ => (Loc.Get("CardFinishing"), false),
         };
@@ -268,6 +269,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         TransferState.Downloading => Loc.Format("CardDownloading", percent),
         TransferState.Copying => Loc.Format("CardCopying", percent),
         TransferState.BackingUp => Loc.Format("CardBackingUp", percent),
+        TransferState.PuttingBack => Loc.Format("CardPuttingBack", percent),
         _ => Loc.Get("CardFinishing"),
     };
 

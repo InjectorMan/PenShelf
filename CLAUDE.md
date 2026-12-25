@@ -61,11 +61,11 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 
 | Kind | Steps |
 | --- | --- |
-| `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, renames it and verifies the first and last 64 KiB. It never overwrites; a different file with the same name raises `NameConflict`. |
-| `Upload` with `Replaces` (an update) | New version first, then back up and remove the old file. When the name is the same or there is no room for both, the old file goes first and is restored automatically if the write fails. |
+| `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, verifies the first and last 64 KiB and renames it. It never overwrites; a different file with the same name raises `NameConflict`. |
+| `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
 | `Restore` | Writes a backup back to the pen. |
-| `Sound` | Writes a prepared sound to its place; the one it replaces is backed up first and restored if the write fails. |
+| `Sound` | Writes a prepared sound to its place, in the same way as an update when there is one already. |
 | `Name` | Writes a name into a recording on the pen, with a verified copy made before and dropped after. |
 
 - A job canceled before its turn leaves the queue at once, so it is never in the way of the same thing ordered again. When a pen is gone, `EndWithoutPen` fails all its jobs: another pen may get the same drive letter or mount point.

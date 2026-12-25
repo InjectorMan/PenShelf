@@ -405,36 +405,134 @@ public sealed class BackupTests : IDisposable
     }
 
     /// <summary>The new version does not get onto the pen; everything else works.</summary>
-    private sealed class FailingWriter(byte[] fails) : IPenFileWriter
+    /// <param name="inTheEnd">Fails only when the old version has made way for it.</param>
+    private sealed class FailingWriter(byte[] fails, bool inTheEnd = false, Func<string, long?>? penSpace = null) : IPenFileWriter
     {
-        private readonly PenWriter _inner = new(_ => long.MaxValue);
+        private readonly PenWriter _inner = new(penSpace ?? (_ => long.MaxValue));
 
-        public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct) => File.ReadAllBytes(sourcePath).SequenceEqual(fails)
-                ? throw new IOException("The device is not ready.")
-                : _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct);
+        public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+        {
+            if (!File.ReadAllBytes(sourcePath).SequenceEqual(fails))
+                return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
+            if (_inner.FreeSpace(penRoot) < fails.Length + reserve)
+                throw new InsufficientSpaceException("full", fails.Length + reserve, 0, onPen: true);
+            if (inTheEnd) await makeWay!();
+            throw new IOException("The device is not ready.");
+        }
 
         public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
         public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => _inner.DeleteAsync(penRoot, fileName, ct);
         public long? FreeSpace(string penRoot) => _inner.FreeSpace(penRoot);
     }
 
-    [Fact]
-    public async Task Update_SameName_WriteFails_RestoresOldVersion()
+    private async Task<(TransferJob Job, BackupStore Store)> UpdateAsync(byte[] newData, IPenFileWriter writer,
+        Action<TransferJob>? onChange = null)
     {
-        var (oldData, newData) = (Data(1), Data(2));
-        OnPen("kniha.bnl", oldData);
         var store = Store();
         await using var queue = new TransferQueue(
-            new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = newData }), new FailingWriter(newData), store);
+            new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = newData }), writer, store);
+        queue.JobChanged += (_, j) => onChange?.Invoke(j);
+        return (await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive, [new PenFileRef("kniha.bnl", "Kniha")])!), store);
+    }
 
-        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive,
-            [new PenFileRef("kniha.bnl", "Kniha")])!);
+    [Fact]
+    public async Task Update_SameName_WriteFails_TheOldVersionIsNotTouched()
+    {
+        var (oldData, newData) = (Data(1), Data(2));
+        var path = OnPen("kniha.bnl", oldData);
+        var written = File.GetLastWriteTimeUtc(path);
+
+        var (job, store) = await UpdateAsync(newData, new FailingWriter(newData));
 
         Assert.Equal(TransferState.Failed, job.State);
-        Assert.Equal(oldData, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
-        Assert.Single(store.List()); // the backup stays available
-        Assert.False(job.CanUndo);
+        Assert.Equal(oldData, File.ReadAllBytes(path));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(path));
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task Update_FailsInTheLastMoment_TheOldVersionComesBack()
+    {
+        var (oldData, newData) = (Data(1), Data(2));
+        var path = OnPen("kniha.bnl", oldData);
+        var states = new List<TransferState>();
+
+        var (job, store) = await UpdateAsync(newData, new FailingWriter(newData, inTheEnd: true), j => states.Add(j.State));
+
+        Assert.Equal((TransferState.Failed, false), (job.State, job.CanUndo));
+        Assert.Contains(TransferState.PuttingBack, states);
+        Assert.Equal(oldData, File.ReadAllBytes(path));
+        Assert.Single(store.List()); // stays available
+    }
+
+    [Fact]
+    public async Task Update_NoRoomForBoth_WriteFails_TheOldVersionComesBack_AlsoToAFullPen()
+    {
+        var (oldData, newData) = (Data(1, 3 << 20), Data(2, 1 << 20));
+        var path = OnPen("kniha.bnl", oldData);
+        long? Space(string _) => 100 + (File.Exists(path) ? 0 : oldData.Length); // less than the usual reserve
+
+        var (job, _) = await UpdateAsync(newData, new FailingWriter(newData, penSpace: Space));
+
+        Assert.Equal((TransferState.Failed, TransferError.Other), (job.State, job.Error));
+        Assert.Equal(oldData, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData(TransferState.Copying)]
+    [InlineData(TransferState.Verifying)]
+    [InlineData(TransferState.BackingUp)]
+    public async Task Update_Canceled_LeavesThePenAsItWas(TransferState when)
+    {
+        var oldData = Data(1, 3 << 20);
+        var path = OnPen("kniha.bnl", oldData);
+
+        var (job, store) = await UpdateAsync(Data(2, 2 << 20), new PenWriter(_ => long.MaxValue), j =>
+        {
+            // The new version is complete, but the old one is still there, too.
+            if (j.State == TransferState.BackingUp) Assert.Equal(2, Directory.GetFiles(_pen).Length);
+            if (j.State == when) j.Cancel();
+        });
+
+        Assert.Equal(TransferState.Canceled, job.State);
+        Assert.Equal([path], Directory.GetFiles(_pen));
+        Assert.Equal(oldData, File.ReadAllBytes(path));
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task Update_ToTheNameOfAnotherFile_IsAConflict_AndNothingIsRemoved()
+    {
+        var (queue, store, _) = Queue(new() { ["kniha-v2.bnl"] = Data(2) });
+        await using var _q = queue;
+        OnPen("kniha-v1.bnl", Data(1));
+        OnPen("kniha-v2.bnl", Data(3)); // nobody knows what this is
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", Data(2)), _drive, [new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferError.NameConflict, job.Error);
+        Assert.Equal(["kniha-v1.bnl", "kniha-v2.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName).Order());
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task WhatAnInterruptedWriteLeft_IsCleanedUp_BeforeThereIsNoRoomForIt()
+    {
+        var data = Data(1);
+        var leftover = OnPen("jina.bnl.part", Data(2, 50_000));
+        OnPen("poznamky.part", [1]); // not from here
+        Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+        var sound = OnPen("Rec/Rec306.wav.part", [1]);
+        var (queue, _, _) = Queue(new() { ["kniha.bnl"] = data },
+            _ => PenWriter.SpaceReserve + data.Length - (File.Exists(leftover) ? 50_000 : 0));
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", data), _drive)!);
+
+        Assert.Equal(TransferState.Done, job.State);
+        Assert.Equal(["kniha.bnl", "poznamky.part"], Directory.GetFiles(_pen).Select(Path.GetFileName).Order());
+        Assert.False(File.Exists(sound));
     }
 
     [Theory]

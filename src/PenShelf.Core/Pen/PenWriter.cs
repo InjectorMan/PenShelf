@@ -15,8 +15,21 @@ public enum WriteOutcome
 public interface IPenFileWriter
 {
     /// <summary>Copies a local file to the pen as <paramref name="fileName"/> (a book, or a path from <see cref="PenSounds"/>); never overwrites.</summary>
+    /// <param name="makeWay">
+    /// Removes the old file of that name. Called only when the new one is complete and verified on the pen, still under a
+    /// temporary name; without it a different file of the same name is an error.
+    /// </param>
+    /// <param name="reserve">Room that has to stay free on the pen.</param>
     Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-        Action? onVerifying, CancellationToken ct);
+        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve);
+
+    /// <summary>
+    /// Deletes what interrupted writes left on the pen. Nobody can see it there and it takes room. Only for the one who
+    /// writes, and not during a write.
+    /// </summary>
+    void RemoveLeftovers(string penRoot)
+    {
+    }
 
     /// <summary>
     /// Writes a name into a recording on the pen (see <see cref="WavFile.SetTitle"/>). The file is changed in its place,
@@ -38,6 +51,7 @@ public interface IPenFileWriter
 public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileWriter
 {
     public const long SpaceReserve = 1024 * 1024;
+    private const string Unfinished = ".part";
     private const int VerifyBytes = PenCatalogMatcher.PrefixSize;
 
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
@@ -60,15 +74,26 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct) =>
         WriteAsync(penRoot, sourcePath, file.FileName, progress, onVerifying, ct);
 
+    public void RemoveLeftovers(string penRoot)
+    {
+        foreach (var folder in new[] { "", PenSounds.StickerFolder + "/" })
+        {
+            var directory = new DirectoryInfo(Path.Combine(penRoot, folder));
+            if (!directory.Exists) continue;
+            foreach (var file in directory.EnumerateFiles("*" + Unfinished))
+                if (IsSafePenPath(folder + file.Name[..^Unfinished.Length])) FileHashing.TryDelete(file.FullName);
+        }
+    }
+
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string name,
-        IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
+        IProgress<long>? progress, Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = SpaceReserve)
     {
         if (!IsSafePenPath(name))
             throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
         if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
 
         var target = Path.Combine(penRoot, name);
-        var part = target + ".part";
+        var part = target + Unfinished;
         var size = new FileInfo(sourcePath).Length;
 
         try
@@ -77,23 +102,21 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             {
                 if (await SameContentAsync(target, sourcePath, size, ct).ConfigureAwait(false))
                     return WriteOutcome.AlreadyPresent;
-                throw new NameConflictException(name);
+                if (makeWay is null) throw new NameConflictException(name);
             }
 
-            if (_freeSpace(penRoot) is { } free && free < size + SpaceReserve)
-                throw new InsufficientSpaceException("Not enough space on the pen.", size + SpaceReserve, free, onPen: true);
+            FileHashing.TryDelete(part); // leftover from an interrupted earlier attempt
+            if (_freeSpace(penRoot) is { } free && free < size + reserve)
+                throw new InsufficientSpaceException("Not enough space on the pen.", size + reserve, free, onPen: true);
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!); // the folder of the sounds may be missing
             await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);
+            onVerifying?.Invoke();
+            if (!await SameContentAsync(part, sourcePath, size, ct).ConfigureAwait(false))
+                throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.");
+            if (makeWay is not null) await makeWay().ConfigureAwait(false);
             File.Move(part, target, overwrite: false);
             RemoveMacSidecar(target);
-
-            onVerifying?.Invoke();
-            if (!await SameContentAsync(target, sourcePath, size, CancellationToken.None).ConfigureAwait(false))
-            {
-                FileHashing.TryDelete(target);
-                throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.");
-            }
             return WriteOutcome.Written;
         }
         catch (Exception ex) when (ex is IOException and not (NameConflictException or InsufficientSpaceException
@@ -165,7 +188,6 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)
     {
-        FileHashing.TryDelete(part); // leftover from an interrupted earlier attempt
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, useAsync: true);
         await using var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20,
             FileOptions.Asynchronous | FileOptions.WriteThrough);

@@ -324,7 +324,8 @@ public sealed class TransferTests : IDisposable
         public List<string> Written { get; } = [];
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName,
-            IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
+            IProgress<long>? progress, Action? onVerifying, CancellationToken ct,
+            Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
         {
             var r = await write(fileName, ct);
             lock (Written) Written.Add(fileName);

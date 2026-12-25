@@ -86,6 +86,7 @@
   <data name="DeleteBackup" xml:space="preserve"><value>Smazat zálohu</value></data>
   <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Smazat zálohu?</value></data>
   <data name="DeleteBackupConfirmText" xml:space="preserve"><value>Záloha „{0}“ se trvale smaže z tohoto počítače.</value></data>
+  <data name="TransferPuttingBack" xml:space="preserve"><value>vracím původní verzi {0} %</value></data>
   <data name="TransferBackingUp" xml:space="preserve"><value>zálohuji {0} %</value></data>
   <data name="TransferDeleting" xml:space="preserve"><value>mažu z tužky</value></data>
   <data name="TransferRestoring" xml:space="preserve"><value>obnovuji do tužky {0} %</value></data>
@@ -180,6 +181,7 @@
   <data name="CardDownloading" xml:space="preserve"><value>Stahuji {0} %</value></data>
   <data name="CardDownloaded" xml:space="preserve"><value>Staženo</value></data>
   <data name="CardCopying" xml:space="preserve"><value>Nahrávám {0} %</value></data>
+  <data name="CardPuttingBack" xml:space="preserve"><value>Vracím {0} %</value></data>
   <data name="CardBackingUp" xml:space="preserve"><value>Zálohuji {0} %</value></data>
   <data name="CardFinishing" xml:space="preserve"><value>Dokončuji…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Aktualizováno</value></data>
