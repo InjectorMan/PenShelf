@@ -477,11 +477,15 @@ public sealed class TransferQueue : IAsyncDisposable
         job.Token.Register(() => Drop(job));
         // Announce the queued job before the worker can pick it up, so observers see the states in order.
         JobChanged?.Invoke(this, job);
-        _channel.Writer.TryWrite(job);
-        DownloadAhead();
         bool isGone;
         lock (_lock) isGone = _connections?.Contains(job.Pen.Connection) == false;
-        if (isGone) EndWithoutPen(job); // just now
+        if (isGone)
+        {
+            EndWithoutPen(job); // just now; the worker must not get it, because another pen may be in the same place already
+            return job;
+        }
+        _channel.Writer.TryWrite(job);
+        DownloadAhead();
         return job;
     }
 
