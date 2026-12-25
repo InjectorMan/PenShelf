@@ -1016,6 +1016,29 @@ public sealed class ResultsTests
         await HeightAsync("the backups in a bigger window");
     }
 
+    /// <summary>There is room for all of it above the failure, only not in the middle of the window.</summary>
+    [AvaloniaFact]
+    public async Task APanelOpenedNextToAFailure_IsRatherHigherUpThanShorter()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(APanelOpenedNextToAFailure_IsRatherHigherUpThanShorter));
+        (ui.Window.Width, ui.Window.Height) = (1180, 740);
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        for (var i = 0; i < 12; i++) await BackUpAsync(ui, pen, $"kniha{i:00}.bnl", $"Knížka {i:00}");
+        ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new IOException("The device is not ready.");
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        await ui.OpenBackupsAsync();
+        await ui.SettleAsync();
+        ui.Screenshot("both");
+
+        var panel = Place(ui, ui.Visible<Border>().Single(b => b.Classes.Contains("dialog")));
+        Assert.Equal(620, panel.Height);
+        Assert.InRange(panel.Top, 0, (740 - 620) / 2 - 1);
+        Assert.True(panel.Bottom < Place(ui, Named<Border>(ui, "FailureBox")).Top);
+    }
+
     /// <summary>The microphone is on, and the user is just about to end the recording.</summary>
     [AvaloniaTheory]
     [InlineData(720, 480, 1.0)]
