@@ -640,7 +640,9 @@ public sealed class BackupTests : IDisposable
         File.Delete(Path.Combine(_pen, "kniha.bnl"));
         File.WriteAllBytes(store.PathOf(backup), Data(3, data.Length));
         var damaged = await Finished(queue.EnqueueRestore(_drive, backup)!);
-        Assert.Equal(TransferError.Checksum, damaged.Error);
+        Assert.Equal(TransferError.BackupDamaged, damaged.Error);
+        File.Delete(store.PathOf(backup));
+        Assert.Equal(TransferError.BackupDamaged, (await Finished(queue.EnqueueRestore(_drive, backup)!)).Error);
         Assert.False(File.Exists(Path.Combine(_pen, "kniha.bnl")));
     }
 

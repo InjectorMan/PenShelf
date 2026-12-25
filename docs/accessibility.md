@@ -41,7 +41,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Update button (only when there is a newer version) | Enter, Space | Update the app; asks first |
 | Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
-On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete and ⌘R like F5 (in the backups it restores), and most of them are listed in the menu bar.
+On a Mac the shortcuts use ⌘ instead of Ctrl, ⌘⌫ works like Delete and ⌘R like F5 (in the backups it restores), and most of them are listed in the menu bar. ⌘W closes the open panel, or the window when there is none, and ⌘M minimizes the window.
 
 Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything; a screen reader reads the question together with it. The result of a transfer goes away by itself, but not while its buttons are in use.
 

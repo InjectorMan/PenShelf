@@ -61,7 +61,10 @@
   <data name="ErrorNoSpace" xml:space="preserve"><value>not enough space on the pen (needs {0}, free {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>not enough disk space on this computer</value></data>
   <data name="ErrorNameConflict" xml:space="preserve"><value>a different file {0} is already on the pen</value></data>
-  <data name="ErrorChecksum" xml:space="preserve"><value>the file does not match the catalog</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>the downloaded file does not match the catalog</value></data>
+  <data name="ErrorPenWrite" xml:space="preserve"><value>the pen did not save the file correctly</value></data>
+  <data name="ErrorBackupDamaged" xml:space="preserve"><value>the backup on this computer is damaged or missing</value></data>
+  <data name="ErrorBackupFailed" xml:space="preserve"><value>the copy could not be saved on this computer without an error</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>download failed</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
@@ -70,6 +73,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Delete from pen…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Delete from the pen?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>“{0}” ({1}) will be deleted from the pen. A copy is saved on this computer first and can be restored from Backups for 30 days.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>The file is shared with: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Delete</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
@@ -77,10 +81,10 @@
   <data name="BackupsTitle" xml:space="preserve"><value>Backups</value></data>
   <data name="BackupsKeysHintMac" xml:space="preserve"><value>Keys: ⌘⌫ deletes the selected backup, ⌘R restores it to the pen, Esc closes.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Keys: Delete deletes the selected backup, Ctrl+R restores it to the pen, Esc closes.</value></data>
-  <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when a book is deleted or updated on the pen.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Books deleted from the pen or replaced. Backups are removed after 30 days.</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when something on the pen is deleted or replaced.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Books and sounds deleted from the pen or replaced. Backups are removed after 30 days.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Deleted</value></data>
-  <data name="BackupReasonReplaced" xml:space="preserve"><value>Replaced by update</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Replaced</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>from pen {0}</value></data>
   <data name="RestoreToPen" xml:space="preserve"><value>Restore to pen</value></data>
   <data name="RestoreNoPen" xml:space="preserve"><value>Connect a pen to restore.</value></data>
@@ -156,7 +160,7 @@
   <data name="AboutWhatsNew" xml:space="preserve"><value>What's new</value></data>
   <data name="AboutProject" xml:space="preserve"><value>Project on GitHub</value></data>
   <data name="AboutAuthorProfile" xml:space="preserve"><value>Author on GitHub</value></data>
-  <data name="AboutData" xml:space="preserve"><value>The data folder also holds the backups of books from the pen. It stays on the disk after the app is uninstalled.</value></data>
+  <data name="AboutData" xml:space="preserve"><value>The data folder also holds the backups of books and sounds from the pen. It stays on the disk after the app is uninstalled.</value></data>
   <data name="AboutOpenData" xml:space="preserve"><value>Open data folder</value></data>
   <data name="AppCheckRunning" xml:space="preserve"><value>Looking for a newer version…</value></data>
   <data name="AppCheckUpToDate" xml:space="preserve"><value>You have the latest version.</value></data>
@@ -180,6 +184,14 @@
   <data name="MenuView" xml:space="preserve"><value>View</value></data>
   <data name="MenuPen" xml:space="preserve"><value>Pen</value></data>
   <data name="MenuLanguage" xml:space="preserve"><value>Language</value></data>
+  <data name="MenuWindow" xml:space="preserve"><value>Window</value></data>
+  <data name="MenuMinimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="MenuClose" xml:space="preserve"><value>Close Window</value></data>
+  <data name="MenuServices" xml:space="preserve"><value>Services</value></data>
+  <data name="MenuHide" xml:space="preserve"><value>Hide PenShelf</value></data>
+  <data name="MenuHideOthers" xml:space="preserve"><value>Hide Others</value></data>
+  <data name="MenuShowAll" xml:space="preserve"><value>Show All</value></data>
+  <data name="MenuQuit" xml:space="preserve"><value>Quit PenShelf</value></data>
   <data name="MenuZoomIn" xml:space="preserve"><value>Zoom In</value></data>
   <data name="MenuZoomOut" xml:space="preserve"><value>Zoom Out</value></data>
   <data name="MenuZoomReset" xml:space="preserve"><value>Actual Size</value></data>
@@ -192,7 +204,7 @@
   <data name="CardFinishing" xml:space="preserve"><value>Finishing…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Updated</value></data>
   <data name="CardUploaded" xml:space="preserve"><value>Uploaded</value></data>
-  <data name="A11yCancelBook" xml:space="preserve"><value>Cancel the upload: {0}</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Cancel the transfer: {0}</value></data>
   <data name="UpdatesRunning" xml:space="preserve"><value>Updating books, left: {0}</value></data>
   <data name="A11yCancelQueued" xml:space="preserve"><value>Cancel: {0}</value></data>
   <data name="QueueTip" xml:space="preserve"><value>Show or hide the queue</value></data>
@@ -265,7 +277,7 @@
   <data name="MenuFind" xml:space="preserve"><value>Find</value></data>
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Sound from a file…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Play the selected sound (space bar)</value></data>
-  <data name="MenuCancelTransfer" xml:space="preserve"><value>Cancel the transfer</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Cancel Transfer</value></data>
   <data name="SoundsBusyHint" xml:space="preserve"><value>The pen is busy. Sounds can be played as soon as it is done.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Delete all…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Delete all backups?</value></data>

@@ -21,7 +21,7 @@ public enum ProblemReportKind
 /// </summary>
 public sealed partial class ProblemReportViewModel(
     ProblemReportKind kind, string report, string issueUrl, string? logsDirectory,
-    IUrlLauncher launcher, IDesktopShell shell, Action close) : ObservableObject
+    IUrlLauncher launcher, IDesktopShell shell, Action close) : ObservableObject, ILocalizedPanel
 {
     public ProblemReportKind Kind { get; } = kind;
     public string Report { get; } = report;
@@ -45,15 +45,20 @@ public sealed partial class ProblemReportViewModel(
 
     public bool CanOpenLogs => logsDirectory is not null;
 
-    /// <summary>Feedback after copying.</summary>
     [ObservableProperty]
-    public partial string? Status { get; private set; }
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private partial bool IsCopied { get; set; }
+
+    /// <summary>Feedback after copying.</summary>
+    public string? Status => IsCopied ? Loc.Get("ReportCopied") : null;
+
+    public void RefreshTexts() => OnPropertyChanged(string.Empty);
 
     [RelayCommand]
     private async Task CopyAsync()
     {
         await shell.CopyAsync(Report);
-        Status = Loc.Get("ReportCopied");
+        IsCopied = true;
     }
 
     [RelayCommand]

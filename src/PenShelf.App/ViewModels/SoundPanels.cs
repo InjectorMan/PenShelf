@@ -47,21 +47,24 @@ public sealed record SoundTarget(int? Number, string Text, string? Replaced = nu
 }
 
 /// <summary>Panel for a new sound: gets the file ready, and lets the user name it, listen to it and choose its place.</summary>
-public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingPanel
+public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingPanel, ILocalizedPanel
 {
     private readonly SoundsViewModel _owner;
     private readonly CancellationTokenSource _canceled = new();
+    private readonly (int Position, int Count) _files;
+    private readonly string? _warningKey;
 
+    /// <param name="warningKey">Text about something that went wrong with the recording, which may still be of use.</param>
     public SoundEditorViewModel(SoundsViewModel owner, string source, IReadOnlyList<SoundTarget> targets,
-        SoundTarget? target, int position, int count, bool isRecording = false, string? warning = null)
+        SoundTarget? target, int position, int count, bool isRecording = false, string? warningKey = null)
     {
         _owner = owner;
         Source = source;
         Targets = targets;
         Target = target;
-        Heading = count > 1 ? Loc.Format("SoundNewOfMany", position, count) : Loc.Get("SoundNew");
+        _files = (position, count);
         IsRecording = isRecording;
-        Warning = warning;
+        _warningKey = warningKey;
         Title = isRecording ? "" : Path.GetFileNameWithoutExtension(source);
         _owner.Player.PropertyChanged += OnPlayerChanged;
     }
@@ -74,12 +77,12 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     /// <summary>Recorded here, so the source is a temporary file without a name.</summary>
     public bool IsRecording { get; }
     public bool HasUnsavedRecording => IsRecording;
-    /// <summary>Something went wrong with the recording, but it may still be of use.</summary>
-    public string? Warning { get; }
-    public bool HasWarning => Warning is not null;
+    public string? Warning => _warningKey is { } key ? Loc.Get(key) : null;
+    public bool HasWarning => _warningKey is not null;
     public bool IsMp3 => Path.GetExtension(Source).Equals(".mp3", StringComparison.OrdinalIgnoreCase);
 
-    public string Heading { get; }
+    public string Heading => _files.Count > 1 ? Loc.Format("SoundNewOfMany", _files.Position, _files.Count) : Loc.Get("SoundNew");
+    public void RefreshTexts() => OnPropertyChanged(string.Empty);
     internal CancellationToken Canceled => _canceled.Token;
 
     [ObservableProperty]
@@ -107,7 +110,7 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
     public partial SoundTarget? Target { get; set; }
 
-    partial void OnTargetChanged(SoundTarget? value) => TargetError = null;
+    partial void OnTargetChanged(SoundTarget? value) => HasTargetError = false;
 
     /// <summary>The sound as it will be on a sticker; null until it is ready.</summary>
     [ObservableProperty]
@@ -119,13 +122,13 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPreparing), nameof(Problem), nameof(HasProblem), nameof(Info))]
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
-    public partial string? Error { get; internal set; }
+    public partial bool IsUnreadable { get; internal set; }
 
     /// <summary>The file for the chosen place could not be made; another place may still do.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Problem), nameof(HasProblem))]
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
-    public partial string? TargetError { get; internal set; }
+    public partial bool HasTargetError { get; internal set; }
 
     /// <summary>The file for the pen is being made.</summary>
     [ObservableProperty]
@@ -133,14 +136,14 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
     public partial bool IsFinishing { get; internal set; }
 
-    public bool IsPreparing => (Prepared is null || IsFinishing) && Error is null;
+    public bool IsPreparing => (Prepared is null || IsFinishing) && !IsUnreadable;
 
     /// <summary>Length and what was done with the loudness. An MP3 file goes to the pen as it is.</summary>
     public string Info
     {
         get
         {
-            if (Error is not null) return "";
+            if (IsUnreadable) return "";
             if (Prepared is not { } sound || IsFinishing) return Loc.Get("SoundPreparing");
             var length = SoundItemViewModel.Format(sound.Duration);
             var change = (int)Math.Round(sound.Gain);
@@ -153,7 +156,8 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
         ? Loc.Format("SoundReplaces", SoundItemViewModel.LabelOf(Target.Number!.Value), replaced) : null;
     public bool HasNotice => Notice is not null;
 
-    public string? Problem => Error ?? TargetError
+    public string? Problem => (IsUnreadable ? _owner.MediaProblem ?? Loc.Get("SoundUnreadable") : null)
+        ?? (HasTargetError ? Loc.Get("SoundNotMade") : null)
         ?? (IsRecording ? null : _owner.MediaProblem) // a recording needs nothing from the system
         ?? (Target is { Number: null } && !IsMp3 && !_owner.CanMakeMp3 ? Loc.Get("SoundNoEncoder") : null)
         ?? (_owner.HasPen ? null : Loc.Get("SoundWaitsForPen"));

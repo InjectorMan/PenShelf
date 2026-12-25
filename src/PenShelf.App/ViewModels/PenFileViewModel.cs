@@ -71,6 +71,7 @@ public sealed partial class PenFileViewModel : ObservableObject
     public Book? OlderBook { get; private set; }
 
     /// <summary>Books whose current version this file is; several when they share it.</summary>
+    public IReadOnlyList<Book> CurrentBooks { get; private set; } = [];
     public IReadOnlyList<string> CurrentBookKeys { get; private set; } = [];
 
     /// <summary>Name of the row's delete button for screen readers.</summary>
@@ -176,8 +177,9 @@ public sealed partial class PenFileViewModel : ObservableObject
     {
         _match = match;
         Kind = match.Kind;
-        CurrentBookKeys = match.Kind == MatchKind.Current ? match.Books.Select(b => b.Key).ToList() : [];
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
+        CurrentBooks = match.Kind == MatchKind.Current ? books : [];
+        CurrentBookKeys = CurrentBooks.Select(b => b.Key).ToList();
         OlderBook = match.IsReplaceable ? books[0] : null;
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(OffersUpdate));

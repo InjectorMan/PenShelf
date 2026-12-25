@@ -32,7 +32,7 @@ Aplikację odinstalujesz w Ustawieniach systemu Windows > Aplikacje. Twoje dane,
 
 ## Technologie
 
-- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (na razie Windows, później macOS i Linux), CommunityToolkit.Mvvm
+- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (instalator jest dla Windows, w systemach macOS i Linux aplikację uruchamia się z kodu źródłowego), CommunityToolkit.Mvvm
 - `src/PenShelf.Core`: logika niezależna od interfejsu (katalog i jego kopia offline, wykrywanie pióra, dopasowywanie, przesyłanie, kopie zapasowe)
 - `src/PenShelf.App`: interfejs w Avalonii
 - `tests/PenShelf.Core.Tests`: testy jednostkowe części Core
@@ -51,7 +51,7 @@ Katalogi, okładki, pobrane książki i kopie zapasowe są przechowywane w folde
 
 ## Diagnostyka
 
-Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** w panelu bocznym, w systemie macOS menu aplikacji) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
+Aplikacja zapisuje dziennik w `%LOCALAPPDATA%\PenShelf\logs`, w systemie macOS w `~/Library/Application Support/PenShelf/logs` (pliki dzienne, przechowywane przez tydzień; `--verbose` dodaje komunikaty debugowania). Nic z dziennika nie jest nigdzie wysyłane. Przycisk **Zgłoś problem** w panelu O aplikacji (otwiera go **?** w panelu bocznym, w systemie macOS menu aplikacji) albo okno wyświetlane po nieoczekiwanym błędzie pozwala skopiować raport o problemie (wersja aplikacji, system, błąd i końcówka dziennika, z ukrytą ścieżką folderu użytkownika) i otworzyć wstępnie wypełnione [zgłoszenie na GitHubie](https://github.com/TomOndrej/PenShelf/issues/new). Raporty o awariach są też zapisywane jako `crash-*.txt` w tym samym folderze.
 
 Po uruchomieniu zainstalowana aplikacja sprawdza na GitHubie, czy jest nowsza wersja. Pobiera ją i instaluje dopiero po kliknięciu **Zaktualizuj** i potwierdzeniu. Panel O aplikacji pokazuje zainstalowaną wersję i pozwala w każdej chwili ponownie sprawdzić aktualizacje.
 

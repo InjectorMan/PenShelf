@@ -11,6 +11,12 @@ public interface IRecordingPanel
     bool HasUnsavedRecording { get; }
 }
 
+/// <summary>A panel with texts it composes itself. On a Mac the language can be switched in the menu bar while it is open.</summary>
+public interface ILocalizedPanel
+{
+    void RefreshTexts();
+}
+
 /// <summary>
 /// Dialogs drawn inside the main window over its content (no extra OS windows): a panel such as the backup list,
 /// and on top of it a confirmation. The transfer result stays visible and usable.

@@ -61,7 +61,10 @@
   <data name="ErrorNoSpace" xml:space="preserve"><value>v tužce není dost místa (potřeba {0}, volné {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>na disku počítače není dost místa</value></data>
   <data name="ErrorNameConflict" xml:space="preserve"><value>v tužce už je jiný soubor {0}</value></data>
-  <data name="ErrorChecksum" xml:space="preserve"><value>soubor neodpovídá katalogu</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>stažený soubor neodpovídá katalogu</value></data>
+  <data name="ErrorPenWrite" xml:space="preserve"><value>tužka soubor neuložila správně</value></data>
+  <data name="ErrorBackupDamaged" xml:space="preserve"><value>záloha v počítači je poškozená nebo chybí</value></data>
+  <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii do počítače se nepodařilo uložit bez chyby</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>nepodařilo se stáhnout</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>tužka se odpojila</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>neočekávaná chyba: {0}</value></data>
@@ -70,6 +73,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Smazat z tužky…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Smazat z tužky?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}“ ({1}) se smaže z tužky. Nejdřív se uloží kopie do tohoto počítače a 30 dní ji půjde obnovit v okně Zálohy.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>Soubor je společný i pro: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Smazat</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Zrušit</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
@@ -77,10 +81,10 @@
   <data name="BackupsTitle" xml:space="preserve"><value>Zálohy</value></data>
   <data name="BackupsKeysHintMac" xml:space="preserve"><value>Klávesy: ⌘⌫ smaže vybranou zálohu, ⌘R ji obnoví do tužky, Esc zavře.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klávesy: Delete smaže vybranou zálohu, Ctrl+R ji obnoví do tužky, Esc zavře.</value></data>
-  <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vzniknou při smazání nebo aktualizaci knížky v tužce.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Smazané a nahrazené knížky z tužky. Po 30 dnech se zálohy samy smažou.</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vznikají, když se v tužce něco smaže nebo nahradí.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Knížky a zvuky, které se v tužce smazaly nebo nahradily. Po 30 dnech se zálohy samy smažou.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Smazáno</value></data>
-  <data name="BackupReasonReplaced" xml:space="preserve"><value>Nahrazeno aktualizací</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Nahrazeno</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>z tužky {0}</value></data>
   <data name="RestoreToPen" xml:space="preserve"><value>Obnovit do tužky</value></data>
   <data name="RestoreNoPen" xml:space="preserve"><value>Pro obnovení připojte tužku.</value></data>
@@ -156,7 +160,7 @@
   <data name="AboutWhatsNew" xml:space="preserve"><value>Co je nového</value></data>
   <data name="AboutProject" xml:space="preserve"><value>Projekt na GitHubu</value></data>
   <data name="AboutAuthorProfile" xml:space="preserve"><value>Autor na GitHubu</value></data>
-  <data name="AboutData" xml:space="preserve"><value>Složka s daty obsahuje i zálohy knížek z tužky. Po odinstalaci aplikace zůstane na disku.</value></data>
+  <data name="AboutData" xml:space="preserve"><value>Ve složce s daty jsou i zálohy knížek a zvuků z tužky. Po odinstalaci aplikace zůstane na disku.</value></data>
   <data name="AboutOpenData" xml:space="preserve"><value>Otevřít složku s daty</value></data>
   <data name="AppCheckRunning" xml:space="preserve"><value>Zjišťuji, jestli je k dispozici novější verze…</value></data>
   <data name="AppCheckUpToDate" xml:space="preserve"><value>Máte nejnovější verzi.</value></data>
@@ -180,6 +184,14 @@
   <data name="MenuView" xml:space="preserve"><value>Zobrazení</value></data>
   <data name="MenuPen" xml:space="preserve"><value>Tužka</value></data>
   <data name="MenuLanguage" xml:space="preserve"><value>Jazyk</value></data>
+  <data name="MenuWindow" xml:space="preserve"><value>Okno</value></data>
+  <data name="MenuMinimize" xml:space="preserve"><value>Minimalizovat</value></data>
+  <data name="MenuClose" xml:space="preserve"><value>Zavřít okno</value></data>
+  <data name="MenuServices" xml:space="preserve"><value>Služby</value></data>
+  <data name="MenuHide" xml:space="preserve"><value>Skrýt PenShelf</value></data>
+  <data name="MenuHideOthers" xml:space="preserve"><value>Skrýt ostatní</value></data>
+  <data name="MenuShowAll" xml:space="preserve"><value>Zobrazit vše</value></data>
+  <data name="MenuQuit" xml:space="preserve"><value>Ukončit PenShelf</value></data>
   <data name="MenuZoomIn" xml:space="preserve"><value>Zvětšit</value></data>
   <data name="MenuZoomOut" xml:space="preserve"><value>Zmenšit</value></data>
   <data name="MenuZoomReset" xml:space="preserve"><value>Skutečná velikost</value></data>
@@ -192,7 +204,7 @@
   <data name="CardFinishing" xml:space="preserve"><value>Dokončuji…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Aktualizováno</value></data>
   <data name="CardUploaded" xml:space="preserve"><value>Nahráno</value></data>
-  <data name="A11yCancelBook" xml:space="preserve"><value>Zrušit nahrávání: {0}</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Zrušit přenos: {0}</value></data>
   <data name="UpdatesRunning" xml:space="preserve"><value>Aktualizuji knížky, zbývá: {0}</value></data>
   <data name="A11yCancelQueued" xml:space="preserve"><value>Zrušit: {0}</value></data>
   <data name="QueueTip" xml:space="preserve"><value>Zobrazit nebo skrýt frontu</value></data>
@@ -265,7 +277,7 @@
   <data name="MenuFind" xml:space="preserve"><value>Najít</value></data>
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Zvuk ze souboru…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Přehrát vybraný zvuk (mezerník)</value></data>
-  <data name="MenuCancelTransfer" xml:space="preserve"><value>Zrušit nahrávání</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Zrušit přenos</value></data>
   <data name="SoundsBusyHint" xml:space="preserve"><value>Tužka teď pracuje. Přehrát zvuky půjde, jakmile skončí.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Smazat vše…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Smazat všechny zálohy?</value></data>

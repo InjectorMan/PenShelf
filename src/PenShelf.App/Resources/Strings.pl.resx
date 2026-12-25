@@ -61,7 +61,10 @@
   <data name="ErrorNoSpace" xml:space="preserve"><value>za mało miejsca w piórze (potrzeba {0}, wolne {1})</value></data>
   <data name="ErrorLocalSpace" xml:space="preserve"><value>za mało miejsca na dysku komputera</value></data>
   <data name="ErrorNameConflict" xml:space="preserve"><value>w piórze jest już inny plik {0}</value></data>
-  <data name="ErrorChecksum" xml:space="preserve"><value>plik nie zgadza się z katalogiem</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>pobrany plik nie zgadza się z katalogiem</value></data>
+  <data name="ErrorPenWrite" xml:space="preserve"><value>pióro nie zapisało pliku poprawnie</value></data>
+  <data name="ErrorBackupDamaged" xml:space="preserve"><value>kopia zapasowa na komputerze jest uszkodzona lub jej brakuje</value></data>
+  <data name="ErrorBackupFailed" xml:space="preserve"><value>kopii na komputerze nie udało się zapisać bez błędu</value></data>
   <data name="ErrorDownload" xml:space="preserve"><value>pobieranie nie powiodło się</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>pióro zostało odłączone</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>nieoczekiwany błąd: {0}</value></data>
@@ -70,6 +73,7 @@
   <data name="DeletePenFile" xml:space="preserve"><value>Usuń z pióra…</value></data>
   <data name="DeleteConfirmTitle" xml:space="preserve"><value>Usunąć z pióra?</value></data>
   <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}” ({1}) zostanie usunięte z pióra. Najpierw na tym komputerze zostanie zapisana kopia, którą przez 30 dni można przywrócić w oknie Kopie zapasowe.</value></data>
+  <data name="DeleteConfirmShared" xml:space="preserve"><value>Plik jest wspólny także dla: {0}.</value></data>
   <data name="DeleteButton" xml:space="preserve"><value>Usuń</value></data>
   <data name="CancelButton" xml:space="preserve"><value>Anuluj</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Zamknij</value></data>
@@ -77,10 +81,10 @@
   <data name="BackupsTitle" xml:space="preserve"><value>Kopie zapasowe</value></data>
   <data name="BackupsKeysHintMac" xml:space="preserve"><value>Klawisze: ⌘⌫ usuwa wybraną kopię, ⌘R przywraca ją do pióra, Esc zamyka okno.</value></data>
   <data name="BackupsKeysHint" xml:space="preserve"><value>Klawisze: Delete usuwa wybraną kopię, Ctrl+R przywraca ją do pióra, Esc zamyka okno.</value></data>
-  <data name="BackupsEmpty" xml:space="preserve"><value>Nie ma jeszcze kopii zapasowych. Powstają przy usuwaniu lub aktualizacji książki w piórze.</value></data>
-  <data name="BackupsRetention" xml:space="preserve"><value>Książki usunięte z pióra lub zastąpione. Kopie znikają po 30 dniach.</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>Nie ma jeszcze kopii zapasowych. Powstają, gdy coś w piórze zostanie usunięte lub zastąpione.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Książki i dźwięki usunięte z pióra lub zastąpione. Kopie znikają po 30 dniach.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Usunięto</value></data>
-  <data name="BackupReasonReplaced" xml:space="preserve"><value>Zastąpiono przy aktualizacji</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Zastąpiono</value></data>
   <data name="BackupFromPen" xml:space="preserve"><value>z pióra {0}</value></data>
   <data name="RestoreToPen" xml:space="preserve"><value>Przywróć do pióra</value></data>
   <data name="RestoreNoPen" xml:space="preserve"><value>Aby przywrócić, podłącz pióro.</value></data>
@@ -156,7 +160,7 @@
   <data name="AboutWhatsNew" xml:space="preserve"><value>Co nowego</value></data>
   <data name="AboutProject" xml:space="preserve"><value>Projekt na GitHubie</value></data>
   <data name="AboutAuthorProfile" xml:space="preserve"><value>Autor na GitHubie</value></data>
-  <data name="AboutData" xml:space="preserve"><value>Folder danych zawiera też kopie zapasowe książek z pióra. Po odinstalowaniu aplikacji pozostaje na dysku.</value></data>
+  <data name="AboutData" xml:space="preserve"><value>Folder danych zawiera też kopie zapasowe książek i dźwięków z pióra. Po odinstalowaniu aplikacji pozostaje na dysku.</value></data>
   <data name="AboutOpenData" xml:space="preserve"><value>Otwórz folder danych</value></data>
   <data name="AppCheckRunning" xml:space="preserve"><value>Sprawdzanie, czy jest nowsza wersja…</value></data>
   <data name="AppCheckUpToDate" xml:space="preserve"><value>Masz najnowszą wersję.</value></data>
@@ -180,6 +184,14 @@
   <data name="MenuView" xml:space="preserve"><value>Widok</value></data>
   <data name="MenuPen" xml:space="preserve"><value>Pióro</value></data>
   <data name="MenuLanguage" xml:space="preserve"><value>Język</value></data>
+  <data name="MenuWindow" xml:space="preserve"><value>Okno</value></data>
+  <data name="MenuMinimize" xml:space="preserve"><value>Minimalizuj</value></data>
+  <data name="MenuClose" xml:space="preserve"><value>Zamknij okno</value></data>
+  <data name="MenuServices" xml:space="preserve"><value>Usługi</value></data>
+  <data name="MenuHide" xml:space="preserve"><value>Ukryj PenShelf</value></data>
+  <data name="MenuHideOthers" xml:space="preserve"><value>Ukryj pozostałe</value></data>
+  <data name="MenuShowAll" xml:space="preserve"><value>Pokaż wszystkie</value></data>
+  <data name="MenuQuit" xml:space="preserve"><value>Zakończ PenShelf</value></data>
   <data name="MenuZoomIn" xml:space="preserve"><value>Powiększ</value></data>
   <data name="MenuZoomOut" xml:space="preserve"><value>Pomniejsz</value></data>
   <data name="MenuZoomReset" xml:space="preserve"><value>Rzeczywisty rozmiar</value></data>
@@ -192,7 +204,7 @@
   <data name="CardFinishing" xml:space="preserve"><value>Kończenie…</value></data>
   <data name="CardUpdated" xml:space="preserve"><value>Zaktualizowano</value></data>
   <data name="CardUploaded" xml:space="preserve"><value>Wgrano</value></data>
-  <data name="A11yCancelBook" xml:space="preserve"><value>Anuluj wgrywanie: {0}</value></data>
+  <data name="A11yCancelBook" xml:space="preserve"><value>Anuluj przesyłanie: {0}</value></data>
   <data name="UpdatesRunning" xml:space="preserve"><value>Aktualizowanie książek, pozostało: {0}</value></data>
   <data name="A11yCancelQueued" xml:space="preserve"><value>Anuluj: {0}</value></data>
   <data name="QueueTip" xml:space="preserve"><value>Pokaż lub ukryj kolejkę</value></data>
@@ -265,7 +277,7 @@
   <data name="MenuFind" xml:space="preserve"><value>Znajdź</value></data>
   <data name="MenuSoundFromFile" xml:space="preserve"><value>Dźwięk z pliku…</value></data>
   <data name="MenuPlay" xml:space="preserve"><value>Odtwórz wybrany dźwięk (spacja)</value></data>
-  <data name="MenuCancelTransfer" xml:space="preserve"><value>Anuluj wgrywanie</value></data>
+  <data name="MenuCancelTransfer" xml:space="preserve"><value>Anuluj przesyłanie</value></data>
   <data name="SoundsBusyHint" xml:space="preserve"><value>Pióro teraz pracuje. Dźwięki będzie można odtworzyć, gdy skończy.</value></data>
   <data name="BackupsDeleteAll" xml:space="preserve"><value>Usuń wszystko…</value></data>
   <data name="BackupsDeleteAllTitle" xml:space="preserve"><value>Usunąć wszystkie kopie zapasowe?</value></data>

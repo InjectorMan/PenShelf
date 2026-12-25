@@ -313,6 +313,7 @@ public sealed partial class CatalogViewModel : ObservableObject
         foreach (var row in _all) row.RefreshTexts();
         Chips.RefreshTexts();
         if (ErrorText is not null) ErrorText = Loc.Get("ErrorNoCatalog");
+        FindUpdates();
         UpdateStatus();
     }
 

@@ -141,6 +141,7 @@ public sealed partial class MainWindowViewModel(
         Sounds?.RefreshTexts();
         Transfers.RefreshTexts();
         Update.RefreshTexts();
+        (Overlay.Panel as ILocalizedPanel)?.RefreshTexts();
         if (Language.Selected != Localization.Loc.Current) Language.Selected = Localization.Loc.Current;
     }
 

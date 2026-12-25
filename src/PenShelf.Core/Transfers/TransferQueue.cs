@@ -44,7 +44,14 @@ public enum TransferError
     NoSpaceOnPen,
     NoSpaceLocal,
     NameConflict,
+    /// <summary>A download is not what the catalog says.</summary>
     Checksum,
+    /// <summary>What was read back from the pen is not what was written.</summary>
+    PenWrite,
+    /// <summary>A backup is damaged or missing.</summary>
+    BackupDamaged,
+    /// <summary>A new backup is not the same as the file on the pen.</summary>
+    BackupFailed,
     Download,
     PenGone,
     Other,
@@ -504,7 +511,7 @@ public sealed class TransferQueue : IAsyncDisposable
             InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
             InsufficientSpaceException => TransferError.NoSpaceLocal,
             NameConflictException => TransferError.NameConflict,
-            ChecksumMismatchException => TransferError.Checksum,
+            ChecksumMismatchException mismatch => mismatch.Error,
             DownloadFailedException => TransferError.Download,
             PenUnavailableException => TransferError.PenGone,
             _ => TransferError.Other,
@@ -738,9 +745,9 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         var backup = job.Source!;
         var path = _backups!.PathOf(backup);
-        if (!File.Exists(path)) throw new FileNotFoundException($"The backup of '{backup.FileName}' is missing.", path);
+        if (!File.Exists(path)) throw new ChecksumMismatchException($"The backup of '{backup.FileName}' is missing.", TransferError.BackupDamaged);
         if (await FileHashing.HashFileAsync(path, ct).ConfigureAwait(false) != backup.Sha256)
-            throw new ChecksumMismatchException($"The backup of '{backup.FileName}' is damaged.");
+            throw new ChecksumMismatchException($"The backup of '{backup.FileName}' is damaged.", TransferError.BackupDamaged);
 
         Set(job, TransferState.Copying, 0, backup.Size);
         var outcome = await _writer.WriteAsync(job.Pen.Root, path, backup.FileName, Progress(job),

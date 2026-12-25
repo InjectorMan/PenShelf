@@ -83,6 +83,19 @@ public partial class MainWindow : Window
         Close();
     }
 
+    /// <summary>⌘W: closes what is on top, a panel before the window.</summary>
+    [RelayCommand]
+    private void CloseTop()
+    {
+        if (_viewModel is not { } vm) return;
+        if (vm.Overlay.IsOpen) vm.Overlay.CloseTopCommand.Execute(null);
+        else if (vm.Leaving.IsFree) Close();
+        else _ = CloseWhenFreeAsync(vm.Leaving);
+    }
+
+    [RelayCommand]
+    private void Minimize() => WindowState = WindowState.Minimized;
+
     /// <summary>Moves to the search box of the page; the page with the sounds has none, so from there to the library.</summary>
     [RelayCommand]
     private void Find()

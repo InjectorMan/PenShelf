@@ -141,12 +141,27 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public async Task DeleteAsync(Core.Catalog.Book book)
     {
         if (SelectedPen is not { } pen) return;
-        var files = FilesOf(book.Key).Select(f => f.File).ToList();
-        if (files.Count == 0) return;
-        var text = Loc.Format("DeleteConfirmText", book.Title, string.Join(", ", files.Select(f => f.Name)));
-        if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true)) return;
+        var rows = FilesOf(book.Key).ToList();
+        if (rows.Count == 0) return;
+        var files = rows.Select(f => f.File).ToList();
+        if (!await ConfirmDeleteAsync(book.Title, book, rows)) return;
         if (SelectedPen?.Root != pen.Root) return; // the pen was switched or unplugged while the dialog was open
         foreach (var file in files) _transfers.EnqueueDelete(pen, new PenFileRef(file.Name, book.Title), file.Size);
+    }
+
+    /// <summary>Asks before the files are deleted, and names the other books that would be gone with them.</summary>
+    /// <param name="book">The one the user is deleting.</param>
+    private Task<bool> ConfirmDeleteAsync(string title, Core.Catalog.Book? book, IReadOnlyCollection<PenFileViewModel> files)
+    {
+        var text = Loc.Format("DeleteConfirmText", title, string.Join(", ", files.Select(f => f.File.Name)));
+        var others = files.SelectMany(f => f.CurrentBooks).DistinctBy(b => b.Key)
+            .Where(b => b.Key != book?.Key && FilesOf(b.Key).All(files.Contains))
+            .Select(b => b.Title)
+            // The same book in a set with the pen is not another one.
+            .Where(t => book is null || !t.Contains(book.Title, StringComparison.Ordinal) && !book.Title.Contains(t, StringComparison.Ordinal))
+            .ToList();
+        if (others.Count > 0) text += " " + Loc.Format("DeleteConfirmShared", string.Join(", ", others));
+        return _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true);
     }
 
     /// <summary>The transfers of the shown pen by the books they are about; several books may share one file.</summary>
@@ -231,8 +246,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     async Task IPenFileActions.DeleteAsync(PenFileViewModel row)
     {
         if (SelectedPen is not { } pen) return;
-        var text = Loc.Format("DeleteConfirmText", row.Title, row.File.Name);
-        if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true)) return;
+        if (!await ConfirmDeleteAsync(row.Title, row.CurrentBooks.FirstOrDefault(), [row])) return;
         if (SelectedPen?.Root != pen.Root) return; // the pen was switched or unplugged while the dialog was open
         _transfers.EnqueueDelete(pen, new PenFileRef(row.File.Name, row.Title), row.File.Size);
     }

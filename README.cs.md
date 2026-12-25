@@ -32,7 +32,7 @@ Odinstalace je v Nastavení Windows > Aplikace. Vaše data včetně záloh kní�
 
 ## Technologie
 
-- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (zatím Windows, později macOS a Linux), CommunityToolkit.Mvvm
+- .NET 11, [Avalonia](https://avaloniaui.net/) 12 (instalátor je pro Windows, na macOS a Linuxu se aplikace spouští ze zdrojového kódu), CommunityToolkit.Mvvm
 - `src/PenShelf.Core`: logika nezávislá na UI (katalog a jeho kopie pro offline, rozpoznání tužky, párování, nahrávání, zálohy)
 - `src/PenShelf.App`: rozhraní v Avalonii
 - `tests/PenShelf.Core.Tests`: unit testy jádra
@@ -51,7 +51,7 @@ Katalogy, obálky, stažené knížky a zálohy se ukládají do uživatelské s
 
 ## Diagnostika
 
-Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic z logu se nikam neodesílá. Tlačítko **Nahlásit problém** v panelu O aplikaci (otevře ho **?** v postranním panelu, na macOS nabídka aplikace) nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
+Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs`, na macOS do `~/Library/Application Support/PenShelf/logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic z logu se nikam neodesílá. Tlačítko **Nahlásit problém** v panelu O aplikaci (otevře ho **?** v postranním panelu, na macOS nabídka aplikace) nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
 
 Nainstalovaná aplikace se při spuštění zeptá GitHubu, jestli neexistuje novější verze. Stáhne a nainstaluje ji, až když kliknete na **Aktualizovat** a potvrdíte to. Panel O aplikaci ukazuje nainstalovanou verzi a umí aktualizace kdykoli zkontrolovat znovu.
 

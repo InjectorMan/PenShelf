@@ -349,13 +349,13 @@ public sealed partial class SoundsViewModel : ObservableObject
     }
 
     /// <summary>The recording is done; <paramref name="file"/> belongs to the editor from now on.</summary>
-    /// <param name="warning">What the user should know about it.</param>
-    internal void UseRecording(string file, int? sticker, string? warning = null)
+    /// <param name="warningKey">Text with what the user should know about it.</param>
+    internal void UseRecording(string file, int? sticker, string? warningKey = null)
     {
         _waitingFiles.Clear();
         _waitingFiles.Enqueue(file);
         _fileCount = 1;
-        OpenEditor(sticker, isRecording: true, warning);
+        OpenEditor(sticker, isRecording: true, warningKey);
     }
 
     internal async Task PickAsync(int? sticker)
@@ -384,7 +384,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             .Prepend(new SoundTarget(null, Loc.Get("SoundTargetMusic"))).ToList();
     }
 
-    private void OpenEditor(int? sticker, bool isRecording = false, string? warning = null)
+    private void OpenEditor(int? sticker, bool isRecording = false, string? warningKey = null)
     {
         var targets = Targets();
         // A sound that did not get to the pen is going to be tried again on its own sticker.
@@ -395,7 +395,7 @@ public sealed partial class SoundsViewModel : ObservableObject
 
         var source = _waitingFiles.Dequeue();
         var editor = new SoundEditorViewModel(this, source, targets, target, _fileCount - _waitingFiles.Count, _fileCount,
-            isRecording, warning);
+            isRecording, warningKey);
         var before = _editor;
         _editor = editor;
         if (before is not null) _ = DiscardAsync(before);
@@ -445,7 +445,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         catch (Exception ex) when (ex is SoundException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             _log.LogWarning(ex, "A sound could not be prepared");
-            editor.Error = MediaProblem ?? Loc.Get("SoundUnreadable");
+            editor.IsUnreadable = true;
         }
         finally
         {
@@ -511,7 +511,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             if (song is not null) FileHashing.TryDelete(song);
             if (ex is OperationCanceledException) return null;
             _log.LogWarning(ex, "The file for the pen could not be made");
-            editor.TargetError = Loc.Get("SoundNotMade");
+            editor.HasTargetError = true;
             return null;
         }
         finally

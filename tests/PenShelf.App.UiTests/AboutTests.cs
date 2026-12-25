@@ -125,6 +125,21 @@ public sealed class AboutTests
     }
 
     [AvaloniaFact]
+    public async Task WithoutAnInstallerForTheSystem_NothingIsLookedFor()
+    {
+        var updater = new FakeUpdater { IsSupported = false, NewVersion = "9.8.7" };
+        await using var ui = await UiSession.StartAsync(nameof(WithoutAnInstallerForTheSystem_NothingIsLookedFor), updater: updater);
+        var about = await ui.OpenAboutAsync();
+        ui.Screenshot("without-updates");
+
+        Assert.False(Named<Button>(about, "CheckUpdatesButton").IsEffectivelyVisible);
+        Assert.False(Named<TextBlock>(about, "CheckText").IsEffectivelyVisible);
+        Assert.False(Named<Button>(about, "AboutUpdateButton").IsEffectivelyVisible);
+        Assert.True(Named<Button>(about, "ReleasesButton").IsEffectivelyVisible);
+        Assert.Equal(0, updater.Checks);
+    }
+
+    [AvaloniaFact]
     public async Task Update_StartsFromThePanel_AndBlocksTheCheckMeanwhile()
     {
         var download = new TaskCompletionSource();

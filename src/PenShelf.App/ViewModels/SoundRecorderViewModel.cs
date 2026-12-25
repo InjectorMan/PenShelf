@@ -12,7 +12,7 @@ namespace PenShelf.App.ViewModels;
 /// Panel where a new sound begins: records it with the microphone, or lets the user choose a file instead. The
 /// microphone is on only between the two clicks on the button.
 /// </summary>
-public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordingPanel
+public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordingPanel, ILocalizedPanel
 {
     /// <summary>Longer recordings are most likely forgotten ones.</summary>
     public static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
@@ -40,12 +40,11 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         _owner = owner;
         _microphone = microphone;
         _sticker = sticker;
-        Heading = sticker is { } n ? SoundItemViewModel.LabelOf(n) : Loc.Get("SoundNew");
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
         _timer.Tick += (_, _) => Refresh();
     }
 
-    public string Heading { get; }
+    public string Heading => _sticker is { } n ? SoundItemViewModel.LabelOf(n) : Loc.Get("SoundNew");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Hint), nameof(ButtonName))]
@@ -61,11 +60,15 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
     [ObservableProperty]
     public partial double Level { get; private set; }
 
+    /// <summary>Key of the text that says what went wrong.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    public partial string? Problem { get; private set; }
+    [NotifyPropertyChangedFor(nameof(Problem), nameof(HasProblem))]
+    private partial string? ProblemKey { get; set; }
 
-    public bool HasProblem => Problem is not null;
+    public string? Problem => ProblemKey is { } key ? Loc.Get(key) : null;
+    public bool HasProblem => ProblemKey is not null;
+
+    public void RefreshTexts() => OnPropertyChanged(string.Empty);
 
     /// <summary>The user has to allow the microphone in the system settings.</summary>
     [ObservableProperty]
@@ -83,14 +86,14 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
             Finish();
             return;
         }
-        Problem = null;
+        ProblemKey = null;
         IsDenied = false;
         try
         {
             if (!await _microphone.RequestAccessAsync(_closed.Token))
             {
                 IsDenied = true;
-                Problem = Loc.Get(OperatingSystem.IsWindows() ? "SoundNotAllowedWindows" : "SoundNotAllowed");
+                ProblemKey = OperatingSystem.IsWindows() ? "SoundNotAllowedWindows" : "SoundNotAllowed";
                 return;
             }
             _closed.Token.ThrowIfCancellationRequested();
@@ -103,7 +106,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         }
         catch (Exception ex) when (ex is SoundException or IOException or UnauthorizedAccessException)
         {
-            Problem = Loc.Get("SoundNoMicrophone");
+            ProblemKey = "SoundNoMicrophone";
             return;
         }
         IsRecording = true;
@@ -130,12 +133,12 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         if (StopRecording() is not { } recording) return;
         if (recording.Length < Shortest || recording.Peak < Nothing)
         {
-            Problem = Loc.Get(byItself ? "SoundNoMicrophone" : recording.Length < Shortest ? "SoundTooShort"
-                : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard");
+            ProblemKey = byItself ? "SoundNoMicrophone" : recording.Length < Shortest ? "SoundTooShort"
+                : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard";
             FileHashing.TryDelete(_file);
             return;
         }
-        _owner.UseRecording(_file, _sticker, byItself ? Loc.Get("SoundInterrupted") : null);
+        _owner.UseRecording(_file, _sticker, byItself ? "SoundInterrupted" : null);
     }
 
     private IRecording? StopRecording()

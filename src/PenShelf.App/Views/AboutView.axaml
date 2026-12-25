@@ -36,7 +36,7 @@
               <Button Name="AboutUpdateButton" Classes="primary" IsVisible="{Binding Update.IsAvailable}"
                       Content="{Binding Update.ButtonText}" Command="{Binding Update.UpdateCommand}" />
               <Button Classes="quiet" Name="CheckUpdatesButton" Content="{loc:Tr AboutCheckUpdates}"
-                      Command="{Binding Update.CheckNowCommand}" />
+                      IsVisible="{Binding Update.IsSupported}" Command="{Binding Update.CheckNowCommand}" />
               <Button Classes="quiet" Name="ReleasesButton" Content="{loc:Tr AboutWhatsNew}" Command="{Binding OpenReleasesCommand}" />
             </WrapPanel>
           </StackPanel>

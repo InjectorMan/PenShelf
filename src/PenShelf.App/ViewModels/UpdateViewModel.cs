@@ -61,6 +61,9 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     public partial bool IsPenBusy { get; private set; }
 
+    /// <summary>There may be newer versions for this system, so it makes sense to offer to look for them.</summary>
+    public bool IsSupported => _updater.IsSupported;
+
     public bool IsAvailable => Version is not null;
     public bool IsError => _problem != Problem.None;
 
@@ -91,7 +94,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>False when <see cref="StatusText"/> already says more about the version on offer.</summary>
-    public bool HasCheckText => !HasStatus || _check is CheckState.Running or CheckState.Failed;
+    public bool HasCheckText => IsSupported && (!HasStatus || _check is CheckState.Running or CheckState.Failed);
 
     /// <summary>The user asks again. It stays enabled while a check runs, so that the button keeps the focus.</summary>
     [RelayCommand(CanExecute = nameof(CanCheck), AllowConcurrentExecutions = true)]
@@ -105,7 +108,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task CheckAsync()
     {
-        if (_check == CheckState.Running || IsUpdating) return;
+        if (!IsSupported || _check == CheckState.Running || IsUpdating) return;
         SetProblem(Problem.None);
         SetCheck(CheckState.Running);
         try

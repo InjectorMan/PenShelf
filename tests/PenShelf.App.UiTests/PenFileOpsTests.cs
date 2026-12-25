@@ -48,6 +48,32 @@ public sealed class PenFileOpsTests
         Assert.Empty(ui.Host.Backups.List());
     }
 
+    [AvaloniaTheory]
+    [InlineData("Vlaky", true)]
+    [InlineData(Bundle, false)] // the same book, only sold with the pen
+    public async Task Delete_NamesTheOtherBooksInTheSameFile(string twin, bool isNamed)
+    {
+        await using var ui = await UiSession.StartAsync(
+            $"{nameof(Delete_NamesTheOtherBooksInTheSameFile)}-{isNamed}", catalog: new Fakes.TestCatalog(twin: twin));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, twin, OnPen);
+        const string both = "Soubor je společný i pro: ";
+
+        // From the card of either book, and from the file on the pen.
+        foreach (var (title, other) in new[] { (Doprava, twin), (twin, Doprava) })
+        {
+            ((ViewModels.BookItemViewModel)ui.CatalogRow(title).DataContext!).RemoveCommand.Execute(null);
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            Assert.StartsWith($"„{title}“ (doprava_1001.bnl) se smaže z tužky.", ui.Host.MainViewModel.Overlay.Dialog!.Text);
+            Assert.Equal(isNamed, ui.Host.MainViewModel.Overlay.Dialog!.Text.EndsWith($"{both}{other}.", StringComparison.Ordinal));
+            ui.ConfirmDialog(confirm: false);
+            await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        }
+        await DeleteFromPenAsync(ui, "doprava_1001.bnl");
+        ui.Screenshot("shared");
+        Assert.Equal(isNamed, ui.ShowsTextStartingWith("„Doprava a další (1)“") && ui.Host.MainViewModel.Overlay.Dialog!.Text.Contains(both + twin));
+    }
+
     [AvaloniaFact]
     public async Task Delete_Confirmed_BacksUpRemovesAndUndoRestores()
     {
@@ -144,7 +170,7 @@ public sealed class PenFileOpsTests
         var panel = await ui.OpenBackupsAsync();
         await ui.WaitUntil(() => ui.BackupRows().Count == 1, "one backup listed");
         Assert.True(ui.ShowsTextStartingWith("Smazáno · dnes "));
-        Assert.True(ui.ShowsText("Smazané a nahrazené knížky z tužky. Po 30 dnech se zálohy samy smažou."));
+        Assert.True(ui.ShowsText("Knížky a zvuky, které se v tužce smazaly nebo nahradily. Po 30 dnech se zálohy samy smažou."));
         ui.Screenshot("backups");
 
         ui.Click(ui.ButtonWithText("Obnovit", panel));

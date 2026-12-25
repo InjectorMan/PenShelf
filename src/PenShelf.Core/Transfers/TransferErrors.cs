@@ -16,8 +16,12 @@ public sealed class NameConflictException(string fileName)
     public string FileName { get; } = fileName;
 }
 
-/// <summary>Downloaded or written data does not match the catalog checksums.</summary>
-public sealed class ChecksumMismatchException(string message) : IOException(message);
+/// <summary>Downloaded, written or backed up data is not what it should be.</summary>
+public sealed class ChecksumMismatchException(string message, TransferError error = TransferError.Checksum) : IOException(message)
+{
+    /// <summary>Which data; it makes a difference for what the user can do about it.</summary>
+    public TransferError Error { get; } = error;
+}
 
 /// <summary>The file could not be downloaded from any of its URLs.</summary>
 public sealed class DownloadFailedException(string message, Exception? inner = null) : IOException(message, inner);

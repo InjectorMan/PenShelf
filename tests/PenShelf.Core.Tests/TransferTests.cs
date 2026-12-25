@@ -241,6 +241,19 @@ public sealed class TransferTests : IDisposable
     }
 
     [Fact]
+    public async Task Writer_WhenThePenStoresSomethingElse_SaysSo_AndLeavesNothingThere()
+    {
+        var data = Data(5, 200_000);
+        void Spoil() => File.WriteAllBytes(Path.Combine(_pen, "kniha.bnl.part"), Data(6, data.Length));
+
+        var error = await Assert.ThrowsAsync<ChecksumMismatchException>(() => new PenWriter(_ => long.MaxValue)
+            .WriteAsync(_pen, Source(data), FileFor("kniha.bnl", data), null, Spoil, CancellationToken.None));
+
+        Assert.Equal(TransferError.PenWrite, error.Error);
+        Assert.Empty(Directory.GetFiles(_pen));
+    }
+
+    [Fact]
     public async Task Writer_SameFileAlreadyThere_IsSkipped()
     {
         var data = Data(6, 100_000);

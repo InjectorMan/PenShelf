@@ -107,6 +107,45 @@ public sealed class LanguageSwitchTests
         Assert.StartsWith("Showing 1 of 4", ui.Host.MainViewModel.Catalog.StatusText);
     }
 
+    /// <summary>The menu bar of a Mac can switch it while a panel is open.</summary>
+    [AvaloniaFact]
+    public async Task Switching_ReachesTheOpenPanel_AndTheNoticeOfTheLibrary()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Switching_ReachesTheOpenPanel_AndTheNoticeOfTheLibrary));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        Assert.True(ui.ShowsText("Novější verze knížek: 1"));
+        var main = ui.Host.MainViewModel;
+        async Task CheckAsync(Action open, string[] czech, string[] english)
+        {
+            main.Language.Selected = Loc.Find("cs")!;
+            open();
+            await ui.WaitUntil(() => czech.All(ui.ShowsTextStartingWith), $"shows {czech[0]}");
+            main.Language.Selected = Loc.Find("en")!;
+            await ui.WaitUntil(() => english.All(ui.ShowsTextStartingWith), $"shows {english[0]}");
+            Assert.DoesNotContain(czech, ui.ShowsTextStartingWith);
+            main.Overlay.ClosePanel();
+            await ui.SettleAsync();
+        }
+
+        await CheckAsync(() => { }, ["Novější verze knížek: 1"], ["Books with a newer version: 1"]);
+        await CheckAsync(() => main.AboutCommand.Execute(null), ["Verze "], ["Version "]);
+        await CheckAsync(() =>
+        {
+            ui.Host.ShowProblemReport(ProblemReportKind.UserReport);
+            ((ProblemReportViewModel)main.Overlay.Panel!).CopyCommand.Execute(null);
+        }, ["Nahlásit problém", "Report je ve schránce."], ["Report a problem", "The report is on the clipboard."]);
+
+        ui.Host.MainViewModel.Page = AppPage.Sounds;
+        ui.Microphone.IsPluggedIn = false;
+        await CheckAsync(() =>
+        {
+            ui.Host.Sounds!.AddCommand.Execute(null);
+            ((SoundRecorderViewModel)main.Overlay.Panel!).ToggleCommand.Execute(null);
+        }, ["Nový zvuk", "Nahrávání se nepodařilo spustit."], ["New sound", "Recording could not be started."]);
+        await CheckAsync(() => ui.Host.Sounds!.Add(["/nowhere/a.m4a", "/nowhere/b.m4a"]), ["Nový zvuk 1 z 2", "Tenhle soubor neumím přečíst."], ["New sound 1 of 2", "This file cannot be read."]);
+    }
+
     [AvaloniaFact]
     public async Task Picker_WorksFromTheKeyboard_AndHasAName()
     {

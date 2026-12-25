@@ -11,6 +11,8 @@ public sealed class VelopackAppUpdater(ILogger log) : IAppUpdater
     /// <summary>Replaces GitHub with another address or a local folder with packages, to try an update before publishing it.</summary>
     public const string SourceVariable = "PENSHELF_UPDATE_URL";
 
+    public bool IsSupported => OperatingSystem.IsWindows();
+
     private UpdateManager? _manager;
     private UpdateInfo? _update;
 

@@ -110,7 +110,7 @@ public sealed class BackupStore
             // Read the copy back: the original may only be removed once a good copy is on this disk.
             if (new FileInfo(part).Length != size ||
                 await FileHashing.HashFileAsync(part, CancellationToken.None).ConfigureAwait(false) != sha)
-                throw new ChecksumMismatchException($"The backup of '{fileName}' does not match the original.");
+                throw new ChecksumMismatchException($"The backup of '{fileName}' does not match the original.", TransferError.BackupFailed);
             File.Move(part, target);
 
             var entry = new BackupEntry(id, fileName, size, sha, _time.GetUtcNow(), info.PenLabel, info.Reason,

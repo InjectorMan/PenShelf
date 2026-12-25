@@ -177,6 +177,7 @@ public sealed class RecordingShell : IDesktopShell
 /// <summary>Offers a new version of the app without any network or installer.</summary>
 public sealed class FakeUpdater : IAppUpdater
 {
+    public bool IsSupported { get; set; } = true;
     /// <summary>The version on offer; null when the app is up to date.</summary>
     public string? NewVersion { get; set; }
     public Exception? CheckError { get; set; }

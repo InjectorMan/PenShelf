@@ -275,9 +275,25 @@ public sealed class LibraryTests
     public async Task MacMenu_FollowsTheLanguage_AndItsItemsWork()
     {
         await using var ui = await UiSession.StartAsync(nameof(MacMenu_FollowsTheLanguage_AndItsItemsWork));
+        // What Avalonia has put there on a Mac by then; it would not notice another menu.
+        var appMenu = new NativeMenu
+        {
+            new NativeMenuItem("About Avalonia"), new NativeMenuItemSeparator(), new NativeMenuItem("Services") { Menu = [] },
+            new NativeMenuItemSeparator(), new NativeMenuItem("Hide PenShelf"), new NativeMenuItem("Hide Others"),
+            new NativeMenuItem("Show All"), new NativeMenuItemSeparator(), new NativeMenuItem("Quit"),
+        };
+        NativeMenu.SetMenu(Application.Current!, appMenu);
         MacMenu.Install(Application.Current!, ui.Window, ui.Host.MainViewModel);
-        var bar = NativeMenu.GetMenu(ui.Window)!.Items.OfType<NativeMenuItem>().ToList();
-        Assert.Equal(["Soubor", "Úpravy", "Zobrazení", "Tužka", "Jazyk"], bar.Select(i => i.Header));
+        Assert.Same(appMenu, NativeMenu.GetMenu(Application.Current!));
+        IEnumerable<string?> AppItems() => appMenu.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header);
+        Assert.Equal(["O aplikaci PenShelf", "Služby", "Skrýt PenShelf", "Skrýt ostatní", "Zobrazit vše", "Ukončit PenShelf"], AppItems());
+        ((NativeMenuItem)appMenu.Items[0]).Command!.Execute(null);
+        await ui.WaitUntil(() => ui.Visible<AboutView>().Any(), "about panel open");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+
+        var menuOfTheWindow = NativeMenu.GetMenu(ui.Window)!;
+        var bar = menuOfTheWindow.Items.OfType<NativeMenuItem>().ToList();
+        Assert.Equal(["Soubor", "Úpravy", "Zobrazení", "Tužka", "Jazyk", "Okno"], bar.Select(i => i.Header));
 
         Item(bar[2], "V tužce").Command!.Execute(null);
         Assert.Equal(AppPage.Pen, ui.Host.MainViewModel.Page);
@@ -302,9 +318,14 @@ public sealed class LibraryTests
         ui.PressKey(Key.Escape, PhysicalKey.Escape);
 
         ui.Host.MainViewModel.Language.Selected = Loc.Languages.Single(l => l.CultureName == "en-US");
-        Assert.Equal(["File", "Edit", "View", "Pen", "Language"], bar.Select(i => i.Header));
+        // The same menu, but with new groups in it: macOS shows the name a group had when it was made.
+        Assert.Same(menuOfTheWindow, NativeMenu.GetMenu(ui.Window));
+        Assert.Empty(menuOfTheWindow.Items.Intersect(bar));
+        bar = menuOfTheWindow.Items.OfType<NativeMenuItem>().ToList();
+        Assert.Equal(["File", "Edit", "View", "Pen", "Language", "Window"], bar.Select(i => i.Header));
         Assert.True(Item(bar[4], "English").IsChecked);
-        Assert.Equal("About PenShelf", NativeMenu.GetMenu(Application.Current!)!.Items.OfType<NativeMenuItem>().Single().Header);
+        Assert.Equal(["About PenShelf", "Services", "Hide PenShelf", "Hide Others", "Show All", "Quit PenShelf"], AppItems());
+        NativeMenu.SetMenu(Application.Current!, null!);
     }
 
     [AvaloniaFact]

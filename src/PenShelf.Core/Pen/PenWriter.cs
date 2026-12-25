@@ -113,7 +113,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);
             onVerifying?.Invoke();
             if (!await SameContentAsync(part, sourcePath, size, ct).ConfigureAwait(false))
-                throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.");
+                throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.", TransferError.PenWrite);
             if (makeWay is not null) await makeWay().ConfigureAwait(false);
             File.Move(part, target, overwrite: false);
             RemoveMacSidecar(target);
@@ -147,7 +147,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             RemoveMacSidecar(target);
             var expected = before with { Title = string.IsNullOrWhiteSpace(name) ? null : name.Trim() };
             if (WavFile.TryReadInfo(target) != expected)
-                throw new ChecksumMismatchException($"The name was not written correctly to '{path}'.");
+                throw new ChecksumMismatchException($"The name was not written correctly to '{path}'.", TransferError.PenWrite);
         }
         catch (Exception ex) when (ex is IOException and not ChecksumMismatchException or UnauthorizedAccessException)
         {
