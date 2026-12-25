@@ -16,6 +16,8 @@ public partial class MainWindow : Window
 {
     private OverlayHost? _overlay;
     private MainWindowViewModel? _viewModel;
+    /// <summary>Everybody has been asked and the pen is in order.</summary>
+    private bool _mayClose;
     private FocusTarget? _beforePanel;
     private FocusTarget? _beforeDialog;
     /// <summary>The last input was a key: a dialog then shows which button has the focus, with a mouse it would only distract.</summary>
@@ -59,6 +61,26 @@ public partial class MainWindow : Window
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
+    }
+
+    /// <summary>
+    /// The user closes the window or quits the app: the window stays until it is clear that nothing gets lost. A system that
+    /// is shutting down does not wait for an answer; the transfers are stopped when the app exits then (App).
+    /// </summary>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        var byCode = e is { CloseReason: WindowCloseReason.WindowClosing, IsProgrammatic: true };
+        if (_mayClose || byCode || e.CloseReason == WindowCloseReason.OSShutdown || _viewModel is not { Leaving: { IsFree: false } leaving }) return;
+        e.Cancel = true;
+        _ = CloseWhenFreeAsync(leaving);
+    }
+
+    private async Task CloseWhenFreeAsync(LeavingViewModel leaving)
+    {
+        if (!await leaving.LeaveAsync()) return;
+        _mayClose = true;
+        Close();
     }
 
     /// <summary>Moves to the search box of the page; the page with the sounds has none, so from there to the library.</summary>

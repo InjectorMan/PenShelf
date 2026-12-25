@@ -358,6 +358,32 @@ public sealed class SoundsTests
     }
 
     [AvaloniaFact]
+    public async Task ClosingTheWindow_WithARecording_AsksFirst()
+    {
+        await using var ui = await StartAsync(nameof(ClosingTheWindow_WithARecording_AsksFirst));
+        ui.Writer.Failing["Rec/Rec303.wav"] = new IOException("The device is not ready.");
+        await RecordAsync(ui, 303, "Babička");
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "waits for another attempt");
+        Assert.False(ui.CloseWindow());
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        Assert.True(ui.ShowsText("Nový zvuk ještě není v tužce a smaže se."));
+        ui.ConfirmDialog(confirm: false);
+        ui.Click(Named<Button>(ui, "DismissFailureButton"));
+
+        ui.Click(Sticker(ui, 304));
+        await RecorderAsync(ui);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        Assert.False(ui.CloseWindow());
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => closed, "closed");
+        Assert.False(ui.Microphone.IsOn);
+    }
+
+    [AvaloniaFact]
     public async Task ALooseCable_DoesNotEndARecording()
     {
         await using var ui = await UiSession.StartAsync(nameof(ALooseCable_DoesNotEndARecording));

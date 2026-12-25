@@ -1,0 +1,39 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using PenShelf.App.Localization;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.App.ViewModels;
+
+/// <summary>
+/// The way out of the app: asks before something the user would miss is lost, and lets the running transfer leave the pen
+/// in order while the window is still there to say what is happening.
+/// </summary>
+public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs failed, OverlayHost overlay) : ObservableObject
+{
+    /// <summary>The last transfer is ending; the window takes no orders any more.</summary>
+    [ObservableProperty]
+    public partial bool IsLeaving { get; private set; }
+
+    /// <summary>A new sound is not on the pen yet. The file of a recording exists nowhere else.</summary>
+    public bool HasUnsavedSound =>
+        overlay.Panel is IRecordingPanel { HasUnsavedRecording: true }
+        || failed.All.Concat(transfers.Pending).Any(j => j.Sound is not null);
+
+    /// <summary>Nothing would be lost, so there is nothing to ask about.</summary>
+    public bool IsFree => transfers.Pending.Count == 0 && !HasUnsavedSound;
+
+    /// <returns>True when the app can end now; false when the user wants to stay.</returns>
+    public async Task<bool> LeaveAsync()
+    {
+        if (IsLeaving) return false; // on the way out already
+        var losses = new List<string>();
+        if (transfers.Pending.Count is > 0 and var count) losses.Add(Loc.Format("LeaveTransfers", count));
+        if (HasUnsavedSound) losses.Add(Loc.Get("LeaveSound"));
+        if (losses.Count > 0 && !await overlay.ConfirmAsync(Loc.Get("LeaveTitle"), string.Join(' ', losses), Loc.Get("LeaveConfirm"), destructive: true))
+            return false;
+        IsLeaving = true;
+        overlay.ClosePanel(); // turns the microphone off
+        await transfers.StopAsync();
+        return true;
+    }
+}

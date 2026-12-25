@@ -48,7 +48,7 @@
     </Style>
   </Window.Styles>
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
-  <LayoutTransformControl Name="ZoomHost">
+  <LayoutTransformControl Name="ZoomHost" IsEnabled="{Binding !Leaving.IsLeaving}">
     <Panel>
       <Panel>
         <DockPanel>

@@ -10,16 +10,17 @@ namespace PenShelf.App.ViewModels;
 
 /// <summary>
 /// Offers a newer version of the app and installs it when the user agrees. Installing restarts the app, so it never
-/// starts while the pen is being written to.
+/// starts while the pen is being written to or a new sound is not on the pen yet.
 /// </summary>
 public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 {
-    private enum Problem { None, Failed, OtherInstance }
+    private enum Problem { None, Failed, OtherInstance, UnsavedSound }
     private enum CheckState { Running, Finished, NotInstalled, Failed }
 
     private readonly IAppUpdater _updater;
     private readonly TransferQueue _transfers;
     private readonly OverlayHost _overlay;
+    private readonly LeavingViewModel _leaving;
     private readonly Action _exit;
     private readonly ILogger _log;
     private readonly CancellationTokenSource _closing = new();
@@ -29,8 +30,10 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     private int _percent;
 
     /// <param name="exit">Closes the app the usual way; the new version is installed after that.</param>
-    public UpdateViewModel(IAppUpdater updater, TransferQueue transfers, OverlayHost overlay, Action exit, ILogger log)
+    public UpdateViewModel(IAppUpdater updater, TransferQueue transfers, OverlayHost overlay, LeavingViewModel leaving,
+        Action exit, ILogger log)
     {
+        _leaving = leaving;
         _updater = updater;
         _transfers = transfers;
         _overlay = overlay;
@@ -71,6 +74,7 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
         { IsAvailable: false } => null,
         { _problem: Problem.OtherInstance } => Loc.Get("AppUpdateOtherInstance"),
         { _problem: Problem.Failed } => Loc.Get("AppUpdateFailed"),
+        { _problem: Problem.UnsavedSound } => Loc.Get("AppUpdateUnsavedSound"),
         { IsPenBusy: true, IsUpdating: false } => Loc.Format("AppUpdatePenBusy", Version),
         _ => null,
     };
@@ -146,6 +150,12 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
             if (IsPenBusy)
             {
                 IsUpdating = false;
+                return;
+            }
+            if (_leaving.HasUnsavedSound)
+            {
+                IsUpdating = false;
+                SetProblem(Problem.UnsavedSound);
                 return;
             }
             if (_updater.IsOtherInstanceRunning)

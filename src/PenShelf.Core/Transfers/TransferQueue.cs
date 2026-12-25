@@ -185,6 +185,8 @@ public sealed class TransferQueue : IAsyncDisposable
     private readonly ILogger _log;
     /// <summary>The running job is done with downloading, if it had to at all.</summary>
     private bool _lineIsFree;
+    /// <summary>Completes when the running job is over.</summary>
+    private TaskCompletionSource _running = new();
     /// <summary>The last job whose book was downloaded before its turn, and the end of that work.</summary>
     private (TransferJob Job, Task Work)? _ahead;
 
@@ -349,6 +351,15 @@ public sealed class TransferQueue : IAsyncDisposable
         foreach (var job in Pending.Reverse()) job.Cancel();
     }
 
+    /// <summary>Cancels everything and waits until the running job has left the pen in order.</summary>
+    public async Task StopAsync()
+    {
+        CancelAll();
+        Task running;
+        lock (_lock) running = _pending.Count > 0 ? _running.Task : Task.CompletedTask;
+        await running.ConfigureAwait(false);
+    }
+
     private async Task RunAsync()
     {
         await foreach (var job in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
@@ -357,6 +368,7 @@ public sealed class TransferQueue : IAsyncDisposable
             {
                 if (job.IsFinished) continue; // it left the queue before its turn
                 job.HasStarted = true;
+                _running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             await ProcessAsync(job).ConfigureAwait(false);
             lock (_lock)
@@ -365,6 +377,7 @@ public sealed class TransferQueue : IAsyncDisposable
                 _lineIsFree = false;
             }
             JobChanged?.Invoke(this, job);
+            _running.SetResult();
         }
     }
 

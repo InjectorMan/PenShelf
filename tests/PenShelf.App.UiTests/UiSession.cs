@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -317,6 +318,17 @@ public sealed class UiSession : IAsyncDisposable
     public bool HasButton(string text, Visual? within = null) =>
         (within ?? Window).GetVisualDescendants().OfType<Button>()
             .Any(b => b.IsEffectivelyVisible && b.Content as string == text);
+
+    /// <summary>
+    /// Closes the window the way its close button does, or quits the app; the headless platform has neither.
+    /// </summary>
+    /// <returns>False when the window stays open, e.g. because it asks first.</returns>
+    public bool CloseWindow(WindowCloseReason reason = WindowCloseReason.WindowClosing)
+    {
+        var stays = (bool)typeof(Window).GetMethod("HandleClosing", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Window, [reason])!;
+        Dispatcher.UIThread.RunJobs();
+        return !stays;
+    }
 
     // ---- input ----
 

@@ -16,7 +16,7 @@ public enum AppPage
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
     LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout,
-    SoundsViewModel? sounds, UserSettingsStore settings, double textScale)
+    LeavingViewModel leaving, SoundsViewModel? sounds, UserSettingsStore settings, double textScale)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel(
     public bool HasSounds => Sounds is not null;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
+    public LeavingViewModel Leaving { get; } = leaving;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLibrary), nameof(IsPenPage), nameof(IsSoundsPage))]

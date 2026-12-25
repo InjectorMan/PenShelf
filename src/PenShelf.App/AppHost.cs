@@ -131,7 +131,8 @@ public sealed class AppHost : IAsyncDisposable
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
                 options.Paths.SoundsDirectory, logs.CreateLogger<SoundsViewModel>());
 
-        var update = new UpdateViewModel(options.Updater, _transfers, overlay, options.Exit,
+        var leaving = new LeavingViewModel(_transfers, failed, overlay);
+        var update = new UpdateViewModel(options.Updater, _transfers, overlay, leaving, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
         var transferBar = new TransferBarViewModel(_transfers, failed);
@@ -143,7 +144,7 @@ public sealed class AppHost : IAsyncDisposable
         };
         var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout,
-            Sounds, settings, options.TextScale);
+            leaving, Sounds, settings, options.TextScale);
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();

@@ -138,6 +138,11 @@
   <data name="AppUpdateConfirmButton" xml:space="preserve"><value>Aktualizovat</value></data>
   <data name="AppUpdatePenBusy" xml:space="preserve"><value>Je k dispozici verze {0}. Aktualizovat půjde, až skončí práce s tužkou.</value></data>
   <data name="AppUpdateOtherInstance" xml:space="preserve"><value>PenShelf běží ještě v jiném okně. Zavřete ho a zkuste aktualizaci znovu.</value></data>
+  <data name="LeaveTitle" xml:space="preserve"><value>Ukončit PenShelf?</value></data>
+  <data name="LeaveTransfers" xml:space="preserve"><value>Nedokončené přenosy se zruší: {0}. To, co už v tužce je, zůstane v pořádku.</value></data>
+  <data name="LeaveSound" xml:space="preserve"><value>Nový zvuk ještě není v tužce a smaže se.</value></data>
+  <data name="LeaveConfirm" xml:space="preserve"><value>Ukončit</value></data>
+  <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Nejdřív dokončete nový zvuk, pak spusťte aktualizaci znovu.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizace se nepodařila. Zkontrolujte připojení k internetu a zkuste to znovu.</value></data>
   <data name="AboutTip" xml:space="preserve"><value>O aplikaci</value></data>
   <data name="AboutTitle" xml:space="preserve"><value>O aplikaci PenShelf</value></data>
