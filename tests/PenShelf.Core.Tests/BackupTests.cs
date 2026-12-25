@@ -623,11 +623,11 @@ public sealed class BackupTests : IDisposable
     [Fact]
     public async Task UpdateOfABookWithTwoFiles_MakesRoomForTheSecondOne_WithoutTouchingTheFirst()
     {
-        var (oldA, oldB, newA, newB) = (Data(1, 3_000_000), Data(2, 3_000_000), Data(3, 2_000_000), Data(4, 4_000_000));
+        var (oldA, oldB, newA, newB) = (Data(1, 300_000), Data(2, 300_000), Data(3, 200_000), Data(4, 400_000));
         OnPen("a.bnl", oldA);
         OnPen("b.bnl", oldB);
         var (queue, store, _) = Queue(new() { ["a.bnl"] = newA, ["b.bnl"] = newB },
-            _ => PenWriter.SpaceReserve + 8_500_000 - Directory.GetFiles(_pen).Sum(f => new FileInfo(f).Length));
+            _ => PenWriter.SpaceReserve + 850_000 - Directory.GetFiles(_pen).Sum(f => new FileInfo(f).Length));
         await using var _q = queue;
 
         var job = await Finished(queue.Enqueue(TwoFiles(newA, newB), _drive,
@@ -783,6 +783,111 @@ public sealed class BackupTests : IDisposable
         Assert.Equal((TransferState.Done, false), (second.State, second.HasLostOld));
         Assert.Equal(isRestored ? 1 : 0, second.Backups.Count); // only what this attempt has removed itself
         Assert.Equal(["kniha.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName));
+    }
+
+    private void Unplug(string where)
+    {
+        Directory.Move(_pen, _pen + "-away");
+        throw new PenUnavailableException("unplugged at " + where);
+    }
+
+    private void PlugIn() => Directory.Move(_pen + "-away", _pen);
+
+    /// <summary>The first file of the new version is on the pen and the old one is not; the second file is not there.</summary>
+    [Fact]
+    public async Task AnUpdateInterruptedBetweenTwoFiles_IsTakenBackWhole_WhenTheNextAttemptFailsAsWell()
+    {
+        var (old, newA, newB) = (Data(1), Data(2, 90_000), Data(3, 80_000));
+        OnPen("a.bnl", old);
+        TransferJob? running = null;
+        var attempt = 1;
+        var writer = new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
+        {
+            if (attempt == 1 && where == "the start of b.bnl") Unplug(where);
+            if (attempt == 2 && where == "writing of b.bnl") running!.Cancel();
+        });
+        var store = Store();
+        await using var queue = new TransferQueue(new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["a.bnl"] = newA, ["b.bnl"] = newB }), writer, store);
+
+        var first = await Finished(queue.Enqueue(TwoFiles(newA, newB), _drive, [new PenFileRef("a.bnl", "Kniha", old.Length)])!);
+        Assert.Equal((TransferError.PenGone, true), (first.Error, first.HasLostOld));
+        PlugIn();
+        Assert.Equal(newA, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
+
+        attempt = 2;
+        running = queue.EnqueueAgain(first, _drive)!;
+        await Finished(running);
+        Assert.Equal((TransferState.Canceled, false), (running.State, running.HasLostOld));
+        Assert.Equal(["a.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName));
+        Assert.Equal(old, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
+
+        // And when it succeeds, it can be undone.
+        attempt = 1;
+        first = await Finished(queue.EnqueueAgain(running, _drive)!);
+        PlugIn();
+        attempt = 3;
+        var last = await Finished(queue.EnqueueAgain(first, _drive)!);
+        Assert.Equal((TransferState.Done, true), (last.State, last.CanUndo));
+        Assert.Equal(old, File.ReadAllBytes(store.PathOf(Assert.Single(last.Backups))));
+        Assert.Equal(["a.bnl", "b.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName).Order());
+    }
+
+    /// <summary>Each attempt has made its own copy of the same file. "Undo" needs just one of them.</summary>
+    [Fact]
+    public async Task WhatWasLostTwice_IsPutBackOnce()
+    {
+        var (old, data) = (Data(1), Data(2, 90_000));
+        OnPen("kniha.bnl", old);
+        var attempt = 1;
+        var writer = new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
+        {
+            if (where == (attempt switch { 1 => "deleting of kniha.bnl", 2 => "naming of kniha.bnl", _ => "" })) Unplug(where);
+        });
+        var store = Store();
+        await using var queue = new TransferQueue(new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = data }), writer, store);
+
+        var first = await Finished(queue.Enqueue(BookWith("kniha.bnl", data), _drive, [new PenFileRef("kniha.bnl", "Kniha", old.Length)])!);
+        Assert.True(first.HasLostOld); // nobody can tell without the pen
+        PlugIn();
+        Assert.Single(Directory.GetFiles(_pen, "*.bnl"));
+
+        attempt = 2;
+        var second = await Finished(queue.EnqueueAgain(first, _drive)!);
+        Assert.True(second.HasLostOld);
+        PlugIn();
+        Assert.Empty(Directory.GetFiles(_pen, "*.bnl"));
+
+        attempt = 3;
+        var job = await Finished(queue.EnqueueAgain(second, _drive)!);
+
+        Assert.Equal((TransferState.Done, false), (job.State, job.HasLostOld));
+        Assert.Equal(old, File.ReadAllBytes(store.PathOf(Assert.Single(job.Backups))));
+        Assert.Equal(2, store.List().Count);
+    }
+
+    /// <summary>Only the size tells the versions apart, and here it does not.</summary>
+    [Fact]
+    public async Task WhatSomebodyHasRestored_IsNotTakenForAPartOfTheNewVersion_WithTheSameSize()
+    {
+        var (old, data) = (Data(1), Data(2));
+        OnPen("kniha.bnl", old);
+        var isUnlucky = true;
+        var writer = new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
+        {
+            if (isUnlucky && where == "naming of kniha.bnl") Unplug(where);
+        });
+        await using var queue = new TransferQueue(new LocalDownloader(Path.Combine(_dir, "dl"), new() { ["kniha.bnl"] = data }), writer, Store());
+        var first = await Finished(queue.Enqueue(BookWith("kniha.bnl", data), _drive, [new PenFileRef("kniha.bnl", "Kniha", old.Length)])!);
+        Assert.True(first.HasLostOld);
+        PlugIn();
+        OnPen("kniha.bnl", old);
+        isUnlucky = false;
+
+        var second = await Finished(queue.EnqueueAgain(first, _drive)!);
+
+        Assert.Equal(TransferState.Done, second.State);
+        Assert.Single(second.Backups); // only the copy made now, "Undo" needs just one
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
     }
 
     /// <summary>The device stopped answering, and before the job has learned it, another pen is in the same place.</summary>

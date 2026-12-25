@@ -162,11 +162,16 @@ public sealed class ResultsTests
         ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
         await ui.WaitUntil(() => transfers.CanUndo, "the first one is done");
 
+        var sinceClosed = System.Diagnostics.Stopwatch.StartNew();
+        TimeSpan? shown = null;
+        transfers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(transfers.Message) && transfers.HasMessage) shown ??= sinceClosed.Elapsed;
+        };
         ui.Click(ui.ButtonWithText("×", Named<Border>(ui, "Result")));
         next.SetResult();
-        await ui.WaitUntil(() => !transfers.HasActive, "the next one is done");
-        Assert.False(transfers.HasMessage);
         await ui.WaitUntil(() => transfers.Message == "Nahráno: " + VelkaKnihaHer, "shown a moment later");
+        Assert.True(shown > TimeSpan.FromSeconds(0.9), $"shown after {shown}");
     }
 
     [AvaloniaFact]

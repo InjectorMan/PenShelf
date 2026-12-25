@@ -488,6 +488,30 @@ public sealed class TransferTests : IDisposable
         Assert.Equal(["c.bnl"], writer.Written);
     }
 
+    [Fact]
+    public async Task Queue_TakesTheSameBookForAnotherPen_ButOnlyOnceForEach()
+    {
+        var other = PenE with { Root = _pen + "-2", Connection = 2 };
+        Directory.CreateDirectory(other.Root);
+        var gate = new TaskCompletionSource();
+        var writer = new FakeWriter(async (_, ct) =>
+        {
+            await gate.Task.WaitAsync(ct);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+
+        var jobs = new[] { queue.Enqueue(BookOf("a"), PenE), queue.Enqueue(BookOf("a"), other) };
+
+        Assert.All(jobs, Assert.NotNull);
+        Assert.Null(queue.Enqueue(BookOf("a"), PenE));
+        Assert.Null(queue.Enqueue(BookOf("a"), other));
+        Assert.Equal((true, true), (queue.IsPending(BookOf("a").Key, other), queue.IsFilePending("A.BNL", other)));
+        gate.SetResult();
+        await WaitUntil(() => jobs.All(j => j!.IsFinished));
+        Assert.Equal(["a.bnl", "a.bnl"], writer.Written);
+    }
+
     /// <summary>A cable that came loose: the system says first that it cannot write, and only then that there is no disk.</summary>
     [Theory]
     [InlineData(true)]

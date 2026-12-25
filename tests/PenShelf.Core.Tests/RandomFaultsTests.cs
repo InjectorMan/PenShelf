@@ -100,6 +100,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         // ---- faults ----
 
         private bool _isUnplugged, _isReplaced, _isCalm;
+        private Dictionary<string, string> _otherPen = [];
         private TransferJob? _job;
 
         private string Away => _pen + "-away";
@@ -125,8 +126,10 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
                 default:
                     Unplug();
                     _isReplaced = true;
-                    Directory.CreateDirectory(_pen);
-                    File.WriteAllBytes(Path.Combine(_pen, Stranger), _stranger);
+                    // That of the other child, with the same books.
+                    Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+                    foreach (var name in _old.Keys.Union(_new.Keys)) File.WriteAllBytes(Path.Combine(_pen, name), _old.GetValueOrDefault(name) ?? _stranger);
+                    _otherPen = Snapshot(_pen);
                     _queue.EndWithoutPen([_drive with { Connection = 1000 }]);
                     throw new PenUnavailableException("another pen at " + where);
             }
@@ -227,12 +230,11 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         // ---- promises ----
 
         /// <summary>Finished files on the right pen, wherever it is.</summary>
-        private Dictionary<string, string> Content()
-        {
-            var root = _isUnplugged ? Away : _pen;
-            return Directory.GetFiles(root, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".part", StringComparison.Ordinal))
+        private Dictionary<string, string> Content() => Snapshot(_isUnplugged ? Away : _pen).Where(f => !f.Key.EndsWith(".part", StringComparison.Ordinal)).ToDictionary();
+
+        private static Dictionary<string, string> Snapshot(string root) =>
+            Directory.GetFiles(root, "*", SearchOption.AllDirectories)
                 .ToDictionary(f => Path.GetRelativePath(root, f).Replace('\\', '/'), f => Sha(File.ReadAllBytes(f)));
-        }
 
         private bool IsAmong(IEnumerable<BackupEntry> backups, string name, string sha) =>
             backups.Any(b => b.FileName == name && File.Exists(_store.PathOf(b)) && Sha(File.ReadAllBytes(_store.PathOf(b))) == sha);
@@ -242,9 +244,10 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         {
             var now = Content();
             if (now.GetValueOrDefault(Stranger) != Sha(_stranger)) Fail("a file of somebody else has changed");
-            if (_isReplaced && Directory.GetFiles(_pen, "*", SearchOption.AllDirectories).Length != 1) Fail("something was written to another pen");
+            if (_isReplaced && !Snapshot(_pen).OrderBy(f => f.Key).SequenceEqual(_otherPen.OrderBy(f => f.Key))) Fail("another pen was changed");
             if (!_isUnplugged && hasLooked && Directory.GetFiles(_pen, "*.part", SearchOption.AllDirectories).Length > 0) Fail("something unfinished was left");
 
+            if (job.Backups.DistinctBy(b => b.FileName).Count() < job.Backups.Count) Fail("the same file is among the backups of the job twice");
             var isDone = job.State == TransferState.Done;
             foreach (var (name, data) in _old)
             {
@@ -276,52 +279,5 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
             if (!File.Exists(path)) await File.WriteAllBytesAsync(path, files[file.FileName], ct);
             return path;
         }
-    }
-
-    /// <summary>The real writer, with something that may happen at every step.</summary>
-    private sealed class FaultyWriter(PenWriter inner, Action<string> point) : IPenFileWriter
-    {
-        public const int Reserve = 1000;
-
-        private sealed class Progress(Action<long> report) : IProgress<long>
-        {
-            public void Report(long value) => report(value);
-        }
-
-        public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
-        {
-            point("the start of " + fileName);
-            return await inner.WriteAsync(penRoot, sourcePath, fileName,
-                new Progress(bytes =>
-                {
-                    progress?.Report(bytes);
-                    point("writing of " + fileName);
-                }),
-                () =>
-                {
-                    onVerifying?.Invoke();
-                    point("verifying of " + fileName);
-                }, ct,
-                makeWay is null ? null : async () =>
-                {
-                    point("making way for " + fileName);
-                    await makeWay();
-                    point("naming of " + fileName);
-                }, reserve > 0 ? Reserve : reserve);
-        }
-
-        public async Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
-        {
-            point("deleting of " + fileName);
-            await inner.DeleteAsync(penRoot, fileName, ct);
-            point("the end of deleting of " + fileName);
-        }
-
-        public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => inner.NameSoundAsync(penRoot, path, name, ct);
-        public void RemoveLeftovers(string penRoot) => inner.RemoveLeftovers(penRoot);
-
-        /// <summary>The queue counts with the real reserve.</summary>
-        public long? FreeSpace(string penRoot) => inner.FreeSpace(penRoot) + PenWriter.SpaceReserve;
     }
 }

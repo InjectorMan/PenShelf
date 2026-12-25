@@ -240,7 +240,7 @@ public sealed class FailedJobsTests : IAsyncDisposable
         _downloader.IsOffline = true;
         Book Named(string id) => Book with { Id = id, PageUrl = id, Files = [Book.Files[0] with { FileName = id + ".bnl" }] };
         var jobs = new[] { "c", "a", "b" }.Select(id => _queue.Enqueue(Named(id), pen)!).ToList();
-        foreach (var job in jobs.AsEnumerable().Reverse()) await EndOfAsync(job); // told in another order
+        foreach (var i in new[] { 1, 0, 2 }) await EndOfAsync(jobs[i]); // told in another order
         _downloader.IsOffline = false;
 
         var again = new List<string>();

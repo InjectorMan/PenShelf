@@ -706,15 +706,16 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <summary>What an earlier attempt could not put back is up to this one from now on.</summary>
     private void GoOnWithLost(TransferJob job)
     {
-        // Not what somebody has restored or deleted meanwhile.
+        // A part of the new version may be there already.
+        var written = job.Book?.Files.Where(f => SizeOnPen(job.Pen.Root, f.FileName) == f.Size).Select(f => f.FileName)
+            .Where(name => !job.Lost.Any(b => IsSameFile(b.FileName, name) && IsOnPen(job, b))).ToList() ?? [];
+        // Not what somebody has restored, replaced or deleted meanwhile.
         foreach (var backup in job.Lost)
-            if (File.Exists(_backups!.PathOf(backup)) && !IsOnPen(job, backup)) job.AddBackup(backup);
+            if (File.Exists(_backups!.PathOf(backup))
+                && (!File.Exists(Path.Combine(job.Pen.Root, backup.FileName)) || written.Any(name => IsSameFile(name, backup.FileName))))
+                job.AddBackup(backup);
+        if (job.Backups.Count > 0) job.Written.AddRange(written); // it has to go again when the old version comes back
         job.HasLostOld = false;
-        if (job.Backups.Count == 0 || job.Book is not { } book) return;
-        // A part of the new version may be there; it has to go again when the old one comes back.
-        foreach (var file in book.Files)
-            if (SizeOnPen(job.Pen.Root, file.FileName) == file.Size && !job.Lost.Any(b => IsSameFile(b.FileName, file.FileName) && IsOnPen(job, b)))
-                job.Written.Add(file.FileName);
     }
 
     /// <summary>The file the copy was made of is on the pen, as far as its name and size tell.</summary>
