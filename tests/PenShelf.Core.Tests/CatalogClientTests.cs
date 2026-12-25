@@ -138,6 +138,7 @@ public sealed class CatalogClientTests : IDisposable
     {
         const string file = """{ "fileName": "a.bnl", "url": "https://example.test/a.bnl", "size": 5, "sha256": "ab" }""";
         const string unverifiable = """{ "fileName": "a.bnl", "url": "https://example.test/a.bnl", "size": 5 }""";
+        const string empty = """{ "fileName": "a.bnl", "url": "https://example.test/a.bnl", "size": 0, "sha256": "ab" }""";
         string Book(string title, string files, string number = "null") =>
             $$"""{ "id": "x", "title": {{title}}, "number": {{number}}, "pageUrl": "https://example.test/x", "files": {{files}} }""";
         string Catalog(params string[] books) => $$"""{ "schemaVersion": 1, "books": [{{string.Join(',', books)}}] }""";
@@ -145,7 +146,7 @@ public sealed class CatalogClientTests : IDisposable
         var catalog = BookCatalog.Parse(Catalog(Book("null", $"[{file}]"), Book("\"No files\"", "[]"), Book("\"Null files\"", "null"),
             Book("\"First\"", $"[{file}]"), "null", "{}", "5", "[]", """{ "id": "x", "title": "Without a page" }""",
             Book("\"Number of another type\"", $"[{file}]", "1978"), Book("\"Size of another type\"", """[{ "size": {} }]"""),
-            Book("\"No hash\"", $"[{unverifiable}]"), Book("\"Last\"", $"[{file}]", "\"1978\"")));
+            Book("\"No hash\"", $"[{unverifiable}]"), Book("\"Empty\"", $"[{empty}]"), Book("\"Last\"", $"[{file}]", "\"1978\"")));
 
         Assert.Equal(["First", "Last"], catalog.Books.Select(b => b.Title));
         Assert.Throws<InvalidDataException>(() => BookCatalog.Parse(Catalog(Book("\"No files\"", "[]"))));

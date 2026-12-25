@@ -340,7 +340,7 @@ public sealed class TransferTests : IDisposable
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName,
             IProgress<long>? progress, Action? onVerifying, CancellationToken ct,
-            Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+            Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
         {
             Progress = progress;
             var r = await write(fileName, ct);
@@ -411,7 +411,7 @@ public sealed class TransferTests : IDisposable
 
         var a = queue.Enqueue(BookOf("a"), PenE)!;
         Assert.Null(queue.Enqueue(BookOf("a"), PenE));
-        Assert.True(queue.IsPending(BookOf("a").Key, PenE.Root));
+        Assert.True(queue.IsPending(BookOf("a").Key, PenE));
         var b = queue.Enqueue(BookOf("b"), PenE)!;
 
         await WaitUntil(() => a.State == TransferState.Copying);
@@ -450,7 +450,7 @@ public sealed class TransferTests : IDisposable
         b.Cancel();
         Assert.Equal((TransferState.Canceled, false), (b.State, b.HasStarted));
         Assert.Equal([a], queue.Pending);
-        Assert.False(queue.IsPending(BookOf("b").Key, PenE.Root));
+        Assert.False(queue.IsPending(BookOf("b").Key, PenE));
 
         var again = queue.Enqueue(BookOf("b"), PenE)!;
         gate.SetResult();

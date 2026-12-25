@@ -11,6 +11,9 @@ public sealed record PenDrive(string Root, string? Label, long TotalBytes, long 
     /// </summary>
     public long Connection { get; init; }
 
+    /// <summary>The same pen, and it has not been unplugged since then.</summary>
+    public bool IsSameAs(PenDrive? other) => Connection == other?.Connection;
+
     /// <summary>Stable identity between two checks; free space is deliberately not part of it.</summary>
     public string Key => $"{Root}|{Label}|{TotalBytes}|{Connection}";
 }

@@ -452,12 +452,12 @@ public sealed class BackupTests : IDisposable
         private readonly PenWriter _inner = new(penSpace ?? (_ => long.MaxValue));
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
         {
             if (!File.ReadAllBytes(sourcePath).SequenceEqual(fails))
                 return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
             if (_inner.FreeSpace(penRoot) < fails.Length + reserve)
-                throw new InsufficientSpaceException("full", fails.Length + reserve, 0, onPen: true);
+                throw new InsufficientSpaceException("full", fails.Length, 0, onPen: true);
             if (inTheEnd) await makeWay!();
             throw new IOException("The device is not ready.");
         }
@@ -514,8 +514,8 @@ public sealed class BackupTests : IDisposable
         public bool IsBack { get; set; }
 
         public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve) =>
-            reserve == 0 && !IsBack ? throw new PenUnavailableException("unplugged")
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve) =>
+            reserve is null && !IsBack ? throw new PenUnavailableException("unplugged")
                 : _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
 
         public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
@@ -617,6 +617,41 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(secondFails ? oldB : newB, File.ReadAllBytes(Path.Combine(_pen, "b.bnl")));
         Assert.Equal(3, store.List().Count);
         Assert.False(job.HasLostOld);
+    }
+
+    /// <summary>The first file fits next to the old ones, the second one does not.</summary>
+    [Fact]
+    public async Task UpdateOfABookWithTwoFiles_MakesRoomForTheSecondOne_WithoutTouchingTheFirst()
+    {
+        var (oldA, oldB, newA, newB) = (Data(1, 3_000_000), Data(2, 3_000_000), Data(3, 2_000_000), Data(4, 4_000_000));
+        OnPen("a.bnl", oldA);
+        OnPen("b.bnl", oldB);
+        var (queue, store, _) = Queue(new() { ["a.bnl"] = newA, ["b.bnl"] = newB },
+            _ => PenWriter.SpaceReserve + 8_500_000 - Directory.GetFiles(_pen).Sum(f => new FileInfo(f).Length));
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(TwoFiles(newA, newB), _drive,
+            [new PenFileRef("a.bnl", "Kniha", oldA.Length), new PenFileRef("b.bnl", "Kniha", oldB.Length)])!);
+
+        Assert.Equal((TransferState.Done, TransferError.None), (job.State, job.Error));
+        Assert.Equal(newA, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
+        Assert.Equal(newB, File.ReadAllBytes(Path.Combine(_pen, "b.bnl")));
+        Assert.Equal([Sha(oldA), Sha(oldB)], job.Backups.Select(b => b.Sha256));
+    }
+
+    [Fact]
+    public async Task ABookThatIsThereAlready_StillGetsRidOfItsOlderVersion()
+    {
+        var (oldData, newData) = (Data(1), Data(2));
+        OnPen("Kniha stara.bnl", oldData);
+        OnPen("kniha.bnl", newData);
+        var (queue, _, _) = Queue(new() { ["kniha.bnl"] = newData });
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive, [new PenFileRef("Kniha stara.bnl", "Kniha", oldData.Length)])!);
+
+        Assert.Equal((TransferState.Done, true, true, true), (job.State, job.AlreadyPresent, job.HasChangedPen, job.CanUndo));
+        Assert.Equal(["kniha.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -777,9 +812,9 @@ public sealed class BackupTests : IDisposable
         public TaskCompletionSource Hangs { get; } = new();
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
         {
-            if (reserve > 0 && !File.Exists(Path.Combine(penRoot, fileName)))
+            if (reserve is not null && !File.Exists(Path.Combine(penRoot, fileName)))
             {
                 Hangs.TrySetResult();
                 await Task.Delay(Timeout.Infinite, ct);

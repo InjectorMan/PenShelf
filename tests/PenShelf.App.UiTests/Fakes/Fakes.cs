@@ -93,6 +93,9 @@ public sealed class FakePenWriter : IPenFileWriter
     public Task? Stuck { get; set; }
     public bool IsStuck { get; private set; }
 
+    /// <summary>Asked before every write; it waits for the answer and fails with it.</summary>
+    public Func<string, Task>? Hold { get; set; }
+
     /// <summary>A file is going to be written.</summary>
     public event Action<string>? Writing;
 
@@ -100,7 +103,7 @@ public sealed class FakePenWriter : IPenFileWriter
     public bool LosesOld { get; set; }
 
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
     {
         Writing?.Invoke(fileName);
         if (Stuck is { } answer)
@@ -108,7 +111,8 @@ public sealed class FakePenWriter : IPenFileWriter
             IsStuck = true;
             await answer;
         }
-        if (LosesOld && reserve == 0) throw new PenUnavailableException("unplugged");
+        if (Hold is { } hold) await hold(fileName).WaitAsync(ct);
+        if (LosesOld && reserve is null) throw new PenUnavailableException("unplugged");
         if (LosesOld && makeWay is { } way)
             makeWay = async () =>
             {

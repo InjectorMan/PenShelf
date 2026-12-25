@@ -130,7 +130,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     }
 
     private bool IsUndoable(TransferJob job) =>
-        job.CanUndo && _pens.Any(p => p.Connection == job.Pen.Connection) && job.Backups.All(b => _backups.Contains(b.Id));
+        job.CanUndo && _pens.Any(job.Pen.IsSameAs) && job.Backups.All(b => _backups.Contains(b.Id));
 
     /// <summary>
     /// The transfers that are doing something, for the cards and the rows of the books: the running one, and the next

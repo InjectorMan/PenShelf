@@ -257,7 +257,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>Shows the running transfer on its sticker or song.</summary>
     public void ShowProgress(IReadOnlyList<TransferProgress> transfers)
     {
-        foreach (var (job, _, text) in transfers.Where(t => t.Job.Pen.Root == _pen.SelectedPen?.Root))
+        foreach (var (job, _, text) in transfers.Where(t => _pen.IsShown(t.Job.Pen)))
         {
             if (PenViewModel.FileOf(job) is not { } path) continue;
             var item = Stickers.Concat(Music).FirstOrDefault(i => string.Equals(PathOf(i), path, StringComparison.OrdinalIgnoreCase));
@@ -326,7 +326,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         var text = Loc.Format("DeleteConfirmText", item.Title, item.Label);
         if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"), destructive: true)) return false;
         await Player.StopAsync();
-        if (_pen.SelectedPen?.Connection != pen.Connection || item.Sound != sound) return false; // changed while the dialog was open
+        if (!_pen.IsShown(pen) || item.Sound != sound) return false; // changed while the dialog was open
         _transfers.EnqueueDelete(pen, new PenFileRef(sound.Path, item.FullTitle, sound.Size), sound.Size);
         return true;
     }
@@ -558,7 +558,7 @@ public sealed partial class SoundsViewModel : ObservableObject
         var there = target.Number is null ? null : Stickers.FirstOrDefault(s => s.Number == target.Number);
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
         // Without the pen nobody knows any more what is on a sticker of another set.
-        var isGone = _pen.SelectedPen?.Connection != pen.Connection || target.Number is not null && there is null;
+        var isGone = !_pen.IsShown(pen) || target.Number is not null && there is null;
         var job = isGone ? null : _transfers.EnqueueSound(pen, new SoundFile(file, path) { IsOnlyCopy = editor.IsRecording },
             SoundItemViewModel.TitleOf(target.Number, name),
             there?.Sound is { } old ? new PenFileRef(old.Path, there.FullTitle, old.Size) : null);

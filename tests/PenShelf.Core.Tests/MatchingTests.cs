@@ -342,6 +342,14 @@ public sealed class MatchingTests : IDisposable
         }
     }
 
+    /// <summary>A book of songs without words is sold with the very same file in both editions.</summary>
+    [Fact]
+    public async Task TheSameContentInBothEditions_IsNoReasonToDoubt()
+    {
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+            Assert.True((await RunOne("neco_2000.bnl", Data(56, 1_000), catalogs)).Match.IsReplaceable);
+    }
+
     [Theory]
     [InlineData("globus-junior_9999.bnl", "pl/globus-junior", false)] // the books of that name have other numbers
     [InlineData("cialo_1234.bnl", "pl/cialo", true)] // the catalog does not know any number of that book

@@ -319,6 +319,21 @@ public sealed class SoundTests : IDisposable
         Assert.InRange(gain, expected - 3, expected + 3);
     }
 
+    /// <summary>They belong to the voice, which seems quieter with them than one long tone.</summary>
+    [Fact]
+    public void PausesBetweenSyllables_CountIntoTheLoudness()
+    {
+        static void Syllables(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++)
+                if (i / 4410 % 2 == 1) samples[i] = 0; // each has 0.1 s and so does the pause after it
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var tone = SoundLevel.Normalize(Recording(0, 3, 0), target);
+
+        Assert.Equal(tone + 3, SoundLevel.Normalize(Recording(0, 3, 0, Syllables), target), 1);
+    }
+
     [Fact]
     public void Trimming_KeepsASoundWithoutAnySilence_AndSilenceItself()
     {
@@ -635,7 +650,7 @@ public sealed class SoundTests : IDisposable
     private sealed class BrokenWriter(PenWriter inner, string failsFor) : IPenFileWriter
     {
         public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve) =>
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve) =>
             sourcePath == failsFor
                 ? throw new ChecksumMismatchException("broken")
                 : inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);

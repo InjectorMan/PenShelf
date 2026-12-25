@@ -31,6 +31,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 - UI tests go through `UiSession`. It starts `AppHost` with fakes (`FakeServer` serving `TestCatalog`, `FakePen` folders, `FakeDriveProvider`, optional `TimeProvider`) and clicks, types and waits like a user would.
 - `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
 - UI tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global; in the unit tests only `LocTests` runs alone.
+- `RandomFaultsTests` (transfers) and `RandomClicksTests` (the user's recordings) try random accidents and check that nothing disappears without a word. A few of them run every time; after a change of the queue or of the recordings run thousands, see their remarks.
 - Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
 - Accessibility (WCAG 2.2 AA) is guarded by `AccessibilityTests`, `KeyboardTests`, `KeyboardOnlyTests` (the main scenario without a mouse), `ContrastTests` and `StatusAndScaleTests`. The rules for new controls and the manual release check are in `docs/accessibility.md`; keep its shortcut table up to date.
 
@@ -42,7 +43,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 
 **Pen detection:**
 - `PenWatcher` polls `IDriveProvider` and `PenDetector` recognizes pens.
-- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that, never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` tells whether a pen that was unplugged has come back somewhere else; one that was connected at the same time is another pen.
+- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that (`IsSameAs`), never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` tells whether a pen that was unplugged has come back somewhere else; one that was connected at the same time is another pen.
 - `PenDrive.Key` tells whether anything has changed; it deliberately leaves out free space.
 - `PenContentReader` lists the root `*.bnl` files and the user's sounds; it reads metadata and the headers of the recordings, never whole files.
 
@@ -63,7 +64,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | Kind | Steps |
 | --- | --- |
 | `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, verifies the first and last 64 KiB and renames it. It never overwrites; a different file with the same name raises `NameConflict`. |
-| `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). When even that is not possible, the job is `HasLostOld` and the user is told that the file is only among the backups. |
+| `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). When even that is not possible, the job is `HasLostOld` and the user is told that the file is only among the backups; the next attempt goes on from there (`GoOnWithLost`), so it puts the file back when it fails as well. |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
 | `Restore` | Writes a backup back to the pen. What it replaces gets a backup of its own first: another version of the book, or what is on that sticker now. A song whose short name belongs to another song meanwhile gets a new name. **Undo** of an update is one such job as well. |
 | `Sound` | Writes a prepared sound to its place, in the same way as an update when there is one already. |

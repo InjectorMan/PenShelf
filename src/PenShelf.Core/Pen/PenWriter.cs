@@ -21,10 +21,10 @@ public interface IPenFileWriter
     /// temporary name; without it a different file of the same name is an error.
     /// </param>
     /// <param name="reserve">
-    /// Room that has to stay free on the pen; 0 for a file that was there until now, its room is not even checked.
+    /// Room that has to stay free on the pen; null for a file that was there until now, its room is not even checked.
     /// </param>
     Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve);
+        Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve);
 
     /// <summary>
     /// Deletes what interrupted writes left on the pen. Nobody can see it there and it takes room. Only for the one who
@@ -124,7 +124,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     }
 
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string name,
-        IProgress<long>? progress, Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = SpaceReserve)
+        IProgress<long>? progress, Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = SpaceReserve)
     {
         if (!IsSafePenPath(name))
             throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
@@ -144,8 +144,8 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             }
 
             DeleteUnfinished(part); // leftover from an interrupted earlier attempt
-            if (reserve > 0 && await FreeSpaceAsync(penRoot, size + reserve, ct).ConfigureAwait(false) is { } free && free < size + reserve)
-                throw new InsufficientSpaceException("Not enough space on the pen.", size + reserve, free, onPen: true);
+            if (size + reserve is { } needed && await FreeSpaceAsync(penRoot, needed, ct).ConfigureAwait(false) is { } free && free < needed)
+                throw new InsufficientSpaceException("Not enough space on the pen.", needed, free, onPen: true);
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!); // the folder of the sounds may be missing
             await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);

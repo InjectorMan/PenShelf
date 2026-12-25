@@ -81,10 +81,10 @@ public sealed class FailedJobsTests : IAsyncDisposable
         public TaskCompletionSource? Holds { get; set; }
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
-            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
         {
             if (Holds is { } holds) await holds.Task.WaitAsync(ct);
-            if (LosesOld && reserve == 0) throw new PenUnavailableException("unplugged");
+            if (LosesOld && reserve is null) throw new PenUnavailableException("unplugged");
             if (LosesOld && makeWay is { } way)
                 makeWay = async () =>
                 {
@@ -230,6 +230,27 @@ public sealed class FailedJobsTests : IAsyncDisposable
         Assert.Empty(_failed.All);
         Assert.Equal(New, File.ReadAllBytes(Path.Combine(pen.Root, "kniha.bnl")));
         Assert.Equal(Old, File.ReadAllBytes(_store.PathOf(Assert.Single(_store.List()))));
+    }
+
+    /// <summary>The pen plays songs in the order in which they got to it.</summary>
+    [Fact]
+    public async Task EverythingIsTriedAgain_InTheOriginalOrder()
+    {
+        var pen = await PlugInAsync("ALBI");
+        _downloader.IsOffline = true;
+        Book Named(string id) => Book with { Id = id, PageUrl = id, Files = [Book.Files[0] with { FileName = id + ".bnl" }] };
+        var jobs = new[] { "c", "a", "b" }.Select(id => _queue.Enqueue(Named(id), pen)!).ToList();
+        foreach (var job in jobs.AsEnumerable().Reverse()) await EndOfAsync(job); // told in another order
+        _downloader.IsOffline = false;
+
+        var again = new List<string>();
+        _queue.JobChanged += (_, j) =>
+        {
+            if (j.State == TransferState.Done) lock (again) again.Add(j.Title + j.Book!.Id);
+        };
+        await RetryAsync();
+
+        Assert.Equal(["Knihac", "Knihaa", "Knihab"], again.Distinct());
     }
 
     [Fact]

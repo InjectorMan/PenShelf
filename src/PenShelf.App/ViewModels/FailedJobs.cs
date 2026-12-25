@@ -42,7 +42,7 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive, PenDrive?> fi
     }
 
     private bool IsOnTheSamePen(TransferJob earlier, TransferJob job) =>
-        earlier.Pen.Connection == job.Pen.Connection || findPen(earlier.Pen)?.Connection == job.Pen.Connection;
+        earlier.Pen.IsSameAs(job.Pen) || job.Pen.IsSameAs(findPen(earlier.Pen));
 
     /// <summary>
     /// Orders all of them again, as they were ordered the first time: the pen plays songs in the order in which they got to

@@ -123,7 +123,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>A song comes back under another name: old name, new name, size.</summary>
     internal Action<string, string, long>? SongRenamed { get; set; }
 
-    private bool IsShown(PenDrive pen) => SelectedPen?.Connection == pen.Connection;
+    internal bool IsShown(PenDrive pen) => pen.IsSameAs(SelectedPen);
 
     /// <summary>Lets go of the files on the pen (a sound may be playing).</summary>
     public Func<Task>? BeforeEject { get; set; }
@@ -138,7 +138,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         return _olderBookKeys.Contains(book.Key) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
     }
 
-    private IEnumerable<TransferJob> PendingHere() => _transfers.Pending.Where(j => j.Pen.Root == SelectedPen?.Root);
+    private IEnumerable<TransferJob> PendingHere() => _transfers.Pending.Where(j => IsShown(j.Pen));
 
     public void Cancel(Core.Catalog.Book book)
     {
@@ -179,7 +179,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public IReadOnlyDictionary<string, TransferProgress> ByBook(IReadOnlyList<TransferProgress> transfers)
     {
         var books = new Dictionary<string, TransferProgress>(StringComparer.Ordinal);
-        foreach (var transfer in transfers.Where(t => t.Job.Pen.Root == SelectedPen?.Root))
+        foreach (var transfer in transfers.Where(t => IsShown(t.Job.Pen)))
             foreach (var key in BookKeysOf(transfer.Job))
                 books.TryAdd(key, transfer);
         return books;
@@ -230,7 +230,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     /// <summary>It is known what is on the pen under the name of the backup, and nothing is happening to that.</summary>
     public bool CanRestoreNow(BackupEntry backup) =>
-        SelectedPen is { } pen && HasContent && IsLoaded && !BusyFiles.Contains(backup.FileName) && !_transfers.IsFilePending(backup.FileName, pen.Root);
+        SelectedPen is { } pen && HasContent && IsLoaded && !BusyFiles.Contains(backup.FileName) && !_transfers.IsFilePending(backup.FileName, pen);
 
     /// <summary>
     /// Writes the backup to the pen. What is on that sticker now, or another version of the book, makes way for it and gets a
@@ -272,7 +272,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     }
 
     bool IPenFileActions.CanDelete(PenFileViewModel row) =>
-        SelectedPen is { } pen && ShowsFiles && !_transfers.IsFilePending(row.File.Name, pen.Root);
+        SelectedPen is { } pen && ShowsFiles && !_transfers.IsFilePending(row.File.Name, pen);
 
     async Task IPenFileActions.DeleteAsync(PenFileViewModel row)
     {
@@ -375,7 +375,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>Shows the updates and deletions on the rows of their files.</summary>
     public void ShowProgress(IReadOnlyList<TransferProgress> transfers)
     {
-        var shown = transfers.Where(t => t.Job.Pen.Root == SelectedPen?.Root).ToList();
+        var shown = transfers.Where(t => IsShown(t.Job.Pen)).ToList();
         foreach (var row in _allFiles)
         {
             var its = shown.Find(t => t.Job switch
