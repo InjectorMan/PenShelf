@@ -402,40 +402,35 @@ public sealed class TransferQueue : IAsyncDisposable
     /// What goes away for it, with a backup of its own: the version that once took its place, or whatever has the name now.
     /// </param>
     /// <param name="newFileName">Another name than the original one, which belongs to something else now.</param>
-    public TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup, IReadOnlyList<PenFileRef>? replaces = null, string? newFileName = null) =>
-        EnqueueRestore(pen, backup, newFileName, replaces ?? [], []);
-
-    private TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup, string? newFileName, IReadOnlyList<PenFileRef> replaces, IReadOnlyList<BackupEntry> lost)
+    public TransferJob? EnqueueRestore(PenDrive pen, BackupEntry backup, IReadOnlyList<PenFileRef>? replaces = null, string? newFileName = null)
     {
         RequireBackups();
-        var job = TransferJob.ForRestore(pen, backup, newFileName, replaces, lost);
+        var job = TransferJob.ForRestore(pen, backup, newFileName, replaces ?? [], []);
         return Add(job, j => j.Pen.IsSameAs(pen)
             && (j.Source?.Id == backup.Id || j.Kind != TransferKind.Delete && TouchedFiles(j).Intersect(TouchedFiles(job), StringComparer.OrdinalIgnoreCase).Any()));
     }
 
     /// <summary>
-    /// Reverts a finished deletion or update: everything it has removed goes back to the pen, and what it has written makes way
-    /// for that, with a backup of its own. Every file is one job, so that the pen always has the old version or the new one.
+    /// Reverts a finished deletion or update: everything it has removed goes back to the pen, each file as a job of its own. All
+    /// that it has written makes way for the first of them, with a backup: otherwise there might be no room for the others.
     /// </summary>
     /// <returns>False when nothing was ordered, because something else is going to be done with one of the files.</returns>
     public bool EnqueueUndo(TransferJob done)
     {
         if (!done.CanUndo) return false;
-        PenFileRef Ref(string name) => new(name, done.Title, done.Book?.Files.FirstOrDefault(f => IsSameFile(f.FileName, name))?.Size);
-        // The old file that has the name of a new one goes first and takes its place.
-        var old = done.Backups.OrderByDescending(b => done.Written.Any(name => IsSameFile(name, b.FileName))).ToList();
+        RequireBackups();
+        var names = done.Backups.Select(b => b.FileName).Concat(done.Written).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (_lock)
         {
-            if (_pending.Any(j => j.Kind != TransferKind.Delete && j.Pen.IsSameAs(done.Pen)
-                    && TouchedFiles(j).Any(name => old.Any(b => IsSameFile(b.FileName, name)) || done.Written.Any(w => IsSameFile(w, name)))))
-                return false;
+            if (_pending.Any(j => j.Kind != TransferKind.Delete && j.Pen.IsSameAs(done.Pen) && TouchedFiles(j).Any(names.Contains))) return false;
         }
-        // New files without such an old one go away with the first of them.
-        var others = done.Written.Where(name => !old.Any(b => IsSameFile(b.FileName, name))).ToList();
-        foreach (var backup in old)
+        IReadOnlyList<PenFileRef> written = done.Written
+            .Select(name => new PenFileRef(name, done.Title, done.Book?.Files.FirstOrDefault(f => IsSameFile(f.FileName, name))?.Size)).ToList();
+        // The one that takes the place of a new file goes first.
+        foreach (var backup in done.Backups.OrderByDescending(b => written.Any(w => IsSameFile(w.FileName, b.FileName))))
         {
-            EnqueueRestore(done.Pen, backup, done.Written.Where(name => IsSameFile(name, backup.FileName)).Concat(others).Select(Ref).ToList());
-            others = [];
+            Add(TransferJob.ForRestore(done.Pen, backup, null, written, []), _ => false);
+            written = [];
         }
         return true;
     }
@@ -455,7 +450,9 @@ public sealed class TransferQueue : IAsyncDisposable
         {
             TransferKind.Upload => Enqueue(failed.Book!, pen, replaces, lost),
             TransferKind.Delete => EnqueueDelete(pen, Now(failed.Target!), failed.TotalBytes),
-            TransferKind.Restore => EnqueueRestore(pen, failed.Source!, failed.NewFileName, replaces, lost),
+            // Not only the first file of an "Undo" that has failed: the others are made possible by it.
+            TransferKind.Restore => Add(TransferJob.ForRestore(pen, failed.Source!, failed.NewFileName, replaces, lost),
+                j => j.Pen.IsSameAs(pen) && j.Source?.Id == failed.Source!.Id),
             TransferKind.Sound => EnqueueSound(pen, failed.Sound!, failed.Title, replaces, lost),
             _ => EnqueueName(pen, Now(failed.Target!), failed.NewName!, failed.Title, failed.TotalBytes),
         };

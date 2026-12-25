@@ -652,16 +652,19 @@ public sealed class BackupTests : IDisposable
     public async Task Undo_BringsBackEverythingThatWasThere(string names, string? isNewAlready)
     {
         var data = new Dictionary<string, byte[]> { ["a.bnl"] = Data(11, 70_000), ["b.bnl"] = Data(12, 80_000) };
-        var old = names.Split(',').Select((name, i) => (Name: name, Data: Data(i, 50_000 + i))).ToList();
+        var old = names.Split(',').Select((name, i) => (Name: name, Data: Data(i, 100_000 / (1 + 10 * i)))).ToList();
         foreach (var (name, content) in old) OnPen(name, content);
         if (isNewAlready is not null) OnPen(isNewAlready, data[isNewAlready]);
         string OnThePen() => string.Join(", ", Directory.GetFiles(_pen).Select(f => $"{Path.GetFileName(f)} {Sha(File.ReadAllBytes(f))}").Order(StringComparer.Ordinal));
         var before = OnThePen();
-        var (queue, store, _) = Queue(data);
+        long Used() => Directory.GetFiles(_pen).Sum(f => new FileInfo(f).Length);
+        var (used, isFull) = (Used(), false);
+        var (queue, store, _) = Queue(data, _ => isFull ? used - Used() : long.MaxValue);
         await using var _q = queue;
         var update = await Finished(queue.Enqueue(TwoFiles(data["a.bnl"], data["b.bnl"]), _drive, old.Select(o => new PenFileRef(o.Name, "Kniha", o.Data.Length)).ToList())!);
         Assert.Equal((TransferState.Done, old.Count), (update.State, update.Backups.Count));
 
+        isFull = true; // there is room for what was there and for nothing else
         Assert.True(queue.EnqueueUndo(update));
         Assert.False(queue.EnqueueUndo(update)); // a double click
         foreach (var job in queue.Pending) Assert.Equal(TransferState.Done, (await Finished(job)).State);
