@@ -13,7 +13,7 @@
       <Button Name="BackupsButton" Classes="quiet" MinHeight="36" Content="{loc:Tr BackupsButton}"
               Command="{Binding ShowBackupsCommand}"
               ToolTip.Tip="{OnPlatform 'Ctrl+B', macOS='⌘B'}" AutomationProperties.AcceleratorKey="Ctrl+B" />
-      <TextBox Name="SearchBox" Classes="search" Width="250" Text="{Binding SearchQuery}" IsVisible="{Binding ShowsFiles}"
+      <TextBox Name="SearchBox" Classes="search header" Text="{Binding SearchQuery}" IsVisible="{Binding ShowsFiles}"
                PlaceholderText="{loc:Tr PenSearchPlaceholder}"
                AutomationProperties.Name="{loc:Tr PenSearchPlaceholder}" />
     </views:HeaderPanel>
@@ -58,7 +58,7 @@
         </ListBox.KeyBindings>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
-            <Grid ColumnDefinitions="52,*,Auto,Auto,Auto" Background="Transparent">
+            <Grid ColumnDefinitions="52,*,Auto" Background="Transparent">
               <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="{loc:Tr UpdateFileOnPen}" Command="{Binding UpdateCommand}"
@@ -74,34 +74,36 @@
                 </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
               </Border>
-              <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
-              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"
-                          Spacing="2" Background="Transparent" ToolTip.ShowDelay="600"
-                          ToolTip.Placement="BottomEdgeAlignedLeft">
-                <ToolTip.Tip>
-                  <StackPanel MaxWidth="420" Spacing="2">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
-                  </StackPanel>
-                </ToolTip.Tip>
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-              <Border Grid.Column="2" Classes="badge"
-                      Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
-                      Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}">
-                <TextBlock Text="{Binding StatusText}" />
-              </Border>
-              <Button Grid.Column="3" Classes="update" Focusable="False" MinHeight="30" Margin="10,0,0,0"
-                      VerticalAlignment="Center" IsVisible="{Binding OffersUpdate}" Content="{loc:Tr UpdateShort}"
-                      Command="{Binding UpdateCommand}" AutomationProperties.Name="{Binding UpdateName}" />
-              <StackPanel Grid.Column="3" Width="118" Margin="10,0,0,0" Spacing="5" VerticalAlignment="Center"
-                          IsVisible="{Binding IsTransferring}">
-                <TextBlock Classes="small" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
-                <ProgressBar Classes="smooth" Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
-                             MinWidth="0" AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
-              </StackPanel>
-              <Button Grid.Column="4" Classes="icon" Focusable="False" Margin="6,0,0,0" IsVisible="{Binding !IsTransferring}"
+              <!-- In a narrow window the state and the button are below the title; there would be no room for it next to them. -->
+              <views:HeaderPanel Grid.Column="1" SmallestHeading="110" Margin="12,0,0,0" VerticalAlignment="Center">
+                <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
+                <StackPanel VerticalAlignment="Center" Spacing="2" Background="Transparent" ToolTip.ShowDelay="600"
+                            ToolTip.Placement="BottomEdgeAlignedLeft">
+                  <ToolTip.Tip>
+                    <StackPanel MaxWidth="420" Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </ToolTip.Tip>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Classes="badge"
+                        Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
+                        Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}">
+                  <TextBlock Text="{Binding StatusText}" />
+                </Border>
+                <Button Classes="update" Focusable="False" MinHeight="30" Margin="2,0,0,0"
+                        VerticalAlignment="Center" IsVisible="{Binding OffersUpdate}" Content="{loc:Tr UpdateShort}"
+                        Command="{Binding UpdateCommand}" AutomationProperties.Name="{Binding UpdateName}" />
+                <StackPanel Width="118" Margin="2,0,0,0" Spacing="5" VerticalAlignment="Center"
+                            IsVisible="{Binding IsTransferring}">
+                  <TextBlock Classes="small" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
+                  <ProgressBar Classes="smooth" Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
+                               MinWidth="0" AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
+                </StackPanel>
+              </views:HeaderPanel>
+              <Button Grid.Column="2" Classes="icon" Focusable="False" Margin="6,0,0,0" IsVisible="{Binding !IsTransferring}"
                       Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}">
                 <ToolTip.Tip>
                   <StackPanel Orientation="Horizontal" Spacing="10">

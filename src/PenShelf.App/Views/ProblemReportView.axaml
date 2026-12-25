@@ -5,33 +5,41 @@
              x:Class="PenShelf.App.Views.ProblemReportView"
              x:DataType="vm:ProblemReportViewModel"
              AutomationProperties.Name="{Binding Title}">
+  <UserControl.Styles>
+    <Style Selector="TextBox#ReportBox">
+      <Setter Property="MaxHeight" Value="360" />
+    </Style>
+    <Style Selector="Window.small TextBox#ReportBox">
+      <Setter Property="MaxHeight" Value="200" />
+    </Style>
+  </UserControl.Styles>
   <!-- An overlay panel of the main window; after a crash the same view sits in its own window (ProblemReportWindow). -->
   <Border Classes="dialog" MaxWidth="640" HorizontalAlignment="Stretch" MaxHeight="560">
     <DockPanel>
-      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
-        <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-      </StackPanel>
-
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-        <WrapPanel>
-          <Button Name="CopyButton" Content="{loc:Tr ReportCopy}" Command="{Binding CopyCommand}" Classes="primary"
-                  Margin="0,0,8,0" />
-          <Button Classes="quiet" Name="IssueButton" Content="{loc:Tr ReportOnGitHub}" Command="{Binding OpenIssueCommand}"
-                  Margin="0,0,8,0" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Name="CopyButton" Content="{loc:Tr ReportCopy}" Command="{Binding CopyCommand}" Classes="primary" />
+          <Button Classes="quiet" Name="IssueButton" Content="{loc:Tr ReportOnGitHub}" Command="{Binding OpenIssueCommand}" />
           <Button Classes="quiet" Name="LogsButton" Content="{loc:Tr ReportOpenLogs}" Command="{Binding OpenLogsCommand}"
                   IsVisible="{Binding CanOpenLogs}" />
         </WrapPanel>
         <Button Classes="quiet" Grid.Column="1" Name="CloseButton" Content="{Binding CloseText}" Command="{Binding CloseCommand}"
-                VerticalAlignment="Bottom" />
+                Margin="8,0,0,0" VerticalAlignment="Bottom" />
       </Grid>
 
       <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Classes="secondary live" Margin="0,8,0,0"
                  IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-      <TextBox Name="ReportBox" Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap"
-               FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" MinHeight="160"
-               AutomationProperties.Name="{loc:Tr A11yReportText}" />
+      <!-- The buttons stay in sight when the rest has to scroll (WCAG 1.4.4). -->
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+          <TextBox Name="ReportBox" Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" Margin="0,4,0,0"
+                   FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" MinHeight="160"
+                   AutomationProperties.Name="{loc:Tr A11yReportText}" />
+        </StackPanel>
+      </ScrollViewer>
     </DockPanel>
   </Border>
 </UserControl>

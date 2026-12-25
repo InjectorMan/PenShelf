@@ -52,6 +52,13 @@
       <Setter Property="Margin" Value="8" />
       <Setter Property="Padding" Value="16,14" />
     </Style>
+    <!-- The search in the header of a page; in a narrow one it would reach out of the window. -->
+    <Style Selector="TextBox.header">
+      <Setter Property="Width" Value="250" />
+    </Style>
+    <Style Selector="Window.narrow TextBox.header">
+      <Setter Property="Width" Value="170" />
+    </Style>
   </Window.Styles>
   <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
   <views:Announcer IsSilent="{Binding Sounds.IsMicrophoneOn}">

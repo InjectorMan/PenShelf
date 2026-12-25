@@ -6,11 +6,23 @@
              x:Class="PenShelf.App.Views.SoundEditorView"
              x:DataType="vm:SoundEditorViewModel"
              AutomationProperties.Name="{Binding Heading}">
+  <UserControl.Styles>
+    <Style Selector="StackPanel#Form">
+      <Setter Property="Spacing" Value="16" />
+    </Style>
+    <!-- What has happened to the recording must be seen at once, together with the name that has the focus. -->
+    <Style Selector="Window.small StackPanel#Form">
+      <Setter Property="Spacing" Value="8" />
+    </Style>
+    <Style Selector="Window.small StackPanel#Form.warns TextBlock.h2">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
   <Border Classes="dialog" MaxWidth="440" HorizontalAlignment="Stretch">
     <!-- The buttons stay in sight when the rest has to scroll (WCAG 1.4.4). -->
     <Grid RowDefinitions="*,Auto">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16">
+        <StackPanel Name="Form" Classes.warns="{Binding HasWarning}">
           <TextBlock Text="{Binding Heading}" Classes="h2" AutomationProperties.HeadingLevel="2" />
           <TextBlock Name="WarningText" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" Classes="error" TextWrapping="Wrap" />
           <TextBlock Name="KeptText" Text="{Binding KeptNote}" IsVisible="{Binding HasKeptNote}" Classes="live" TextWrapping="Wrap" />

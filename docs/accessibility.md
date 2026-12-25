@@ -61,6 +61,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - Buttons and filter chips are at least 24×24 px.
 - A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`). So does the result of a transfer when there would be room only for a word or two of it next to its buttons.
 - In a small window, or a large one at 200 %, a panel takes nearly all of it. The result of a transfer then waits until the panel is closed, and is read out when it can be seen.
+- A panel or a question that does not fit into the window can be scrolled with the arrow keys, Page Up, Page Down, Home and End, also when there is nothing in it to stop at with Tab.
 - What has failed stays on the screen until you do something about it, so nothing is hidden below it: the page ends above it. In a small window the lists can be scrolled above it, and after ten seconds it takes only one line; a button shows all of it again.
 
 ### Known limitations

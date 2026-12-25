@@ -35,7 +35,7 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <TextBox Name="SearchBox" Classes="search" Width="250" Text="{Binding SearchQuery}"
+      <TextBox Name="SearchBox" Classes="search header" Text="{Binding SearchQuery}"
                PlaceholderText="{loc:Tr SearchShort}"
                AutomationProperties.Name="{loc:Tr A11yCatalogSearch}"
                AutomationProperties.HelpText="{loc:Tr SearchPlaceholder}" />

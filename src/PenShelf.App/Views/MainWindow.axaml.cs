@@ -253,6 +253,13 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && _overlay is { IsOpen: true } overlay)
+            e.Handled = ScrollKeys.Scroll(overlay.HasDialog ? OverlayDialogLayer : OverlayPanelLayer, e);
+    }
+
     /// <summary>With the keyboard the focus is framed, and a row that gets it is selected.</summary>
     private NavigationMethod HowToFocus => _usesKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer;
 
@@ -301,6 +308,7 @@ public partial class MainWindow : Window
         const double gap = 8, statusLine = 40; // below the lists
         var page = width - Sidebar.Width;
         var isNarrow = page < 320;
+        Classes.Set("narrow", isNarrow);
         Results.Margin = new Thickness(isNarrow || page < Results.MaxWidth && overlay.IsOpen ? 0 : Sidebar.Width, 0, 0, -6);
         // What has failed stays, and perhaps it must stay because of a recording. So nothing may be out of reach below it: the page
         // ends above it, or the lists can be scrolled above it when there is not enough room for that. So does the sidebar.

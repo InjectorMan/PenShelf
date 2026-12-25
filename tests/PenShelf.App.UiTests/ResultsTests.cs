@@ -20,14 +20,14 @@ public sealed class ResultsTests
 {
     private static readonly byte[] OldDoprava = Bytes("old doprava", 5_000), OldZverolekar = Bytes("old zverolekar", 6_500);
 
-    private static T Named<T>(UiSession ui, string name) where T : Control =>
+    internal static T Named<T>(UiSession ui, string name) where T : Control =>
         ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
 
     private static string[] FilesOn(FakePen pen) => Directory.GetFiles(pen.Root).Select(f => Path.GetFileName(f)).Order().ToArray();
 
-    private static SoundItemViewModel Item(UiSession ui, int number) => ui.Host.Sounds!.Stickers.Single(s => s.Number == number);
+    internal static SoundItemViewModel Item(UiSession ui, int number) => ui.Host.Sounds!.Stickers.Single(s => s.Number == number);
 
-    private static async Task RecordAsync(UiSession ui, int sticker, string name, int seconds = 3)
+    internal static async Task RecordAsync(UiSession ui, int sticker, string name, int seconds = 3)
     {
         ui.Show(AppPage.Sounds);
         var item = Item(ui, sticker);
@@ -423,9 +423,9 @@ public sealed class ResultsTests
         await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
     }
 
-    private static Button? Find(UiSession ui, string name) => ui.Visible<Button>().SingleOrDefault(b => b.Name == name);
+    internal static Button? Find(UiSession ui, string name) => ui.Visible<Button>().SingleOrDefault(b => b.Name == name);
 
-    private static Rect Place(UiSession ui, Visual control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(ui.Window)!.Value);
+    internal static Rect Place(UiSession ui, Visual control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(ui.Window)!.Value);
 
     /// <summary>A Full HD screen scaled to 200 %, and the smallest window there is.</summary>
     [AvaloniaTheory]
@@ -565,7 +565,7 @@ public sealed class ResultsTests
         Assert.Equal(before, Place(ui, frame));
     }
 
-    private static async Task BackUpAsync(UiSession ui, FakePen pen, string file, string title, byte[]? content = null)
+    internal static async Task BackUpAsync(UiSession ui, FakePen pen, string file, string title, byte[]? content = null)
     {
         var there = File.Exists(pen.PathOf(file)) ? File.ReadAllBytes(pen.PathOf(file)) : null;
         pen.WithFile(file, content ?? Bytes(file, 2_000 + file[^5]));
@@ -942,7 +942,7 @@ public sealed class ResultsTests
     }
 
     /// <summary>Nothing of it is cut off, neither its text.</summary>
-    private static void AssertWhole(UiSession ui, Control control)
+    internal static void AssertWhole(UiSession ui, Control control)
     {
         AssertReachable(ui, control);
         var needed = control.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
@@ -953,7 +953,7 @@ public sealed class ResultsTests
         Assert.True(shown.Clip.Inflate(1).Contains(whole), $"{control.Name} is at {whole}, but only {shown.Clip} can be seen");
     }
 
-    private static void AssertReachable(UiSession ui, Control button)
+    internal static void AssertReachable(UiSession ui, Control button)
     {
         var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), ui.Window)!.Value;
         var hit = ui.Window.InputHitTest(center) as Visual;
