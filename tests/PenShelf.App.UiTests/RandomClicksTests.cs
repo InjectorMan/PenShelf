@@ -382,7 +382,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
             for (object? panel = Overlay.Panel; panel is IRecordingPanel recording; panel = recording.Behind)
                 expected += panel switch
                 {
-                    SoundEditorViewModel editor => (editor.Prepared is null ? 0 : 1) + (editor.IsRecording && File.Exists(editor.Source) ? 1 : 0),
+                    SoundEditorViewModel editor => (editor.Prepared is null ? 0 : 1) + (editor.IsRecording && File.Exists(editor.Source) ? 1 : 0)
+                        + (editor is { IsSending: true, Target.Number: null } ? 1 : 0), // the song waits until the open question is answered
                     SoundRecorderViewModel { IsRecording: true } => 1,
                     _ => 0,
                 };

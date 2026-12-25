@@ -384,7 +384,11 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 _mayHaveChanged = false;
                 // One that has not even found its pen says nothing new about it.
                 if (isUnsure || job.Error != TransferError.PenGone)
+                {
                     _memory[job.Pen.Connection] = (BooksOf(mine), isUnsure ? TransferQueue.TouchedFiles(job).ToHashSet(StringComparer.OrdinalIgnoreCase) : []);
+                    // The other pen may have been connected before the transfer noticed that its own was gone.
+                    _isAmbiguous |= _pens.Any(p => p != mine && p.Mount is not null && IsLike(job.Pen.Connection, p));
+                }
                 Say($"   -> {Name(job)} on {mine.Name}{job.Pen.Connection}: {job.State} {job.Error}{(job.HasLostOld ? " LOST " + string.Join(" ", job.AllLost.Select(b => b.FileName)) : "")} {job.Exception?.Message}");
                 Count($"{job.Kind} {job.State}{(job.HasLostOld ? " with a loss" : "")}");
                 foreach (var pen in _pens)
