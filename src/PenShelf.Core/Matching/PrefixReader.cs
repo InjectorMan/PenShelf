@@ -37,7 +37,7 @@ public sealed class FilePrefixReader(ILogger? logger = null) : IPrefixReader
         {
             if (!Directory.Exists(Path.GetDirectoryName(path)))
                 throw new PenUnavailableException($"Could not read '{path}': {ex.Message}", ex);
-            _log.LogWarning(ex, "Could not read {File}", path);
+            _log.LogWarning(ex, "Could not read '{File}'", path);
             throw new IOException($"Could not read '{path}': {ex.Message}", ex);
         }
     }

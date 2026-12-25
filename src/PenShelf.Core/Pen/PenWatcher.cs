@@ -29,8 +29,8 @@ public sealed class PenWatcher(IDriveProvider drives, TimeSpan interval, ILogger
             var found = await Task.Run(() => PenDetector.Detect(drives)).ConfigureAwait(false);
             if (found.Select(p => p.Key).SequenceEqual(Current.Select(p => p.Key))) return;
             _log.LogInformation("Pens changed: {Pens}",
-                // The name of a renamed pen may be that of a child.
-                found.Count == 0 ? "none" : string.Join(", ", found.Select(p => p.Label == PenDetector.PenLabel ? p.Root : $"{p.Root} (renamed)")));
+                // The name of a renamed pen may be that of a child. The quotation marks tell where it ends, so that it can be hidden.
+                found.Count == 0 ? "none" : string.Join(", ", found.Select(p => p.Label == PenDetector.PenLabel ? $"'{p.Root}'" : $"'{p.Root}' (renamed)")));
             Current = found;
             PensChanged?.Invoke(this, found);
         }

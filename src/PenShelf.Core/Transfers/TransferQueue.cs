@@ -525,7 +525,7 @@ public sealed class TransferQueue : IAsyncDisposable
                     break;
             }
             job.State = TransferState.Done;
-            _log.LogInformation("{Kind} of {Title} on {Pen} done", job.Kind, NameForLog(job), job.Pen.Root);
+            _log.LogInformation("{Kind} of {Title} on '{Pen}' done", job.Kind, NameForLog(job), job.Pen.Root);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -546,7 +546,7 @@ public sealed class TransferQueue : IAsyncDisposable
             return;
         }
         job.State = TransferState.Canceled;
-        _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, NameForLog(job), job.Pen.Root);
+        _log.LogInformation("{Kind} of {Title} on '{Pen}' canceled", job.Kind, NameForLog(job), job.Pen.Root);
     }
 
     private void Failed(TransferJob job, Exception ex)
@@ -564,7 +564,7 @@ public sealed class TransferQueue : IAsyncDisposable
             _ => TransferError.Other,
         };
         job.State = TransferState.Failed;
-        _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
+        _log.LogError(ex, "{Kind} of {Title} on '{Pen}' failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
             job.Error);
     }
 

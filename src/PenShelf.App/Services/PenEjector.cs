@@ -43,11 +43,13 @@ public sealed class MacPenEjector(ILogger log) : IPenEjector
             var error = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             if (process.ExitCode == 0) return true;
-            log.LogWarning("Ejecting {Root} failed: {Output}", root, (await output + await error).Trim());
+            // It says why, but calls the pen by its name, and that may be the name of a child.
+            var why = (await output + await error).Trim().Replace(Path.GetFileName(root.TrimEnd('/')), "(pen)");
+            log.LogWarning("Ejecting '{Root}' failed: {Output}", root, why);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            log.LogWarning(ex, "Ejecting {Root} failed", root);
+            log.LogWarning(ex, "Ejecting '{Root}' failed", root);
         }
         return false;
     }

@@ -11,22 +11,36 @@ namespace PenShelf.App.Diagnostics;
 /// </summary>
 public static partial class PrivateNames
 {
-    private const string Sounds = @"\.(?<type>mp3|m4a|m4b|mp4|wav|aac|aiff?|caf|flac|wma|ogg|opus)\b";
+    private const string Sound = @"\.(?<type>mp3|m4a|m4b|mp4|wav|aac|aiff?|caf|flac|wma|ogg|opus)\b";
     private const string Hidden = "(hidden)";
 
-    /// <summary>A path up to its end, a name in quotation marks, or a single word.</summary>
-    [GeneratedRegex(@"((?:[a-z]:)?[\\/][^'""\r\n]*?|(?<=')[^'\r\n]+?|[^\s'""\\/]+)" + Sounds, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>Anything but the end of a name; an apostrophe inside a word is a part of it ("Don't worry").</summary>
+    private const string InName = @"(?:[^'""\r\n]|'(?=\w))";
+
+    /// <summary>
+    /// A disk with the original name of a pen, whatever number the system gave to it. The name has to end there: "ALBI ANEZKA"
+    /// is what somebody calls it.
+    /// </summary>
+    private const string NotAPen = @"(?!ALBI(?: ?\d+)?(?:$|[/'"",.)]))";
+
+    /// <summary>A name or a path in quotation marks, a path without them up to its end, or a single word.</summary>
+    [GeneratedRegex(@"(?:(?<=(?:^|[\s(:])['""])[^\r\n]*?" + Sound + @"(?=(?:\.\w+)?['""])|(?:[^\s'""\\/]+)?[\\/]" + InName + "*?" + Sound
+        + @"|[^\s'""\\/]+" + Sound + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex SoundFile();
 
-    /// <summary>The stickers have only numbers, and the files the app works with have no names at all.</summary>
-    [GeneratedRegex(@"(^|[\\/])(Rec\d{3}|(play-)?[0-9a-f]{32})\.\w+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A sticker on the pen has only a number, and the files the app works with have no names at all. Other recorders call
+    /// their files REC001, too, and those lie in a folder of the user.
+    /// </summary>
+    [GeneratedRegex(@"^((/Volumes/[^/]+|/(run/)?media/[^/]+/[^/]+|[a-z]:)?[\\/]?Rec[\\/]|)Rec\d{3}\.\w+$|(^|[\\/])(play-)?[0-9a-f]{32}\.\w+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WithoutName();
 
     /// <summary>Disks are mounted under their names; on Linux also in a folder of the user.</summary>
-    [GeneratedRegex(@"(?<=/Volumes/|/media/)(?!ALBI( ?\d+)?($|[/'"",.\s)]))[^/'""\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<=/Volumes/|/media/)" + NotAPen + @"(?:[^/'""\r\n]|'(?=\w))+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex DiskOrUser();
 
-    [GeneratedRegex(@"(?<=/media/\(hidden\)/)(?!ALBI( ?\d+)?($|[/'"",.\s)]))[^/'""\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<=/media/\(hidden\)/)" + NotAPen + @"(?:[^/'""\r\n]|'(?=\w))+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex DiskOfUser();
 
     public static string Hide(string text)
