@@ -101,6 +101,26 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task CoversMissedWhileOffline_ComeWithTheNextRefresh()
+    {
+        await using var first = await UiSession.StartAsync(nameof(CoversMissedWhileOffline_ComeWithTheNextRefresh));
+        await using var ui = await first.RestartAsync(configure: s =>
+        {
+            if (Directory.Exists(first.Paths.CoversDirectory)) Directory.Delete(first.Paths.CoversDirectory, recursive: true);
+            foreach (var url in new[] { Url, PolishUrl }.Concat(first.Catalog.Resources.Keys)) s.Unreachable[url] = true;
+        });
+        await ui.WaitUntil(() => ui.Host.Catalog.StatusText.Contains("offline"), "offline");
+        await ui.WaitUntil(() => first.Catalog.Books.All(b => ui.Server.Requests.Contains(b.CoverUrl!)), "covers asked for");
+        await ui.SettleAsync();
+        Assert.All(ui.CatalogRows(), r => Assert.Null(((BookItemViewModel)r.DataContext!).Cover));
+
+        ui.Server.Unreachable.Clear();
+        ui.PressKey(Key.F5, PhysicalKey.F5);
+
+        await ui.WaitUntil(() => ui.CatalogRows().All(r => ((BookItemViewModel)r.DataContext!).Cover is not null), "covers loaded");
+    }
+
+    [AvaloniaFact]
     public async Task Sidebar_SwitchesThePages_AndKeepsWhatWasTyped()
     {
         await using var ui = await UiSession.StartAsync(nameof(Sidebar_SwitchesThePages_AndKeepsWhatWasTyped));

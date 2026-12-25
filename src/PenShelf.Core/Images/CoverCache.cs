@@ -13,8 +13,21 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
     private readonly SemaphoreSlim _gate = new(maxConcurrency);
     private readonly ConcurrentDictionary<string, Task<string?>> _pending = new(StringComparer.Ordinal);
 
-    /// <summary>Returns the local path of the image, or null when it cannot be downloaded.</summary>
-    public Task<string?> GetAsync(string url) => _pending.GetOrAdd(url, LoadAsync);
+    /// <summary>Returns the local path of the image, or null when it cannot be downloaded; the next call tries it again.</summary>
+    public async Task<string?> GetAsync(string url)
+    {
+        var loading = _pending.GetOrAdd(url, LoadAsync);
+        string? path = null;
+        try
+        {
+            path = await loading;
+        }
+        finally
+        {
+            if (path is null) _pending.TryRemove(KeyValuePair.Create(url, loading));
+        }
+        return path;
+    }
 
     public string LocalPathFor(string url)
     {
@@ -44,7 +57,8 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
             File.Move(tmp, path, overwrite: true);
             return path;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
+                                       or UnauthorizedAccessException)
         {
             // A missing cover is not an error worth surfacing; the row shows a placeholder instead.
             _log.LogDebug(ex, "Cover {Url} could not be downloaded", url);

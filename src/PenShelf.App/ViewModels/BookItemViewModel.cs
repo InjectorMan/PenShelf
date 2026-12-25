@@ -51,6 +51,12 @@ public sealed partial class BookItemViewModel : ObservableObject, ILazyCover
         else Cover = null;
     }
 
+    /// <summary>The computer is online again: gets the cover that could not be downloaded before.</summary>
+    public void RetryCover()
+    {
+        if (_coverWanted && Cover is null && Book.CoverUrl is { } url) _ = LoadCoverAsync(url);
+    }
+
     [RelayCommand(CanExecute = nameof(CanOpenPage))]
     private Task OpenPageAsync() => _launcher.OpenAsync(Book.PageUrl);
 

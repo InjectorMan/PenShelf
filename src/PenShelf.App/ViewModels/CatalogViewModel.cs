@@ -256,12 +256,15 @@ public sealed partial class CatalogViewModel : ObservableObject
     {
         var result = await entry.Client.RefreshAsync();
         var changed = result.Catalog is not null && result.Catalog.GeneratedAt != entry.Catalog?.GeneratedAt;
+        var isBack = entry.Offline;
         entry.Catalog = result.Catalog ?? entry.Catalog;
         entry.Offline = result.Status is RefreshStatus.Offline or RefreshStatus.Failed;
         entry.Failed = entry.Catalog is null;
         // The user may have switched meanwhile; a late answer must not replace what is shown now.
         if (entry == _selected) ShowSelected();
         else if (changed) CatalogChanged?.Invoke(this, EventArgs.Empty);
+        if (isBack && !entry.Offline && entry == _selected)
+            foreach (var row in _all) row.RetryCover();
     }
 
     private bool CanRefresh() => !IsBusy;

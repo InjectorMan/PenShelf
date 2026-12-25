@@ -250,7 +250,12 @@ public sealed partial class PenFileViewModel : ObservableObject
     private async Task LoadCoverAsync(string url)
     {
         var bitmap = await CoverLoader.LoadAsync(_covers, url);
-        if (bitmap is null || url != _coverUrl) return;
+        if (url != _coverUrl) return;
+        if (bitmap is null)
+        {
+            _coverRequested = false; // offline perhaps: tried again when the row comes into view the next time
+            return;
+        }
         _cover = bitmap;
         OnPropertyChanged(nameof(Cover));
     }
