@@ -673,7 +673,7 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(old.Count + data.Count - (isNewAlready is null ? 0 : 1), store.List().Count); // also of everything that went away now
     }
 
-    /// <summary>The cable comes loose in the moment of "Undo". The second file can go back only because of the job of the first one.</summary>
+    /// <summary>The cable comes loose in the moment of "Undo".</summary>
     [Fact]
     public async Task UndoTriedAgain_BringsBackEverythingAsWell()
     {
@@ -687,13 +687,12 @@ public sealed class BackupTests : IDisposable
         queue.TakeEnded();
         queue.EndWithoutPen([]);
         Assert.True(queue.EnqueueUndo(update));
-        var failed = queue.TakeEnded();
-        Assert.Equal([TransferError.PenGone, TransferError.PenGone], failed.Select(j => j.Error));
+        var failed = Assert.Single(queue.TakeEnded());
+        Assert.Equal(TransferError.PenGone, failed.Error);
 
         queue.EndWithoutPen([_drive]);
-        var again = failed.Select(j => queue.EnqueueAgain(j, _drive)).ToList();
 
-        foreach (var job in again) Assert.Equal(TransferState.Done, (await Finished(job!)).State);
+        Assert.Equal(TransferState.Done, (await Finished(queue.EnqueueAgain(failed, _drive)!)).State);
         Assert.Equal(oldA, File.ReadAllBytes(Path.Combine(_pen, "a.bnl")));
         Assert.Equal(oldB, File.ReadAllBytes(Path.Combine(_pen, "b.bnl")));
     }

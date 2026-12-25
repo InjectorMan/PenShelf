@@ -112,6 +112,93 @@ public sealed class ResultsTests
         Assert.False(transfers.HasFailure);
     }
 
+    public enum Interruption { Canceled, Closed, Unplugged }
+
+    /// <summary>One of the two old files is back, and the other one is just being written; the real pen needs a minute for that.</summary>
+    [AvaloniaTheory]
+    [InlineData(Interruption.Canceled)]
+    [InlineData(Interruption.Closed)]
+    [InlineData(Interruption.Unplugged)]
+    public async Task AnUndoInterruptedInTheMiddle_LeavesThePenAsItWas_OrGoesOnLater(Interruption how)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(AnUndoInterruptedInTheMiddle_LeavesThePenAsItWas_OrGoesOnLater)}-{how}");
+        var older = Bytes("older zverolekar", 6_800);
+        var pen = ui.NewPen("pen").WithFile("Zverolekar.bnl", OldZverolekar).WithFile("zverolekar_2600.bnl", older)
+            .WithFile("neznama.bnl", Bytes("unknown", 1_234));
+        var before = FilesOn(pen);
+        string[] updated = ["neznama.bnl", "zverolekar_2600.bnl"];
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => transfers.CanUndo && ui.Host.Pen.IsIdle, "updated");
+        Assert.Equal(updated, FilesOn(pen));
+        var (writes, second) = (0, new TaskCompletionSource());
+        ui.Writer.Hold = _ => ++writes == 2 ? second.Task : Task.CompletedTask;
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await ui.WaitUntil(() => writes == 2, "in the middle");
+        await ui.SettleAsync();
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+
+        if (how == Interruption.Unplugged)
+        {
+            await ui.DisconnectAsync(pen);
+            await ui.WaitUntil(() => transfers.HasFailure, "failed");
+            Assert.Equal(ui.Catalog.Content(Zverolekar), File.ReadAllBytes(pen.PathOf("zverolekar_2600.bnl"))); // so nothing is missing
+            Assert.DoesNotContain("chybí", transfers.Failure);
+            ui.Writer.Hold = null;
+            await ui.ConnectAsync(pen);
+            await ui.WaitUntil(() => ui.Host.Pen.IsSettled, "read");
+            ui.Click(ui.ButtonWithText("Zkusit znovu"));
+            await ui.WaitUntil(() => !transfers.HasFailure && ui.Host.Pen.IsIdle, "done");
+            Assert.Equal(before, FilesOn(pen));
+            Assert.Equal(older, File.ReadAllBytes(pen.PathOf("zverolekar_2600.bnl")));
+            return;
+        }
+
+        if (how == Interruption.Canceled) ui.PressKey(Key.OemPeriod, PhysicalKey.Period, RawInputModifiers.Control);
+        else
+        {
+            Assert.False(ui.CloseWindow());
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => closed, "closed");
+        }
+        await ui.WaitUntil(() => ui.Host.Pen.IsIdle, "quiet");
+        Assert.False(transfers.HasFailure);
+        Assert.Equal(updated, FilesOn(pen));
+        Assert.Equal(ui.Catalog.Content(Zverolekar), File.ReadAllBytes(pen.PathOf("zverolekar_2600.bnl")));
+    }
+
+    /// <summary>The same book is on the pen under two names. There is one question, so there is one "Undo" as well.</summary>
+    [AvaloniaFact]
+    public async Task UndoOfADeletion_BringsBackEveryFileOfTheBook()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UndoOfADeletion_BringsBackEveryFileOfTheBook));
+        var content = ui.Catalog.Content(Zverolekar);
+        var pen = ui.NewPen("pen").WithFile("zverolekar_2600.bnl", content).WithFile("Zverolekar kopie.bnl", content).WithFile("neznama.bnl", Bytes("unknown", 1_234));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "V tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var results = new List<string?>();
+        transfers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(transfers.Message) && transfers.HasMessage) results.Add(transfers.Message);
+        };
+        var deletion = ui.Host.Pen.DeleteAsync(ui.Catalog.Book(Zverolekar)); // the bin on its card
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await deletion;
+        await ui.WaitUntil(() => transfers.CanUndo && ui.CatalogBadge(Zverolekar) == NotOnPen, "deleted");
+        Assert.Equal(["neznama.bnl"], FilesOn(pen));
+
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await WaitForMatchedPen(ui, Zverolekar, "V tužce");
+        Assert.Equal(["neznama.bnl", "Zverolekar kopie.bnl", "zverolekar_2600.bnl"], FilesOn(pen));
+        Assert.Equal(["Smazáno z tužky: " + Zverolekar, "Obnoveno do tužky: " + Zverolekar], results);
+    }
+
     [AvaloniaFact]
     public async Task UndoOfAReplacedRecording_BringsTheOldOneBack()
     {

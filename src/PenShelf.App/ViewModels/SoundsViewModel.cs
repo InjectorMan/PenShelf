@@ -260,9 +260,8 @@ public sealed partial class SoundsViewModel : ObservableObject
     {
         foreach (var (job, _, text) in transfers.Where(t => _pen.IsShown(t.Job.Pen)))
         {
-            if (PenViewModel.FileOf(job) is not { } path) continue;
-            var item = Stickers.Concat(Music).FirstOrDefault(i => string.Equals(PathOf(i), path, StringComparison.OrdinalIgnoreCase));
-            if (item is not null) item.BusyText = text;
+            var paths = TransferQueue.TouchedFiles(job).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in Stickers.Concat(Music).Where(i => paths.Contains(PathOf(i)))) item.BusyText = text;
         }
     }
 

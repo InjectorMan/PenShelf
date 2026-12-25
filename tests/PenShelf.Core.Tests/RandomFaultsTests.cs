@@ -10,9 +10,9 @@ using PenShelf.Core.Transfers;
 namespace PenShelf.Core.Tests;
 
 /// <summary>
-/// Random faults, cancellations, loose cables and other pens at every step of a transfer that replaces something. Whatever
-/// happens, what was on the pen is still there, or the job says that it is only among the backups. The attempt without any
-/// fault succeeds, and undoing it brings back exactly what was there.
+/// Random faults, cancellations, loose cables and other pens at every step of a transfer that replaces or deletes something, and of
+/// its "Undo". Whatever happens, what was on the pen is still there, or the job says that it is only among the backups. The attempt
+/// without any fault succeeds, and undoing it brings back exactly what was there.
 /// </summary>
 /// <remarks>More of it: FAULTS_ROUNDS=3000 FAULTS_FROM=1000 FAULTS_AT_ONCE=50 dotnet test … --filter RandomFaults</remarks>
 public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
@@ -27,7 +27,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
     private static int Setting(string name, int otherwise) =>
         int.TryParse(Environment.GetEnvironmentVariable(name), out var value) ? value : otherwise;
 
-    private enum Kind { Book, BookWithTwoFiles, Restore, RestoreInsteadOfAnotherName, Sound }
+    private enum Kind { Book, BookWithTwoFiles, Restore, RestoreInsteadOfAnotherName, Sound, Delete }
 
     [Fact]
     public async Task NothingDisappears_WithoutAWord()
@@ -57,7 +57,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
 
         public Round(int seed, string dir)
         {
-            (_random, _kind, _dir, _pen) = (new Random(seed), (Kind)(seed % 5), dir, Path.Combine(dir, "pen"));
+            (_random, _kind, _dir, _pen) = (new Random(seed), (Kind)(seed % 6), dir, Path.Combine(dir, "pen"));
             _log.Add($"{_kind}, seed {seed}");
             Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
             _stranger = Data(500);
@@ -66,11 +66,12 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
                 Kind.Sound => [Song],
                 Kind.Book => [_random.Next(3) == 0 ? "nova.bnl" : "a.bnl"],
                 Kind.BookWithTwoFiles => ["a.bnl", _random.Next(3) == 0 ? "nova.bnl" : "b.bnl"],
+                Kind.Delete => [],
                 _ => ["a.bnl"],
             };
             foreach (var name in names) _new[name] = Data(_random.Next(1000, 6000));
             _old[_kind switch { Kind.Sound => Song, Kind.RestoreInsteadOfAnotherName => "novejsi.bnl", _ => "a.bnl" }] = Data(_random.Next(1000, 6000));
-            if (_kind is Kind.Book or Kind.BookWithTwoFiles)
+            if (_kind is Kind.Book or Kind.BookWithTwoFiles or Kind.Delete)
                 foreach (var name in new[] { "b.bnl", "starsi.bnl" })
                     if (_random.Next(2) == 0) _old[name] = Data(_random.Next(1000, 6000));
             foreach (var (name, data) in _old) File.WriteAllBytes(Path.Combine(_pen, name), data);
@@ -85,6 +86,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
             _downloader = new Downloader(Path.Combine(dir, "downloads"), _new);
             _store = new BackupStore(new AppPaths(Path.Combine(dir, "app")), freeSpace: _ => long.MaxValue);
             _queue = new TransferQueue(_downloader, _writer, _store);
+            _queue.JobChanged += (_, job) => _ordered = job;
             _drive = new PenDrive(_pen, "ALBI", 1000, 1000) { Connection = 1 };
         }
 
@@ -100,8 +102,10 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         // ---- faults ----
 
         private bool _isUnplugged, _isReplaced, _isCalm;
+        /// <summary>Something could not be deleted.</summary>
+        private bool _isStuck;
         private Dictionary<string, string> _otherPen = [];
-        private TransferJob? _job;
+        private TransferJob? _job, _ordered;
 
         private string Away => _pen + "-away";
 
@@ -113,6 +117,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
             if (_isCalm || _isReplaced || _random.NextDouble() >= 0.12) return;
             var fault = _random.Next(5);
             _log.Add($"   {(fault switch { 0 => "fault", 1 => "denied", 2 => "canceled", 3 => "unplugged", _ => "another pen" })} at {where}");
+            _isStuck |= fault < 2 && where.StartsWith("deleting", StringComparison.Ordinal);
             switch (fault)
             {
                 case 0: throw new IOException("fault at " + where);
@@ -155,40 +160,44 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
 
         public async Task RunAsync(ConcurrentQueue<string> ends)
         {
-            var original = Content();
+            var before = Content();
+            var wanted = before.Where(f => !_old.ContainsKey(f.Key)).Concat(_new.Select(n => KeyValuePair.Create(n.Key, Sha(n.Value)))).ToDictionary();
+            var source = await SourceAsync();
+            await GoThroughAsync(() => Order(source), before, wanted, ends);
+            var done = _job!;
+            if (done.CanUndo != source is null) Fail("only a restored backup has no \"Undo\"");
+            if (done.CanUndo)
+            {
+                _log.Add("undo");
+                await GoThroughAsync(() => _queue.EnqueueUndo(done) ? _ordered : null, wanted, before, ends);
+            }
+            PlugIn();
+            await _queue.DisposeAsync();
+            Directory.Delete(_dir, recursive: true);
+        }
+
+        /// <summary>One attempt after another until it succeeds; the last one has no faults.</summary>
+        private async Task GoThroughAsync(Func<TransferJob?> order, Dictionary<string, string> before, Dictionary<string, string> wanted, ConcurrentQueue<string> ends)
+        {
+            _job = null;
             for (var attempt = 1; ; attempt++)
             {
                 PlugIn();
-                _isCalm = attempt == 4;
+                (_isCalm, _isStuck) = (attempt == 4, false);
                 _downloader.IsOffline = !_isCalm && _random.Next(8) == 0;
                 if (!_isCalm && _random.Next(8) == 0) Unplug(); // it was ordered again too early
                 var cancelsAtOnce = !_isCalm && _random.Next(8) == 0;
                 _log.Add($"attempt {attempt}: {string.Join(" ", Content().Keys.Order())}{(_isUnplugged ? ", unplugged" : "")}"
                     + $"{(_downloader.IsOffline ? ", offline" : "")}{(cancelsAtOnce ? ", canceled at once" : "")}");
-                _job = _job is null ? Order(await SourceAsync()) : _queue.EnqueueAgain(_job, _drive);
+                _job = _job is null ? order() : _queue.EnqueueAgain(_job, _drive);
+                if (_job is null) Fail("it could not be ordered");
                 if (cancelsAtOnce) _job!.Cancel();
                 await EndAsync(_job!);
                 ends.Enqueue($"{_kind} {_job!.State}{(_job.HasLostOld ? " with a loss" : "")}");
-                Check(_job, hasLooked: !cancelsAtOnce);
+                Check(_job, !cancelsAtOnce, before, wanted);
                 if (_job.State == TransferState.Done) break;
-                if (_isCalm) Fail("the attempt without any fault did not succeed");
+                if (_isCalm) Fail($"the attempt without any fault did not succeed: {_job.Exception}");
             }
-
-            if (_job.CanUndo)
-            {
-                PlugIn();
-                _isCalm = true;
-                if (!_queue.EnqueueUndo(_job)) Fail("undoing was refused");
-                foreach (var undo in _queue.Pending)
-                {
-                    await EndAsync(undo);
-                    if (undo.State != TransferState.Done) Fail($"undoing has failed: {undo.Exception}");
-                }
-                if (!Content().OrderBy(f => f.Key).SequenceEqual(original.OrderBy(f => f.Key))) Fail($"undoing left {string.Join(" ", Content().Keys)}");
-            }
-            PlugIn();
-            await _queue.DisposeAsync();
-            Directory.Delete(_dir, recursive: true);
         }
 
         private async Task<BackupEntry?> SourceAsync()
@@ -203,6 +212,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         private TransferJob? Order(BackupEntry? source)
         {
             var replaces = _old.Select(o => new PenFileRef(o.Key, "K", o.Value.Length)).ToList();
+            if (_kind == Kind.Delete) return _queue.EnqueueDelete(_drive, replaces);
             if (source is not null) return _queue.EnqueueRestore(_drive, source, replaces);
             if (_kind == Kind.Sound)
             {
@@ -237,29 +247,36 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
         private bool IsAmong(IEnumerable<BackupEntry> backups, string name, string sha) =>
             backups.Any(b => b.FileName == name && File.Exists(_store.PathOf(b)) && Sha(File.ReadAllBytes(_store.PathOf(b))) == sha);
 
+        private static bool IsSame(Dictionary<string, string> a, Dictionary<string, string> b) => a.OrderBy(f => f.Key).SequenceEqual(b.OrderBy(f => f.Key));
+
         /// <param name="hasLooked">The job has got to the pen, or at least could have.</param>
-        private void Check(TransferJob job, bool hasLooked)
+        /// <param name="before">What was on the pen before the first attempt.</param>
+        /// <param name="wanted">What is to be there in the end.</param>
+        private void Check(TransferJob job, bool hasLooked, Dictionary<string, string> before, Dictionary<string, string> wanted)
         {
             var now = Content();
             if (now.GetValueOrDefault(Stranger) != Sha(_stranger)) Fail("a file of somebody else has changed");
-            if (_isReplaced && !Snapshot(_pen).OrderBy(f => f.Key).SequenceEqual(_otherPen.OrderBy(f => f.Key))) Fail("another pen was changed");
+            if (_isReplaced && !IsSame(Snapshot(_pen), _otherPen)) Fail("another pen was changed");
             if (!_isUnplugged && hasLooked && Directory.GetFiles(_pen, "*.part", SearchOption.AllDirectories).Length > 0) Fail("something unfinished was left");
 
             if (job.Backups.DistinctBy(b => b.FileName).Count() < job.Backups.Count) Fail("the same file is among the backups of the job twice");
             var isDone = job.State == TransferState.Done;
-            foreach (var (name, data) in _old)
+            if (isDone && !IsSame(now, wanted)) Fail("it is done, but there is something else on the pen");
+            foreach (var (name, sha) in before)
             {
-                if (now.GetValueOrDefault(name) == Sha(data)) continue;
-                if (!isDone && !job.HasLostOld) Fail($"{name} is not on the pen, and nobody says so");
-                if (!IsAmong(isDone ? job.Backups : _store.List(), name, Sha(data))) Fail($"{name} is nowhere");
+                if (now.GetValueOrDefault(name) == sha) continue;
+                // The user wanted to have it deleted, and only sees that it is not done.
+                if (!isDone && !job.HasLostOld && job.Kind != TransferKind.Delete) Fail($"{name} is not on the pen, and nobody says so");
+                if (!IsAmong(isDone ? job.Backups : _store.List(), name, sha)) Fail($"{name} is nowhere");
             }
-            foreach (var (name, data) in _new)
-                if (isDone && now.GetValueOrDefault(name) != Sha(data)) Fail($"{name} is not on the pen although it is done");
 
             // One that has not got to the pen only repeats what the attempt before it had to say.
-            if (job is { HasLostOld: true, HasChangedPen: true } && !_isUnplugged && _old.All(o => now.GetValueOrDefault(o.Key) == Sha(o.Value)))
+            if (job is { HasLostOld: true, HasChangedPen: true } && !_isUnplugged && before.All(o => now.GetValueOrDefault(o.Key) == o.Value))
                 Fail("nothing is lost, and yet it says so");
-            if (!isDone && !job.HasLostOld && now.Count != _old.Count + 1) Fail("something new was left, although it is not done");
+            if (isDone || job.HasLostOld || job.Kind == TransferKind.Delete) return;
+            // A part of what is new can only stay when nobody could take it away; the next attempt has to.
+            if (_isUnplugged || _isStuck || !job.HasChangedPen ? now.Any(f => !before.Contains(f) && !wanted.Contains(f)) : !IsSame(now, before))
+                Fail("something new was left, although it is not done");
         }
 
         private void Fail(string what) => throw new InvalidOperationException($"{what}\n{string.Join("\n", _log)}");

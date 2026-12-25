@@ -17,9 +17,11 @@ public sealed class NameConflictException(string fileName)
 }
 
 /// <summary>The file on the pen is not the one the user decided about; it is left alone.</summary>
-public sealed class FileChangedException(string fileName) : IOException($"'{fileName}' on the pen is not the same file any more.")
+/// <param name="size">What was found there instead.</param>
+public sealed class FileChangedException(string fileName, long size) : IOException($"'{fileName}' on the pen is not the same file any more.")
 {
     public string FileName { get; } = fileName;
+    public long Size { get; } = size;
 }
 
 /// <summary>Downloaded, written or backed up data is not what it should be.</summary>

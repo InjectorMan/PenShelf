@@ -115,10 +115,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     /// <summary>Files a transfer is going to change, or has changed since the pen was read.</summary>
     public IReadOnlySet<string> BusyFiles =>
-        PendingHere().Select(FileOf).OfType<string>().Concat(_changedFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The one file the job is about; an upload is about a book.</summary>
-    internal static string? FileOf(TransferJob job) => job.Sound?.PenPath ?? job.Target?.FileName ?? job.NewFileName ?? job.Source?.FileName;
+        PendingHere().SelectMany(TransferQueue.TouchedFiles).Concat(_changedFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What the user calls a sound; the names of the songs are not on the pen.</summary>
     internal Func<Core.Sounds.PenSound, string>? TitleOfSound { get; set; }
@@ -160,7 +157,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var files = rows.Select(f => f.File).ToList();
         if (!await ConfirmDeleteAsync(book.Title, book, rows)) return;
         if (!IsShown(pen)) return; // switched or unplugged while the dialog was open
-        foreach (var file in files) _transfers.EnqueueDelete(pen, new PenFileRef(file.Name, book.Title, file.Size), file.Size);
+        _transfers.EnqueueDelete(pen, files.Select(f => new PenFileRef(f.Name, book.Title, f.Size)).ToList());
     }
 
     /// <summary>Asks before the files are deleted, and names the other books that would be gone with them.</summary>
@@ -191,9 +188,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private IReadOnlyCollection<string> BookKeysOf(TransferJob job) => job switch
     {
         { Book: { } book } => _bookKeysByContent[PenCatalogMatcher.ContentKey(book)].Append(book.Key).ToHashSet(StringComparer.Ordinal),
-        { Target: { } target } => FileNamed(target.FileName)?.CurrentBookKeys ?? [],
-        _ => [],
+        _ => RowsOf(job).SelectMany(f => f.CurrentBookKeys).ToHashSet(StringComparer.Ordinal),
     };
+
+    /// <summary>Those that the job deletes.</summary>
+    private HashSet<PenFileViewModel> RowsOf(TransferJob job) => job.Targets.Select(t => FileNamed(t.FileName)).OfType<PenFileViewModel>().ToHashSet();
 
     private PenFileViewModel? FileNamed(string name) =>
         _allFiles.FirstOrDefault(f => string.Equals(f.File.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -202,8 +201,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     {
         var pending = PendingHere().ToList();
         _comingBookKeys = pending.Where(j => j.Book is not null).SelectMany(BookKeysOf).ToHashSet(StringComparer.Ordinal);
-        var removed = pending.Where(j => j.Target is not null)
-            .Select(j => FileNamed(j.Target!.FileName)).OfType<PenFileViewModel>().ToHashSet();
+        var removed = pending.SelectMany(RowsOf).ToHashSet();
         _removingBookKeys = removed.SelectMany(f => f.CurrentBookKeys)
             .Where(key => FilesOf(key).All(removed.Contains)).ToHashSet(StringComparer.Ordinal);
     }
@@ -236,7 +234,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// also while the pen is being read again after a transfer: the buttons must not go off under the mouse each time.
     /// </summary>
     public bool CanRestoreNow(BackupEntry backup) =>
-        SelectedPen is { } pen && HasContent && !BusyFiles.Contains(backup.FileName) && !_transfers.IsFilePending(backup.FileName, pen);
+        SelectedPen is not null && HasContent && !BusyFiles.Contains(backup.FileName);
 
     /// <summary>
     /// Writes the backup to the pen. What is on that sticker now, or another version of the book, makes way for it and gets a
@@ -335,9 +333,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             _currentBookKeys.UnionWith(BookKeysOf(job));
             _olderBookKeys.ExceptWith(BookKeysOf(job));
         }
-        if (shownPen && job is { State: TransferState.Done, Target: { } target } && FileNamed(target.FileName) is { } gone)
-            foreach (var key in gone.CurrentBookKeys)
-                if (FilesOf(key).All(f => f == gone)) _currentBookKeys.Remove(key);
+        if (shownPen && job is { State: TransferState.Done, Kind: TransferKind.Delete })
+        {
+            var gone = RowsOf(job);
+            _currentBookKeys.ExceptWith(BookKeysOf(job).Where(key => FilesOf(key).All(gone.Contains)));
+        }
         var reads = shownPen && job is { IsFinished: true, HasChangedPen: true };
         if (reads) _changedFiles.UnionWith(TransferQueue.TouchedFiles(job));
         RaiseChanged();
@@ -385,8 +385,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             var its = shown.Find(t => t.Job switch
             {
                 { Book: { } book } => row.OlderBook?.Key == book.Key,
-                { Target: { } target } => string.Equals(row.File.Name, target.FileName, StringComparison.OrdinalIgnoreCase),
-                _ => false,
+                _ => t.Job.Targets.Any(f => string.Equals(row.File.Name, f.FileName, StringComparison.OrdinalIgnoreCase)),
             });
             row.ShowProgress(its?.Text, its?.Percent ?? 0);
         }
