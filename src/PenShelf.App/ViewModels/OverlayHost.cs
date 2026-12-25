@@ -11,7 +11,11 @@ public interface IRecordingPanel
     bool HasUnsavedRecording { get; }
 
     /// <summary>The panel that comes back when this one is closed.</summary>
-    ObservableObject? Behind => null;
+    ObservableObject? Behind { get; }
+
+    /// <summary>A recording in this panel, or in one behind it.</summary>
+    static bool IsAnyUnsaved(ObservableObject? panel) =>
+        panel is IRecordingPanel recording && (recording.HasUnsavedRecording || IsAnyUnsaved(recording.Behind));
 }
 
 /// <summary>A panel with texts it composes itself. On a Mac the language can be switched in the menu bar while it is open.</summary>
@@ -45,12 +49,13 @@ public sealed partial class OverlayHost : ObservableObject
     /// <summary>The user wants to close the panel; asks first when that would throw away a recording.</summary>
     public async Task LeavePanelAsync()
     {
-        var panel = Panel;
-        if (panel is IRecordingPanel { HasUnsavedRecording: true }
+        if (Panel is IRecordingPanel { HasUnsavedRecording: true }
             && !await ConfirmAsync(Loc.Get("RecordingLeaveTitle"), Loc.Get("RecordingLeaveText"),
                 Loc.Get("RecordingLeaveConfirm"), destructive: true))
             return;
-        if (Panel == panel) Panel = (panel as IRecordingPanel)?.Behind; // not another one that came meanwhile
+        // Not necessarily the panel from before the question: the recording may have ended by itself meanwhile, and then it is
+        // in the panel that came after it.
+        Panel = (Panel as IRecordingPanel)?.Behind;
     }
 
     /// <summary>Asks a yes/no question; completes with false when the user cancels or presses Esc.</summary>

@@ -33,8 +33,15 @@ public sealed class FakeSoundTools : ISoundTools
         await File.WriteAllBytesAsync(wav, Tone(TimeSpan.FromSeconds(4), 0.02), ct);
     }
 
-    public Task EncodeMp3Async(string wav, string mp3, CancellationToken ct) =>
-        FailsToEncode ? throw new SoundException("broken") : File.WriteAllTextAsync(mp3, "encoded mp3", ct);
+    /// <summary>Making of an MP3 takes until this completes.</summary>
+    public Task Encoding { get; set; } = Task.CompletedTask;
+
+    public async Task EncodeMp3Async(string wav, string mp3, CancellationToken ct)
+    {
+        if (FailsToEncode) throw new SoundException("broken");
+        await Encoding.WaitAsync(ct);
+        await File.WriteAllTextAsync(mp3, "encoded mp3", ct);
+    }
 
     public async Task PlayAsync(string file, CancellationToken ct)
     {

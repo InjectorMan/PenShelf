@@ -59,6 +59,8 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     private readonly string? _warningKey;
     /// <summary>The list of the places is being replaced, so a change of the target is not a choice of the user.</summary>
     private bool _isRefreshing;
+    /// <summary>The last place that was chosen. The pen may be away for a while, or something may be happening to the place.</summary>
+    private SoundTarget? _wanted;
 
     /// <param name="isTargetChosen">See <see cref="IsTargetChosen"/>.</param>
     /// <param name="warningKey">Text about something that went wrong with the recording, which may still be of use.</param>
@@ -85,6 +87,16 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     /// <summary>Recorded here, so the source is a temporary file without a name.</summary>
     public bool IsRecording { get; }
     public bool HasUnsavedRecording => IsRecording;
+
+    /// <summary>The recording this one was made instead of. It is kept until it is clear that the new one is better.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeptNote), nameof(HasKeptNote))]
+    public partial ObservableObject? Behind { get; internal set; }
+
+    /// <summary>Something is wrong with the new recording: says that the one before it is still here.</summary>
+    public string? KeptNote => Behind is not null && (HasWarning || IsUnreadable) ? Loc.Get("RecordingFirstKept") : null;
+    public bool HasKeptNote => KeptNote is not null;
+
     public string? Warning => _warningKey is { } key ? Loc.Format(key, (int)SoundRecorderViewModel.Longest.TotalMinutes) : null;
     public bool HasWarning => _warningKey is not null;
     public bool IsMp3 => Path.GetExtension(Source).Equals(".mp3", StringComparison.OrdinalIgnoreCase);
@@ -122,6 +134,8 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
         _isRefreshing = true;
         Targets = targets; // the picker forgets the choice with that
         Target = target is null ? null : targets.FirstOrDefault(t => t.Number == target.Number);
+        // Only when there is the same sound as before, or still none.
+        if (IsTargetChosen) Target ??= targets.FirstOrDefault(t => t == _wanted);
         if (!IsTargetChosen && Target is null or { Replaced: not null }) Target = _owner.FirstFree(targets);
         _isRefreshing = false;
     }
@@ -137,7 +151,9 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     partial void OnTargetChanged(SoundTarget? value)
     {
         HasTargetError = false;
-        if (!_isRefreshing) IsTargetChosen = true;
+        if (_isRefreshing) return;
+        IsTargetChosen = true;
+        _wanted = value;
     }
 
     /// <summary>The sound as it will be on a sticker; null until it is ready.</summary>
@@ -148,7 +164,7 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
 
     /// <summary>The file cannot be read or converted.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPreparing), nameof(Problem), nameof(HasProblem), nameof(Info), nameof(CanPrepareAgain))]
+    [NotifyPropertyChangedFor(nameof(IsPreparing), nameof(Problem), nameof(HasProblem), nameof(Info), nameof(CanPrepareAgain), nameof(KeptNote), nameof(HasKeptNote))]
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
     public partial bool IsUnreadable { get; internal set; }
 
@@ -165,6 +181,14 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     [NotifyPropertyChangedFor(nameof(IsPreparing), nameof(Info))]
     [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
     public partial bool IsFinishing { get; internal set; }
+
+    /// <summary>The sound is on its way to the queue with the name and the place it has now.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    [NotifyCanExecuteChangedFor(nameof(UploadCommand))]
+    public partial bool IsSending { get; internal set; }
+
+    public bool CanEdit => !IsSending;
 
     public bool IsPreparing => (Prepared is null || IsFinishing) && !IsUnreadable;
 
@@ -191,7 +215,8 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
         ?? (IsRecording ? null : _owner.MediaProblem) // a recording needs nothing from the system
         ?? (IsUnreadable ? Loc.Get("SoundUnreadable") : null)
         ?? (Target is { Number: null } && !IsMp3 && !_owner.CanMakeMp3 ? _owner.MediaProblem ?? Loc.Get("SoundNoEncoder") : null)
-        ?? (_owner.HasPen ? null : Loc.Get("SoundWaitsForPen"));
+        ?? (_owner.HasPen ? null : Loc.Get("SoundWaitsForPen"))
+        ?? (Target is null ? Loc.Get("SoundNoTarget") : null);
 
     public string? Problem => Obstacle ?? (HasTargetError ? Loc.Get("SoundNotMade") : null);
     public bool HasProblem => Problem is not null;
@@ -209,7 +234,7 @@ public sealed partial class SoundEditorViewModel : ObservableObject, IRecordingP
     [RelayCommand(CanExecute = nameof(CanUpload))]
     private Task UploadAsync() => _owner.UploadAsync(this);
 
-    private bool CanUpload() => Prepared is not null && !IsFinishing && Target is not null && Obstacle is null;
+    private bool CanUpload() => Prepared is not null && !IsSending && Target is not null && Obstacle is null;
 
     [RelayCommand]
     private Task PrepareAgainAsync() => _owner.PrepareAgainAsync(this);

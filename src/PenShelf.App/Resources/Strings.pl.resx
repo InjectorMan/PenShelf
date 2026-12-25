@@ -254,6 +254,8 @@
   <data name="SoundInterrupted" xml:space="preserve"><value>Mikrofon przestał nagrywać. Posłuchaj, czy wszystko się nagrało.</value></data>
   <data name="SoundTooLong" xml:space="preserve"><value>Nagrywanie zakończyło się samo po {0} minutach. Posłuchaj, czy wszystko się nagrało.</value></data>
   <data name="RecordingNotPrepared" xml:space="preserve"><value>Nie udało się przetworzyć nagrania, ale nie przepadło. Zwolnij miejsce na dysku komputera i spróbuj ponownie.</value></data>
+  <data name="RecordingFirstKept" xml:space="preserve"><value>Poprzednie nagranie zostało zachowane, wrócisz do niego przyciskiem Anuluj.</value></data>
+  <data name="SoundNoTarget" xml:space="preserve"><value>Wybierz miejsce dla dźwięku.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Odrzucić nagranie?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>Nie ma go jeszcze w piórze i nie da się go odzyskać.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Odrzucić nagrania ({0})?</value></data>

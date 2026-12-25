@@ -176,7 +176,10 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         }
     }
 
-    private bool CanPick() => !IsRecording;
+    private bool CanPick() => !IsRecording && OffersFile;
+
+    /// <summary>"Record again" is about a recording; that one would have to make way for the file.</summary>
+    public bool OffersFile => Behind is null;
 
     [RelayCommand]
     private void OpenSettings() => _microphone.OpenSettings();

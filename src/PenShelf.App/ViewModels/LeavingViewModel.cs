@@ -19,7 +19,7 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
 
     /// <summary>A recording is not on the pen yet and exists nowhere else.</summary>
     public bool HasUnsavedRecording =>
-        overlay.Panel is IRecordingPanel { HasUnsavedRecording: true } or IRecordingPanel { Behind: IRecordingPanel { HasUnsavedRecording: true } }
+        IRecordingPanel.IsAnyUnsaved(overlay.Panel)
         || failed.All.Concat(transfers.Pending).Any(j => j.Sound is { IsOnlyCopy: true });
 
     /// <summary>Nothing would be lost, so there is nothing to ask about.</summary>

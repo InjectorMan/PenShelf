@@ -254,6 +254,8 @@
   <data name="SoundInterrupted" xml:space="preserve"><value>The microphone stopped recording. Play the recording to check that all of it is there.</value></data>
   <data name="SoundTooLong" xml:space="preserve"><value>The recording ended by itself after {0} minutes. Play it to check that all of it is there.</value></data>
   <data name="RecordingNotPrepared" xml:space="preserve"><value>The recording could not be processed, but it is not lost. Make some room on the disk of this computer and try again.</value></data>
+  <data name="RecordingFirstKept" xml:space="preserve"><value>The previous recording is still here; Cancel takes you back to it.</value></data>
+  <data name="SoundNoTarget" xml:space="preserve"><value>Choose where the sound should go.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Throw the recording away?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>It is not on the pen yet and cannot be brought back.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Throw the recordings away ({0})?</value></data>

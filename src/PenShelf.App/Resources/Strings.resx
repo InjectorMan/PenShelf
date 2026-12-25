@@ -254,6 +254,8 @@
   <data name="SoundInterrupted" xml:space="preserve"><value>Mikrofon přestal nahrávat. Poslechněte si, jestli je tam všechno.</value></data>
   <data name="SoundTooLong" xml:space="preserve"><value>Nahrávání po {0} minutách samo skončilo. Poslechněte si, jestli je tam všechno.</value></data>
   <data name="RecordingNotPrepared" xml:space="preserve"><value>Nahrávku se nepodařilo zpracovat, ale neztratila se. Uvolněte místo na disku počítače a zkuste to znovu.</value></data>
+  <data name="RecordingFirstKept" xml:space="preserve"><value>Předchozí nahrávka zůstala, vrátíte se k ní tlačítkem Zrušit.</value></data>
+  <data name="SoundNoTarget" xml:space="preserve"><value>Vyberte, kam se má zvuk uložit.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Zahodit nahrávku?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>Ještě není v tužce a nepůjde vrátit.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Zahodit nahrávky ({0})?</value></data>
