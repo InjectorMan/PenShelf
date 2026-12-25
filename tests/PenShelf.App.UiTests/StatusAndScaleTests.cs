@@ -101,6 +101,24 @@ public sealed class StatusAndScaleTests
         Assert.Equal(1.1, vm.Zoom);
     }
 
+    [AvaloniaFact]
+    public async Task ThePickedZoom_IsKeptAfterARestart_AndUntilThenItFollowsTheSystem()
+    {
+        await using var first = await UiSession.StartAsync(nameof(ThePickedZoom_IsKeptAfterARestart_AndUntilThenItFollowsTheSystem));
+        Assert.Equal(1.0, Scale(first));
+
+        await using var larger = await first.RestartAsync(textScale: 1.6); // the text got larger in the system meanwhile
+        Assert.Equal(1.5, Scale(larger));
+        larger.PressKey(Key.OemPlus, PhysicalKey.Equal, RawInputModifiers.Control);
+
+        await using var picked = await larger.RestartAsync(textScale: 1.6);
+        Assert.Equal(1.75, Scale(picked));
+        picked.PressKey(Key.OemMinus, PhysicalKey.Minus, RawInputModifiers.Control); // back to what the system says
+
+        await using var last = await picked.RestartAsync();
+        Assert.Equal(1.0, Scale(last));
+    }
+
     [AvaloniaTheory]
     [InlineData(1.5, "cs")]
     [InlineData(2.0, "cs")]

@@ -41,13 +41,14 @@ public sealed class UserSettingsTests : IDisposable
     }
 
     [Fact]
-    public void LanguageAndCatalog_AreSavedIndependently()
+    public void TheChoices_AreSavedIndependently()
     {
         var store = new UserSettingsStore(_paths);
         store.Save(store.Load() with { Catalog = "pl" });
         store.Save(store.Load() with { Language = "en-US" });
+        store.Save(store.Load() with { Zoom = 1.5 });
 
-        Assert.Equal(new UserSettings("en-US", "pl"), store.Load());
+        Assert.Equal(new UserSettings("en-US", "pl", 1.5), store.Load());
     }
 
     [Theory]

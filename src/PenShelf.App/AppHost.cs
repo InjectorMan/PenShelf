@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
 using PenShelf.App.Services;
+using PenShelf.App.Theming;
 using PenShelf.App.ViewModels;
 using PenShelf.Core;
 using PenShelf.Core.Backups;
@@ -40,10 +41,14 @@ public sealed record AppHostOptions(
             : OperatingSystem.IsMacOS() ? new MacSoundRecorder() : null,
         Ejector = OperatingSystem.IsWindows() ? new WindowsPenEjector(AppLog.For("Eject"))
             : OperatingSystem.IsMacOS() ? new MacPenEjector(AppLog.For("Eject")) : null,
+        TextScale = SystemTextScale.Read(),
     };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>Text size set in the system, 1 is 100 %.</summary>
+    public double TextScale { get; init; } = 1;
 
     /// <summary>Writes to the pen; tests make it wait or fail.</summary>
     public IPenFileWriter Writer { get; init; } = new PenWriter();
@@ -135,7 +140,7 @@ public sealed class AppHost : IAsyncDisposable
         };
         var picker = Catalog.Picker = new CatalogPickerViewModel(Catalog, settings);
         MainViewModel = new MainWindowViewModel(Catalog, Pen, transferBar, overlay, language, picker, update, ShowAbout,
-            Sounds);
+            Sounds, settings, options.TextScale);
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();

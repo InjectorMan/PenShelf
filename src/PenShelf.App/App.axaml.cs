@@ -28,7 +28,6 @@ public partial class App : Application
             CrashHandler.InstallUiHandler(desktop);
             var host = AppHost.Create(AppHostOptions.Production() with { Exit = () => desktop.Shutdown() },
                 ()  => desktop.MainWindow);
-            host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
             window.FitToScreen();
             desktop.MainWindow = window;

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PenShelf.Core.Settings;
 
 namespace PenShelf.App.ViewModels;
 
@@ -11,10 +12,11 @@ public enum AppPage
     Sounds,
 }
 
+/// <param name="textScale">Text size set in the system, 1 is 100 %; the window starts with it until the user zooms.</param>
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
     LanguageViewModel language, CatalogPickerViewModel catalogPicker, UpdateViewModel update, Action showAbout,
-    SoundsViewModel? sounds = null)
+    SoundsViewModel? sounds, UserSettingsStore settings, double textScale)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
@@ -100,24 +102,31 @@ public sealed partial class MainWindowViewModel(
     /// <summary>Scale of the whole window content; 1 is 100 %.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ZoomInCommand), nameof(ZoomOutCommand))]
-    public partial double Zoom { get; set; } = 1.0;
+    public partial double Zoom { get; set; } = SnapZoom(settings.Load().Zoom ?? textScale);
+
+    /// <summary>Remembers the choice; the size of the system is not one, so that the window follows it when it changes.</summary>
+    private void PickZoom(double zoom)
+    {
+        Zoom = zoom;
+        settings.Save(settings.Load() with { Zoom = zoom == SnapZoom(textScale) ? null : zoom });
+    }
 
     /// <summary>The nearest zoom step at or below <paramref name="scale"/>, e.g. for the system text size.</summary>
     public static double SnapZoom(double scale) =>
         ZoomSteps.LastOrDefault(z => z <= scale + 0.001, ZoomSteps[0]);
 
     [RelayCommand(CanExecute = nameof(CanZoomIn))]
-    private void ZoomIn() => Zoom = ZoomSteps.First(z => z > Zoom + 0.001);
+    private void ZoomIn() => PickZoom(ZoomSteps.First(z => z > Zoom + 0.001));
 
     private bool CanZoomIn() => Zoom < ZoomSteps[^1] - 0.001;
 
     [RelayCommand(CanExecute = nameof(CanZoomOut))]
-    private void ZoomOut() => Zoom = ZoomSteps.Last(z => z < Zoom - 0.001);
+    private void ZoomOut() => PickZoom(ZoomSteps.Last(z => z < Zoom - 0.001));
 
     private bool CanZoomOut() => Zoom > ZoomSteps[0] + 0.001;
 
     [RelayCommand]
-    private void ZoomReset() => Zoom = 1.0;
+    private void ZoomReset() => PickZoom(1.0);
 
     /// <summary>
     /// After a language change: the texts the view models compose (statuses, rows, labels). Texts bound with

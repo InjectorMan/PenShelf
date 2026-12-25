@@ -27,7 +27,8 @@ public sealed class UiSession : IAsyncDisposable
     private bool _restarted;
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
-        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true)
+        string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true,
+        double textScale = 1)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -51,6 +52,7 @@ public sealed class UiSession : IAsyncDisposable
                 Shell = Shell,
                 Time = time ?? TimeProvider.System,
                 Writer = Writer,
+                TextScale = textScale,
                 Updater = Updater,
                 Ejector = ejector,
                 Sounds = sounds ? SoundTools : null,
@@ -97,12 +99,13 @@ public sealed class UiSession : IAsyncDisposable
     /// only disposed.
     /// </summary>
     /// <param name="configure">Changes the server before the app starts, e.g. to simulate no internet.</param>
-    public async Task<UiSession> RestartAsync(string language = "cs", Action<FakeServer>? configure = null)
+    /// <param name="textScale">Text size set in the system meanwhile.</param>
+    public async Task<UiSession> RestartAsync(string language = "cs", Action<FakeServer>? configure = null, double textScale = 1)
     {
         _restarted = true;
         Window.Close();
         await Host.DisposeAsync();
-        var session = new UiSession(_testName, language, Window.Width, time: null, _root);
+        var session = new UiSession(_testName, language, Window.Width, time: null, _root, textScale: textScale);
         configure?.Invoke(session.Server);
         session.Window.Show();
         await session.Host.StartAsync();

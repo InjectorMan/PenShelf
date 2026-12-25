@@ -57,14 +57,13 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 
 - Text meets 4.5:1 contrast and controls and focus rings 3:1, in the light, dark and both high contrast themes. The state of a badge or a filter is never shown by color alone.
 - The app follows the Windows high contrast setting while it runs.
-- The window zooms from 100 % to 200 %. It starts at the Windows text size (Settings › Accessibility › Text size). Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
+- The window zooms from 100 % to 200 % and keeps the level you choose. Until then it starts at the Windows text size (Settings › Accessibility › Text size), on a Mac at 100 %. Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
 - Buttons and filter chips are at least 24×24 px.
 - A page header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
 
 ### Known limitations
 
 - Tooltips and context menus are separate popups and are not zoomed.
-- The zoom level is not saved; the next start follows the Windows text size again.
 - Screen reader support targets Windows (UI Automation, Narrator). VoiceOver (macOS) and Orca (Linux) are not tested yet.
 
 ## Rules for contributors
