@@ -171,7 +171,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
             return;
         }
         var text = _failed.All.Count > 1 ? Loc.Format("TransferFailedMore", ResultText(last), _failed.All.Count) : ResultText(last);
-        Failure = _failed.All.Any(j => j.Sound is not null) ? $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}" : text;
+        if (_failed.All.Any(j => j.HasLostOld)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferOldInBackups")}";
+        if (_failed.All.Any(j => j.Sound is not null)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}";
+        Failure = text;
     }
 
     /// <summary>Rebuilds the progress and result texts after a language change; timers and Undo stay as they are.</summary>

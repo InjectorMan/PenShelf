@@ -497,10 +497,42 @@ public sealed class BackupTests : IDisposable
 
         var (job, store) = await UpdateAsync(newData, new FailingWriter(newData, inTheEnd: true), j => states.Add(j.State));
 
-        Assert.Equal((TransferState.Failed, false), (job.State, job.CanUndo));
+        Assert.Equal((TransferState.Failed, false, false), (job.State, job.CanUndo, job.HasLostOld));
         Assert.Contains(TransferState.PuttingBack, states);
         Assert.Equal(oldData, File.ReadAllBytes(path));
         Assert.Single(store.List()); // stays available
+    }
+
+    /// <summary>The pen is unplugged when the old version should come back.</summary>
+    private sealed class UnpluggedWriter(Func<string, long?> space) : IPenFileWriter
+    {
+        private readonly PenWriter _inner = new(space);
+
+        public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
+            Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve) =>
+            reserve == 0 ? throw new PenUnavailableException("unplugged")
+                : _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);
+
+        public Task NameSoundAsync(string penRoot, string path, string name, CancellationToken ct) => _inner.NameSoundAsync(penRoot, path, name, ct);
+        public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) => _inner.DeleteAsync(penRoot, fileName, ct);
+        public long? FreeSpace(string penRoot) => _inner.FreeSpace(penRoot);
+    }
+
+    [Fact]
+    public async Task Update_Canceled_ButTheOldVersionCannotComeBack_IsAFailure_ThatSaysSo()
+    {
+        var oldData = Data(1, 5 << 20);
+        var path = OnPen("kniha.bnl", oldData);
+        long? Space(string _) => (2 << 20) + (File.Exists(path) ? 0 : oldData.Length); // no room for both
+
+        var (job, store) = await UpdateAsync(Data(2, 4 << 20), new UnpluggedWriter(Space), j =>
+        {
+            if (j.State == TransferState.Copying && j.Backups.Count > 0) j.Cancel();
+        });
+
+        Assert.Equal((TransferState.Failed, TransferError.PenGone, true), (job.State, job.Error, job.HasLostOld));
+        Assert.Empty(Directory.GetFiles(_pen));
+        Assert.Equal(oldData, File.ReadAllBytes(store.PathOf(Assert.Single(store.List()))));
     }
 
     [Fact]

@@ -89,9 +89,19 @@ public sealed class FakePenWriter : IPenFileWriter
     /// <summary>Files that cannot be written.</summary>
     public ConcurrentDictionary<string, Exception> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The pen is unplugged in the moment when the old version has gone and the new one has no name yet.</summary>
+    public bool LosesOld { get; set; }
+
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long reserve = PenWriter.SpaceReserve)
     {
+        if (LosesOld && reserve == 0) throw new PenUnavailableException("unplugged");
+        if (LosesOld && makeWay is { } way)
+            makeWay = async () =>
+            {
+                await way();
+                throw new PenUnavailableException("unplugged");
+            };
         if (Delayed.TryGetValue(fileName, out var ready)) await ready.WaitAsync(ct);
         if (Failing.TryGetValue(fileName, out var error)) throw error;
         return await _inner.WriteAsync(penRoot, sourcePath, fileName, progress, onVerifying, ct, makeWay, reserve);

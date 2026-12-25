@@ -809,6 +809,30 @@ public sealed class LibraryTests
         Assert.Equal(NotOnPen, ui.CatalogBadge(Atlas));
     }
 
+    [AvaloniaFact]
+    public async Task AnUpdateThatLosesTheOldVersion_SaysWhereItIs()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AnUpdateThatLosesTheOldVersion_SaysWhereItIs));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("Doprava_1001.bnl", Bytes("old doprava", 5_000)));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        Assert.Equal($"Nepodařilo se nahrát {Doprava}: tužka se odpojila. Původní soubor v tužce chybí, najdete ho v okně Zálohy.",
+            transfers.Failure);
+        ui.Screenshot("lost");
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        Assert.Single(ui.Host.Backups.List());
+
+        ui.Writer.LosesOld = false;
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.False(transfers.HasFailure);
+    }
+
     private static List<string> Notes(UiSession ui) =>
         ui.Visible<TextBlock>().Where(t => t.Name == "NoteText").Select(t => t.Text!).ToList();
 

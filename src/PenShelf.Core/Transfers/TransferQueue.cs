@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -150,6 +151,12 @@ public sealed class TransferJob
     internal bool HasTouchedPen { get; set; }
     /// <summary>The pen has to be read again: something is different there, perhaps also after a failure.</summary>
     public bool HasChangedPen => HasTouchedPen && (!AlreadyPresent || Backups.Count > 0);
+
+    /// <summary>
+    /// What had to go away for the new version could not be put back when the job failed. Until somebody restores it, it is
+    /// only among the backups.
+    /// </summary>
+    public bool HasLostOld { get; internal set; }
 
     internal void AddBackup(BackupEntry entry)
     {
@@ -560,9 +567,11 @@ public sealed class TransferQueue : IAsyncDisposable
                 await write(ct).ConfigureAwait(false);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            await PutBackAsync(job).ConfigureAwait(false);
+            var problem = await PutBackAsync(job).ConfigureAwait(false);
+            // Who only canceled the update would not expect that a book is missing now.
+            if (problem is not null && ex is OperationCanceledException) ExceptionDispatchInfo.Throw(problem);
             throw;
         }
     }
@@ -600,8 +609,10 @@ public sealed class TransferQueue : IAsyncDisposable
     }
 
     /// <summary>What was removed goes back to the pen; the copies stay in the list either way.</summary>
-    private async Task PutBackAsync(TransferJob job)
+    /// <returns>Why it did not get there; null when everything is as it was.</returns>
+    private async Task<Exception?> PutBackAsync(TransferJob job)
     {
+        Exception? problem = null;
         foreach (var backup in job.Backups)
         {
             try
@@ -615,8 +626,11 @@ public sealed class TransferQueue : IAsyncDisposable
             {
                 // The pen is gone or the name is taken; the user can still restore it from the backup list.
                 _log.LogWarning(ex, "Could not put {File} back on the pen after a failed update", NameForLog(job));
+                job.HasLostOld = true;
+                problem = ex;
             }
         }
+        return problem;
     }
 
     /// <summary>

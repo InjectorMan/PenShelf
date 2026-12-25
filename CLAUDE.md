@@ -62,7 +62,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | Kind | Steps |
 | --- | --- |
 | `Upload` | Fails at once when the pen has no room for the book. Download through `BookStore` (SHA-256 verified, cached by hash), all of it before the pen is touched. Then `PenWriter` writes `<name>.part`, verifies the first and last 64 KiB and renames it. It never overwrites; a different file with the same name raises `NameConflict`. |
-| `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). |
+| `Upload` with `Replaces` (an update) | The new version is written and verified next to the old one. Only then are the old files backed up and removed (`makeWay`) and the new one gets its name, so a failure or a cancellation leaves the pen as it was. Without room for both, the old files go first; whatever was removed comes back when the job fails (`PuttingBack`). When even that is not possible, the job is `HasLostOld` and the user is told that the file is only among the backups. |
 | `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
 | `Restore` | Writes a backup back to the pen. |
 | `Sound` | Writes a prepared sound to its place, in the same way as an update when there is one already. |
