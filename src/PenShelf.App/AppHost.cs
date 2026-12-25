@@ -125,7 +125,7 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
             new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         uploadTarget.Inner = Pen;
-        var failed = new FailedJobs(_transfers, Watcher.Find);
+        var failed = Failed = new FailedJobs(_transfers, Watcher.Find);
         if (options.Sounds is { } tools)
             Sounds = new SoundsViewModel(Pen, _transfers, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,
@@ -161,6 +161,7 @@ public sealed class AppHost : IAsyncDisposable
     public SoundsViewModel? Sounds { get; }
     public PenWatcher Watcher { get; }
     public BackupStore Backups { get; }
+    public FailedJobs Failed { get; }
     public MainWindowViewModel MainViewModel { get; }
 
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>

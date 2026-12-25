@@ -1412,7 +1412,7 @@ public sealed class SoundsTests
 
         await ui.WaitUntil(() => Sounds(ui).Music.Count == 3, "both on the pen");
         Assert.True(Contains(ui, "Skakal_pes.mp3", b => b.SequenceEqual("original mp3"u8)));
-        Assert.True(Contains(ui, "Nahravka.mp3", b => b.SequenceEqual("encoded mp3"u8)));
+        Assert.True(Contains(ui, "Nahravka.mp3", b => b.AsSpan().EndsWith(FakeSoundTools.EncodedMp3)));
         Assert.Equal(["Nahrávka", "Skákal pes", "pisnicka"], Sounds(ui).Music.Select(m => m.Title).Order(StringComparer.Ordinal));
 
         ui.Click(WithClass(Row(ui, i => i.Title == "Skákal pes"), "icon"));
