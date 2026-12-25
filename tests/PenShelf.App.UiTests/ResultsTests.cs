@@ -395,21 +395,25 @@ public sealed class ResultsTests
 
     private static string Question(UiSession ui) => ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).Text;
 
-    /// <summary>Both children have their pens connected, with one book each, so nobody can tell them apart but the user.</summary>
+    /// <summary>
+    /// Both children have their pens connected, with one book each, so nobody can tell them apart but the user. The one it failed on is
+    /// in another place than before.
+    /// </summary>
     [AvaloniaFact]
     public async Task TryingAgainWithTwoPens_AsksAboutTheShownOneFirst()
     {
         await using var ui = await UiSession.StartAsync(nameof(TryingAgainWithTwoPens_AsksAboutTheShownOneFirst));
-        var mine = ui.NewPen("pen").WithFile("Zverolekar.bnl", OldZverolekar);
-        await ui.ConnectAsync(mine);
+        var before = ui.NewPen("pen").WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(before);
         await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
         var transfers = ui.Host.MainViewModel.Transfers;
         ui.Writer.Failing["zverolekar_2600.bnl"] = new IOException("The device is not ready.");
         ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
         await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
         ui.Writer.Failing.Clear();
-        await ui.DisconnectAsync(mine);
+        await ui.DisconnectAsync(before);
         var other = ui.NewPen("pen2").WithFile("Zverolekar.bnl", OldZverolekar);
+        var mine = ui.NewPen("pen3").WithFile("Zverolekar.bnl", OldZverolekar);
         await ui.ConnectAsync(other);
         await ui.ConnectAsync(mine);
         await ui.SelectPenAsync(mine);
@@ -1217,23 +1221,9 @@ public sealed class ResultsTests
         await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
         ui.Click(Named<RadioButton>(ui, "MusicTab"));
         var transfers = ui.Host.MainViewModel.Transfers;
-        IEnumerable<string> Titles() => ui.Host.Sounds!.Music.Where(m => !m.IsBusy).Select(m => m.Title).Order();
-        async Task SendAsync(string title, string content)
-        {
-            var path = Path.GetFullPath(Path.Combine(ui.Paths.Root, "..", title + ".mp3"));
-            File.WriteAllText(path, content);
-            ui.Host.Sounds!.Add([path]);
-            await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
-            ui.Click(Named<Button>(ui, "UploadButton"));
-        }
-        await SendAsync("Pohádka o Smolíčkovi", "smolicek");
-        await ui.WaitUntil(() => Titles().Contains("Pohádka o Smolíčkovi"), "the first one");
-        ui.Host.Sounds!.Music.Single().DeleteCommand.Execute(null);
-        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
-        ui.ConfirmDialog(confirm: true);
-        await ui.WaitUntil(() => !Titles().Any() && ui.Host.Pen.IsIdle, "deleted");
+        await SendAndDeleteAsync(ui, "Pohádka o Smolíčkovi", "smolicek");
         ui.Writer.Failing["Pohadka_o.mp3"] = new IOException("The device is not ready.");
-        await SendAsync("Pohádka o Budulínkovi", "budulinek is longer");
+        await SendAsync(ui, "Pohádka o Budulínkovi", "budulinek is longer");
         await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
         ui.Writer.Failing.Clear();
 
@@ -1245,9 +1235,108 @@ public sealed class ResultsTests
         await ui.SettleAsync();
         ui.Click(ui.ButtonWithText("Zkusit znovu"));
 
-        await ui.WaitUntil(() => Titles().SequenceEqual(["Pohádka o Budulínkovi", "Pohádka o Smolíčkovi"]), "both are there");
+        await ui.WaitUntil(() => Songs(ui).SequenceEqual(["Pohádka o Budulínkovi", "Pohádka o Smolíčkovi"]), "both are there");
         Assert.False(transfers.HasFailure);
         Assert.Equal(["Pohadka_o.mp3", "Pohadka_o2.mp3"], FilesOn(pen));
+    }
+
+    private static IEnumerable<string> Songs(UiSession ui) => ui.Host.Sounds!.Music.Where(m => !m.IsBusy).Select(m => m.Title).Order();
+
+    private static async Task SendAsync(UiSession ui, string title, string content)
+    {
+        var path = Path.GetFullPath(Path.Combine(ui.Paths.Root, "..", title + ".mp3"));
+        File.WriteAllText(path, content);
+        ui.Host.Sounds!.Add([path]);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+        ui.Click(Named<Button>(ui, "UploadButton"));
+    }
+
+    private static async Task SendAndDeleteAsync(UiSession ui, string title, string content)
+    {
+        await SendAsync(ui, title, content);
+        await ui.WaitUntil(() => Songs(ui).Contains(title), title);
+        ui.Host.Sounds!.Music.Single().DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => !Songs(ui).Any() && ui.Host.Pen.IsIdle && ui.Host.MainViewModel.Transfers.CanUndo, "deleted");
+    }
+
+    /// <summary>"Undo" has failed and waits for another attempt. A new song must not get the short name of the old one.</summary>
+    [AvaloniaFact]
+    public async Task ANewSong_DoesNotTakeTheNameOfOneThatWaitsToBeRestored()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ANewSong_DoesNotTakeTheNameOfOneThatWaitsToBeRestored));
+        var pen = ui.NewPen("pen");
+        await ui.ConnectAsync(pen);
+        ui.Show(AppPage.Sounds);
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "sounds read");
+        ui.Click(Named<RadioButton>(ui, "MusicTab"));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await SendAndDeleteAsync(ui, "Pohádka o Smolíčkovi", "smolicek");
+        ui.Writer.Failing["Pohadka_o.mp3"] = new IOException("The device is not ready.");
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.Failing.Clear();
+
+        await SendAsync(ui, "Pohádka o Budulínkovi", "budulinek is longer");
+        await ui.WaitUntil(() => Songs(ui).Contains("Pohádka o Budulínkovi"), "another one");
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+
+        await ui.WaitUntil(() => Songs(ui).SequenceEqual(["Pohádka o Budulínkovi", "Pohádka o Smolíčkovi"]), "both are there");
+        Assert.False(transfers.HasFailure);
+        Assert.Equal(["Pohadka_o.mp3", "Pohadka_o2.mp3"], FilesOn(pen));
+        Assert.Equal("smolicek", File.ReadAllText(pen.PathOf("Pohadka_o.mp3")));
+    }
+
+    /// <summary>The same with a sticker: a new recording is not offered the one an old recording is going to come back to.</summary>
+    [AvaloniaFact]
+    public async Task ANewRecording_IsNotOfferedTheStickerOfOneThatWaitsToBeRestored()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ANewRecording_IsNotOfferedTheStickerOfOneThatWaitsToBeRestored));
+        await ui.ConnectAsync(ui.NewPen("pen"));
+        await RecordAsync(ui, 301, "Babička");
+        await ui.WaitUntil(() => Item(ui, 301) is { HasSound: true, IsBusy: false }, "recorded");
+        Item(ui, 301).DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.CanUndo && Item(ui, 301) is { HasSound: false, IsBusy: false }, "deleted");
+        ui.Writer.Failing["Rec/Rec301.wav"] = new IOException("The device is not ready.");
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await ui.WaitUntil(() => transfers.HasFailure && Item(ui, 301) is { IsBusy: false }, "failed");
+
+        ui.PressKey(Key.N, PhysicalKey.N, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "prepared");
+
+        Assert.Equal(302, ((SoundEditorViewModel)ui.Host.MainViewModel.Overlay.Panel!).Target?.Number);
+    }
+
+    /// <summary>One book is missing on the pen, another one has only not been updated.</summary>
+    [AvaloniaFact]
+    public async Task TheWindowSays_WhichBookIsMissing()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheWindowSays_WhichBookIsMissing));
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", Bytes("old doprava", 5_000)).WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsSettled, "failed");
+        Assert.EndsWith("Původní soubor v tužce chybí, najdete ho v okně Zálohy.", transfers.Failure);
+
+        ui.Writer.LosesOld = false;
+        ui.Writer.Failing["zverolekar_2600.bnl"] = new IOException("The device is not ready.");
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => transfers.Failure!.StartsWith("Nepodařilo se nahrát " + Zverolekar, StringComparison.Ordinal), "failed as well");
+
+        Assert.EndsWith($"(celkem nedokončených: 2). V tužce teď chybí: {Doprava}. Najdete to v okně Zálohy.", transfers.Failure);
+        Assert.True(File.Exists(pen.PathOf("Zverolekar.bnl")));
     }
 
     [AvaloniaFact]

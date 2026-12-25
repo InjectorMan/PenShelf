@@ -430,7 +430,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>The first free sticker, but not one that still waits for a sound that did not get to the pen.</summary>
     internal SoundTarget? FirstFree(IReadOnlyList<SoundTarget> targets)
     {
-        var awaited = _failed.All.Select(j => j.Sound?.PenPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var awaited = WaitingPaths().ToHashSet(StringComparer.OrdinalIgnoreCase);
         return targets.FirstOrDefault(t => t is { Number: { } n, Replaced: null } && !awaited.Contains(PenSounds.StickerPath(n)));
     }
 
@@ -589,7 +589,10 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>A name for a song that nobody else has, nor one that waits for another attempt.</summary>
     private string NameFor(string title) => PenSounds.MusicName(title, _pen.Sounds.Select(s => s.Path).Concat(_pen.BusyFiles).Concat(WaitingPaths()));
 
-    private IEnumerable<string> WaitingPaths() => _failed.All.Select(j => j.Sound?.PenPath).OfType<string>();
+    /// <summary>The places of sounds that wait for another attempt, new ones and those from the backups.</summary>
+    /// <param name="besides">Does not get into its own way.</param>
+    private IEnumerable<string> WaitingPaths(BackupEntry? besides = null) => _failed.All
+        .Where(j => j.Kind is TransferKind.Sound or TransferKind.Restore && !j.Sources.Any(b => b.Id == besides?.Id)).SelectMany(TransferQueue.TouchedFiles);
 
     /// <summary>The short name of a song from the backups may belong to another song now.</summary>
     /// <returns>Null when it can have its own one.</returns>
@@ -597,7 +600,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     {
         if (!PenSounds.IsSafePath(backup.FileName) || PenSounds.StickerOf(backup.FileName) is not null) return null;
         bool IsIts(string path) => string.Equals(path, backup.FileName, StringComparison.OrdinalIgnoreCase);
-        if (!_pen.Sounds.Any(s => IsIts(s.Path) && s.Size != backup.Size) && !WaitingPaths().Any(IsIts)) return null;
+        if (!_pen.Sounds.Any(s => IsIts(s.Path) && s.Size != backup.Size) && !WaitingPaths(backup).Any(IsIts)) return null;
         var name = NameFor(backup.Title);
         _notes.Copy(backup.FileName, name, backup.Size);
         return name;

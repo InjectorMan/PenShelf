@@ -239,7 +239,11 @@ public sealed partial class TransferBarViewModel : ObservableObject
         }
         var text = ResultText(last, _failed.WaitsForPen(last) ? Loc.Get("ErrorPenAway") : null);
         if (_failed.All.Count > 1) text = Loc.Format("TransferFailedMore", text, _failed.All.Count);
-        if (_failed.All.Any(j => j.HasLostOld)) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferOldInBackups")}";
+        // Not necessarily what the text is about.
+        var missing = _failed.All.Where(j => j.HasLostOld).ToList();
+        if (missing.Count > 0)
+            text = $"{text.TrimEnd('.')}. {(missing.All(j => j == last) ? Loc.Get("TransferOldInBackups")
+                : Loc.Format("TransferMissing", string.Join(", ", missing.Select(j => j.Title).Distinct())))}";
         if (_failed.All.Any(j => j.Sound is { IsOnlyCopy: true })) text = $"{text.TrimEnd('.')}. {Loc.Get("TransferSoundKept")}";
         Failure = text;
     }

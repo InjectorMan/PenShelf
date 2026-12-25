@@ -390,6 +390,43 @@ public sealed class FailedJobsTests : IAsyncDisposable
         Assert.Equal([lost], _failed.All); // the update itself is still not done
     }
 
+    /// <summary>The pens of both children have the same books, and both are connected.</summary>
+    [Fact]
+    public async Task WhatIsOnTheOtherPen_IsNotOnThisOne()
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        var other = await PlugInAsync("ALBI 1", books: ["kniha.bnl", "vlaky.bnl"]);
+        _writer.LosesOld = true;
+        var lost = await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+
+        await _failed.LookForLostAsync(other, PenContentReader.Read(other));
+        Assert.True(lost.HasLostOld);
+        await UnplugAsync("ALBI");
+        await _failed.LookForLostAsync(other, PenContentReader.Read(other));
+        Assert.True(lost.HasLostOld);
+    }
+
+    /// <summary>The update replaced two files. The user restores one after the other.</summary>
+    [Fact]
+    public async Task OfTwoMissingFiles_TheOneThatIsBack_IsNotMissingAnyMore()
+    {
+        var pen = await PlugInAsync("ALBI", books: ["kniha.bnl", "stara.bnl", "vlaky.bnl"]);
+        var second = File.ReadAllBytes(Path.Combine(pen.Root, "stara.bnl"));
+        _writer.LosesOld = true;
+        var lost = await EndOfAsync(_queue.Enqueue(Book, pen, [new PenFileRef("kniha.bnl", "Kniha", Old.Length), new PenFileRef("stara.bnl", "Kniha", second.Length)]));
+        Assert.Equal(["kniha.bnl", "stara.bnl"], lost.AllLost.Select(b => b.FileName).Order());
+
+        File.WriteAllBytes(Path.Combine(pen.Root, "kniha.bnl"), Old);
+        await _failed.LookForLostAsync(pen, PenContentReader.Read(pen));
+        Assert.True(lost.HasLostOld);
+        Assert.Equal(["stara.bnl"], lost.AllLost.Select(b => b.FileName));
+
+        File.WriteAllBytes(Path.Combine(pen.Root, "stara.bnl"), second);
+        await _failed.LookForLostAsync(pen, PenContentReader.Read(pen));
+        Assert.False(lost.HasLostOld);
+        Assert.Equal([lost], _failed.All);
+    }
+
     /// <summary>The user has read only about the last failure.</summary>
     [Fact]
     public async Task AFileThatHasChanged_IsTakenOnlyWhenTheUserKnowsAboutIt()
