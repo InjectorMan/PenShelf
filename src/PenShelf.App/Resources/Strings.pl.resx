@@ -72,7 +72,7 @@
   <data name="ErrorPenGone" xml:space="preserve"><value>pióro zostało odłączone</value></data>
   <data name="ErrorPenAway" xml:space="preserve"><value>najpierw podłącz pióro, do którego należy</value></data>
   <data name="OtherPenTitle" xml:space="preserve"><value>Czy to to samo pióro?</value></data>
-  <data name="OtherPenText" xml:space="preserve"><value>Pióro, na którym się nie udało, zostało w międzyczasie odłączone. PenShelf nie rozpoznaje, czy teraz podłączone jest to samo.</value></data>
+  <data name="OtherPenText" xml:space="preserve"><value>Pióro, na którym nie udało się „{0}”, zostało w międzyczasie odłączone. PenShelf nie rozpoznaje, czy to jest to: {1}.</value></data>
   <data name="OtherPenConfirm" xml:space="preserve"><value>Tak, spróbuj ponownie</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>nieoczekiwany błąd: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Zaktualizuj w piórze {0}</value></data>

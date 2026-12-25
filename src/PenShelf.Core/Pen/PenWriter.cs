@@ -199,6 +199,22 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         }
     }
 
+    /// <summary>
+    /// The file is not on the pen. A disk that somebody has just unplugged says that about every file, and then it would look as if
+    /// this one had been deleted.
+    /// </summary>
+    /// <exception cref="IOException">Nobody can tell, because the pen cannot be read.</exception>
+    internal static bool IsGone(string penRoot, string fileName)
+    {
+        var file = new FileInfo(Path.Combine(penRoot, fileName));
+        if (file.Exists) return false;
+        // The folder of the sounds may be missing as well.
+        if (file.Directory is { Exists: true } folder && folder.EnumerateFiles().Any(f => f.Name.Equals(file.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException($"'{fileName}' cannot be read.");
+        if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.");
+        return true;
+    }
+
     public async Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
     {
         if (!IsSafePenPath(fileName))
@@ -208,7 +224,7 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         try
         {
             var target = Path.Combine(penRoot, fileName);
-            if (!File.Exists(target)) return;
+            if (IsGone(penRoot, fileName)) return;
             await FileHashing.WhenFreeAsync(() => File.Delete(target)).ConfigureAwait(false);
             _lastDeletion = Stopwatch.GetTimestamp();
         }

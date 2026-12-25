@@ -376,6 +376,8 @@ public sealed class ResultsTests
         await ui.WaitUntil(() => ui.Dialog is not null, "asks");
         ui.Screenshot("asks");
         Assert.True(ui.ShowsText("Je to stejná tužka?"));
+        Assert.Contains($"„{VelkaKnihaHer}“", Question(ui));
+        Assert.EndsWith($"ALBI ({other.Root}).", Question(ui));
         ui.ConfirmDialog(confirm: false);
         await ui.WaitUntil(() => ui.Dialog is null, "answered");
         await ui.SettleAsync();
@@ -388,6 +390,47 @@ public sealed class ResultsTests
         Assert.True(ui.ShowsText("Je to stejná tužka?"));
         ui.ConfirmDialog(confirm: true);
         await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.False(transfers.HasFailure);
+    }
+
+    private static string Question(UiSession ui) => ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).Text;
+
+    /// <summary>Both children have their pens connected, with one book each, so nobody can tell them apart but the user.</summary>
+    [AvaloniaFact]
+    public async Task TryingAgainWithTwoPens_AsksAboutTheShownOneFirst()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TryingAgainWithTwoPens_AsksAboutTheShownOneFirst));
+        var mine = ui.NewPen("pen").WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(mine);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["zverolekar_2600.bnl"] = new IOException("The device is not ready.");
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.Failing.Clear();
+        await ui.DisconnectAsync(mine);
+        var other = ui.NewPen("pen2").WithFile("Zverolekar.bnl", OldZverolekar);
+        await ui.ConnectAsync(other);
+        await ui.ConnectAsync(mine);
+        await ui.SelectPenAsync(mine);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        Assert.EndsWith($"ALBI ({mine.Root}).", Question(ui));
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is not null && Question(ui).EndsWith($"ALBI ({other.Root}).", StringComparison.Ordinal), "asks about the other one");
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        Assert.True(transfers.HasFailure);
+
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
+        ui.ConfirmDialog(confirm: true);
+        await WaitForMatchedPen(ui, Zverolekar, "V tužce");
+        Assert.Equal(["zverolekar_2600.bnl"], FilesOn(mine));
+        Assert.Equal(["Zverolekar.bnl"], FilesOn(other));
         Assert.False(transfers.HasFailure);
     }
 

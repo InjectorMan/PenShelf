@@ -72,7 +72,7 @@
   <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
   <data name="ErrorPenAway" xml:space="preserve"><value>connect its pen first</value></data>
   <data name="OtherPenTitle" xml:space="preserve"><value>Is it the same pen?</value></data>
-  <data name="OtherPenText" xml:space="preserve"><value>The pen it failed on has been disconnected since then. PenShelf cannot tell whether the one connected now is the same.</value></data>
+  <data name="OtherPenText" xml:space="preserve"><value>The pen on which “{0}” failed has been disconnected since then. PenShelf cannot tell whether it is this one: {1}.</value></data>
   <data name="OtherPenConfirm" xml:space="preserve"><value>Yes, try again</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
   <data name="UpdateOnPen" xml:space="preserve"><value>Update on pen {0}</value></data>

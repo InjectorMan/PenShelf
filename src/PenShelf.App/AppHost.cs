@@ -125,7 +125,8 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
             new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         uploadTarget.Inner = Pen;
-        var failed = Failed = new FailedJobs(_transfers, Watcher.Find);
+        // The user is looking at the shown pen, so a question is about that one first.
+        var failed = Failed = new FailedJobs(_transfers, pen => Watcher.Find(pen).OrderByDescending(Pen.IsShown).ToList());
         Pen.ContentRead += (pen, content) =>
         {
             _transfers.Pens.Remember(pen, content);

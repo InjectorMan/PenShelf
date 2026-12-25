@@ -205,7 +205,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _isRetrying = true;
         try
         {
-            await _failed.RetryAsync(() => _overlay.ConfirmAsync(Loc.Get("OtherPenTitle"), Loc.Get("OtherPenText"), Loc.Get("OtherPenConfirm")));
+            await _failed.RetryAsync((job, pen) => _overlay.ConfirmAsync(Loc.Get("OtherPenTitle"),
+                Loc.Format("OtherPenText", job.Title, pen.DisplayName), Loc.Get("OtherPenConfirm")));
         }
         finally
         {

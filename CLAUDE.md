@@ -31,7 +31,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 - UI tests go through `UiSession`. It starts `AppHost` with fakes (`FakeServer` serving `TestCatalog`, `FakePen` folders, `FakeDriveProvider`, optional `TimeProvider`) and clicks, types and waits like a user would.
 - `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
 - UI tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global; in the unit tests only `LocTests` runs alone.
-- `RandomFaultsTests` (transfers) and `RandomClicksTests` (the user's recordings) try random accidents and check that nothing disappears without a word. A few of them run every time; after a change of the queue or of the recordings run thousands, see their remarks.
+- `RandomFaultsTests` (one transfer and its "Undo"), `RandomPensTests` (two pens, many transfers, "Try again") and `RandomClicksTests` (the user's recordings) try random accidents and check that nothing disappears without a word. A few of them run every time; after a change of the queue, of the failed jobs or of the recordings run thousands, see their remarks.
 - Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
 - Accessibility (WCAG 2.2 AA) is guarded by `AccessibilityTests`, `KeyboardTests`, `KeyboardOnlyTests` (the main scenario without a mouse), `ContrastTests` and `StatusAndScaleTests`. The rules for new controls and the manual release check are in `docs/accessibility.md`; keep its shortcut table up to date.
 
@@ -43,7 +43,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 
 **Pen detection:**
 - `PenWatcher` polls `IDriveProvider` and `PenDetector` recognizes pens.
-- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that (`IsSameAs`), never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` gives the pens that may be one that was unplugged; those that were connected at the same time are not among them. `PenMemory` knows a pen by its books: they are the same as before, apart from what the last transfer was changing. When it cannot tell, the user is asked.
+- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that (`IsSameAs`), never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` gives the pens that may be one that was unplugged; those that were connected at the same time are not among them. `PenMemory` knows a pen by its books: they are the same as when it was connected the last time, apart from what a transfer was just changing when it was unplugged. When it cannot tell, the user is asked, about each pen by its name.
 - `PenDrive.Key` tells whether anything has changed; it deliberately leaves out free space.
 - `PenContentReader` lists the root `*.bnl` files and the user's sounds; it reads metadata and the headers of the recordings, never whole files.
 

@@ -405,6 +405,27 @@ public sealed class UndoTests : IDisposable
         Assert.Equal((TransferState.Canceled, ""), (second.State, Content()));
     }
 
+    /// <summary>The first file is there from the last attempt. Before the next one somebody replaces it with a file of their own.</summary>
+    [Fact]
+    public async Task AFileThatSomebodyHasPutThereMeanwhile_StaysThere()
+    {
+        var isUnplugged = true;
+        await using var queue = Queue(new FaultyWriter(new PenWriter(_ => 1L << 40), where =>
+        {
+            if (where != "writing of b.bnl" || !isUnplugged) return;
+            Directory.Move(_drive.Root, _drive.Root + "-away");
+            throw new PenUnavailableException("unplugged");
+        }), BothFiles);
+        var first = await EndAsync(queue, queue.Enqueue(Both, _drive));
+        Directory.Move(_drive.Root + "-away", _drive.Root);
+        isUnplugged = false;
+        Put("a.bnl", OldA);
+
+        var second = await EndAsync(queue, queue.EnqueueAgain(first, _drive));
+
+        Assert.Equal((TransferError.NameConflict, "a.bnl=oldA"), (second.Error, Content()));
+    }
+
     /// <summary>The old version is missing, and the attempt that goes on with it was ordered from the card of the book.</summary>
     [Fact]
     public async Task AJobThatGoesOnWithSomethingMissing_IsBetweenVersions()

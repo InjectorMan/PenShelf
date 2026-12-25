@@ -207,8 +207,10 @@ public sealed class TransferJob
     /// <summary>This job or an earlier attempt has taken something away from the pen, and what is to come instead is not there yet.</summary>
     public bool IsBetweenVersions => !IsFinished && (HasLostOld || Backups.Count > 0 && Kind is not (TransferKind.Delete or TransferKind.Name));
 
-    /// <summary>What was lost, for the next attempt.</summary>
-    internal IReadOnlyList<BackupEntry> AllLost => HasLostOld ? AllRemoved : [];
+    /// <summary>What is missing on the pen.</summary>
+    public IReadOnlyList<BackupEntry> AllLost => HasLostOld ? AllRemoved.Where(b => !_found.Contains(b.Sha256)).ToList() : [];
+    /// <summary>What was missing and has been restored since then.</summary>
+    private readonly HashSet<string> _found = [];
 
     /// <summary>Everything this job and the earlier attempts have a copy of.</summary>
     internal IReadOnlyList<BackupEntry> AllRemoved => Latest(Backups.Reverse().Concat(Lost));
@@ -232,7 +234,16 @@ public sealed class TransferJob
     {
         var files = content.Files.Select(f => (f.Name, f.Size)).Concat(content.Sounds.Select(s => (Name: s.Path, s.Size))).ToList();
         bool IsThere(BackupEntry lost) => files.Any(f => f.Size == lost.Size && string.Equals(f.Name, lost.FileName, StringComparison.OrdinalIgnoreCase));
-        if (!HasLostOld || !AllLost.All(IsThere)) return false;
+        return FindLost(AllLost.Where(IsThere).ToList());
+    }
+
+    /// <summary>Somebody has restored these to the pen.</summary>
+    /// <returns>Whether nothing is missing any more.</returns>
+    public bool FindLost(IReadOnlyList<BackupEntry> restored)
+    {
+        if (!HasLostOld) return false;
+        _found.UnionWith(restored.Select(b => b.Sha256));
+        if (AllLost.Count > 0) return false;
         (HasLostOld, Lost) = (false, []);
         return true;
     }
@@ -596,6 +607,8 @@ public sealed class TransferQueue : IAsyncDisposable
                 _running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             await ProcessAsync(job).ConfigureAwait(false);
+            // Otherwise another pen may be in its place already.
+            if (job.Interruption is null && job.Error != TransferError.PenGone) Pens.RememberEnd(job.Pen);
             lock (_lock)
             {
                 _pending.Remove(job);
@@ -809,8 +822,7 @@ public sealed class TransferQueue : IAsyncDisposable
     /// </summary>
     private void GoOnFromBefore(TransferJob job)
     {
-        job.Written.AddRange(job.WrittenBefore.Where(w => SizeOnPen(job.Pen.Root, w.Name) == w.Size
-            && !job.Lost.Any(b => IsSameFile(b.FileName, w.Name) && b.Size == w.Size)));
+        job.Written.AddRange(job.WrittenBefore.Where(w => SizeOnPen(job.Pen.Root, w.Name) == w.Size));
         foreach (var backup in job.Lost)
             if (File.Exists(_backups!.PathOf(backup))
                 && (!File.Exists(Path.Combine(job.Pen.Root, backup.FileName)) || job.Written.Any(w => IsSameFile(w.Name, backup.FileName))))
@@ -1002,10 +1014,10 @@ public sealed class TransferQueue : IAsyncDisposable
     /// </returns>
     private async Task<BackupEntry?> BackUpAsync(TransferJob job, PenFileRef file, BackupReason reason, CancellationToken ct)
     {
-        var there = new FileInfo(Path.Combine(job.Pen.Root, file.FileName));
-        if (Directory.Exists(job.Pen.Root) && !there.Exists) return null;
-        if (there.Exists && file.Size is { } expected && there.Length != expected) throw new FileChangedException(file.FileName, there.Length);
-        Set(job, TransferState.BackingUp, 0, SizeOnPen(job.Pen.Root, file.FileName));
+        if (PenWriter.IsGone(job.Pen.Root, file.FileName)) return null;
+        var size = new FileInfo(Path.Combine(job.Pen.Root, file.FileName)).Length;
+        if (file.Size is { } expected && size != expected) throw new FileChangedException(file.FileName, size);
+        Set(job, TransferState.BackingUp, 0, size);
         var copy = await _backups!.CreateAsync(job.Pen.Root, file.FileName,
             new BackupInfo(file.Title, job.Pen.Label, reason), Progress(job), ct).ConfigureAwait(false);
         job.AddBackup(copy);

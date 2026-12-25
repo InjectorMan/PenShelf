@@ -132,15 +132,16 @@ public sealed class FailedJobsTests : IAsyncDisposable
         return job!;
     }
 
-    private int _questions;
-    private bool _isRightPen;
+    /// <summary>The pens the user was asked about.</summary>
+    private readonly List<PenDrive> _asked = [];
+    private Func<PenDrive, bool> _isRightPen = _ => false;
 
     private async Task RetryAsync()
     {
-        await _failed.RetryAsync(() =>
+        await _failed.RetryAsync((_, pen) =>
         {
-            _questions++;
-            return Task.FromResult(_isRightPen);
+            _asked.Add(pen);
+            return Task.FromResult(_isRightPen(pen));
         });
         for (var i = 0; i < 1000 && _queue.Pending.Count > 0; i++) await Task.Delay(10);
         foreach (var job in _queue.TakeEnded()) _failed.Finished(job);
@@ -173,7 +174,7 @@ public sealed class FailedJobsTests : IAsyncDisposable
         Assert.False(_failed.WaitsForPen(job));
         await RetryAsync();
         Assert.Empty(_failed.All);
-        Assert.Equal(0, _questions); // it is known by its books
+        Assert.Empty(_asked); // it is known by its books
         if (isDeletion) Assert.Equal("vlaky.bnl", FilesOn(back));
         else Assert.Equal(New, File.ReadAllBytes(Path.Combine(back.Root, "kniha.bnl")));
     }
@@ -192,13 +193,13 @@ public sealed class FailedJobsTests : IAsyncDisposable
         var other = await PlugInAsync("ALBI", books: otherBooks.Split(','));
 
         await RetryAsync();
-        Assert.Equal((1, true), (_questions, File.Exists(Path.Combine(other.Root, "kniha.bnl"))));
+        Assert.Equal((1, true), (_asked.Count, File.Exists(Path.Combine(other.Root, "kniha.bnl"))));
         Assert.Equal([job], _failed.All);
         Assert.False(_failed.WaitsForPen(job)); // there is a pen, only not the right one
 
-        _isRightPen = true;
+        _isRightPen = _ => true;
         await RetryAsync();
-        Assert.Equal((2, false), (_questions, File.Exists(Path.Combine(other.Root, "kniha.bnl"))));
+        Assert.Equal((2, false), (_asked.Count, File.Exists(Path.Combine(other.Root, "kniha.bnl"))));
         Assert.Empty(_failed.All);
     }
 
@@ -211,7 +212,7 @@ public sealed class FailedJobsTests : IAsyncDisposable
         var job = await EndOfAsync(_queue.EnqueueDelete(mine, new PenFileRef("kniha.bnl", "Kniha", Old.Length), Old.Length));
         await PlugInAsync("ALBI", books: ["kniha.bnl", "doprava.bnl"]);
 
-        await _failed.RetryAsync(async () =>
+        await _failed.RetryAsync(async (_, _) =>
         {
             await UnplugAsync("ALBI");
             await PlugInAsync("ALBI", books: ["kniha.bnl", "atlas.bnl"]);
@@ -221,6 +222,124 @@ public sealed class FailedJobsTests : IAsyncDisposable
         Assert.Equal([job], _failed.All);
         Assert.Empty(_queue.Pending);
         Assert.Contains("kniha.bnl", FilesOn(_watcher.Current.Single()));
+    }
+
+    /// <summary>
+    /// The transfer has failed before it did anything, so the book it was about has to be there when the pen comes back. The pen of the
+    /// other child differs only in that it has never had it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APenWithoutTheBook_IsNotTheOneThatHasIt(bool isDeletion)
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl", "atlas.bnl"]);
+        _downloader.IsOffline = true;
+        var seen = new PenFileRef("kniha.bnl", "Kniha", isDeletion ? 1 : Old.Length);
+        var job = await EndOfAsync(isDeletion ? _queue.EnqueueDelete(mine, seen, 1) : _queue.Enqueue(Book, mine, [seen]));
+        _downloader.IsOffline = false;
+        for (var i = 0; i < 100 && _queue.Pending.Count > 0; i++) await Task.Delay(10);
+        await UnplugAsync("ALBI");
+        var other = await PlugInAsync("ALBI", books: ["vlaky.bnl", "atlas.bnl"]);
+
+        await RetryAsync();
+
+        Assert.Equal([other], _asked);
+        Assert.Equal([job], _failed.All);
+        Assert.Equal("atlas.bnl, vlaky.bnl", string.Join(", ", FilesOn(other).Split(", ").Order()));
+    }
+
+    /// <summary>Neither of them can be recognized, so the user has to say which one it is, and only once.</summary>
+    [Fact]
+    public async Task WithTwoPens_TheUserIsAskedAboutEach_AndTheAnswerIsRemembered()
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl"]);
+        _downloader.IsOffline = true;
+        await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        await UnplugAsync("ALBI");
+        var other = await PlugInAsync("ALBI", books: ["kniha.bnl"]);
+        mine = await PlugInAsync("ALBI 1", books: ["kniha.bnl"]);
+        _isRightPen = pen => pen.Root == mine.Root;
+
+        await RetryAsync(); // still offline
+        Assert.Equal([other, mine], _asked);
+        Assert.Equal(mine.Connection, Assert.Single(_failed.All).Pen.Connection);
+
+        _downloader.IsOffline = false;
+        await RetryAsync();
+        Assert.Equal(2, _asked.Count);
+        Assert.Empty(_failed.All);
+        Assert.Equal((Old.Length, New.Length), (new FileInfo(Path.Combine(other.Root, "kniha.bnl")).Length, new FileInfo(Path.Combine(mine.Root, "kniha.bnl")).Length));
+    }
+
+    /// <summary>Another book gets to the pen between two connections, so it is not like it was when the transfer failed.</summary>
+    [Fact]
+    public async Task APen_IsRecognizedByWhatItWasLikeTheLastTime()
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        _writer.LosesOld = true;
+        var lost = await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        _writer.LosesOld = false;
+        await UnplugAsync("ALBI");
+        var second = await PlugInAsync("ALBI", books: ["vlaky.bnl"]);
+        await _failed.LookForLostAsync(second, PenContentReader.Read(second));
+        await EndOfAsync(_queue.Enqueue(Book with { Id = "jina", PageUrl = "jina", Files = [Book.Files[0] with { FileName = "jina.bnl" }] }, second));
+        await UnplugAsync("ALBI");
+        var third = await PlugInAsync("ALBI", books: ["vlaky.bnl"]);
+        File.WriteAllBytes(Path.Combine(third.Root, "jina.bnl"), New);
+        await _failed.LookForLostAsync(third, PenContentReader.Read(third));
+        Assert.True(lost.HasLostOld);
+
+        File.WriteAllBytes(Path.Combine(third.Root, "kniha.bnl"), Old);
+        await _failed.LookForLostAsync(third, PenContentReader.Read(third));
+        Assert.False(lost.HasLostOld);
+        await RetryAsync();
+        Assert.Empty(_asked);
+        Assert.Empty(_failed.All);
+    }
+
+    /// <summary>A disk that has just been connected may not answer at first.</summary>
+    [Fact]
+    public async Task APenThatCannotBeReadYet_IsLookedAtOnceMore()
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        _downloader.IsOffline = true;
+        await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        _downloader.IsOffline = false;
+        await UnplugAsync("ALBI");
+        var back = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        Directory.Move(back.Root, back.Root + "-sleeps");
+        _failed.PensChanged();
+        await Task.Delay(300);
+
+        Directory.Move(back.Root + "-sleeps", back.Root);
+        await RetryAsync();
+
+        Assert.Empty(_asked);
+        Assert.Empty(_failed.All);
+    }
+
+    /// <summary>The user does what the message says. The pen has no other book, so nobody can tell that it is the same one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARestoredBackup_IsNotMissingAnyMore(bool isTheRightPen)
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl"]);
+        _writer.LosesOld = true;
+        var lost = await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        _writer.LosesOld = false;
+        Assert.True(lost.HasLostOld);
+        var other = await PlugInAsync("ALBI 1"); // there at the same time, so it is certainly another one
+        await UnplugAsync("ALBI");
+        var back = await PlugInAsync("ALBI");
+        _failed.PensChanged();
+        await Task.Delay(300); // the pens are compared in the background
+
+        await EndOfAsync(_queue.EnqueueRestore(isTheRightPen ? back : other, _store.List().Single()));
+
+        Assert.Equal(!isTheRightPen, lost.HasLostOld);
+        Assert.Equal([lost], _failed.All); // the update itself is still not done
     }
 
     /// <summary>What the pen of one child has lost is not forgotten when the book gets to the pen of the other.</summary>
@@ -391,7 +510,7 @@ public sealed class FailedJobsTests : IAsyncDisposable
         _writer.Holds = new TaskCompletionSource();
         var other = Book with { Id = "jina", PageUrl = "jina", Files = [Book.Files[0] with { FileName = "jina.bnl" }] };
         var running = _queue.Enqueue(other, pen)!;
-        await _failed.RetryAsync(() => Task.FromResult(false));
+        await _failed.RetryAsync((_, _) => Task.FromResult(false));
         Assert.Empty(_failed.All);
         var again = _queue.Pending.Single(j => j != running);
         again.Cancel();
