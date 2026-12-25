@@ -18,6 +18,15 @@ cd PenShelf
 dotnet run --project src/PenShelf.App -c Release
 ```
 
+Už ji máte z dřívějška? Zavřete aplikaci, ve složce `PenShelf` spusťte `git pull` a pak znovu poslední příkaz.
+
+## Co je nového od 25. prosince
+
+- Co se nepovede, zůstane na obrazovce s tlačítkem **Zkusit znovu**. **Vrátit zpět** vrátí celou změnu najednou.
+- Během nahrávání jedné knížky se už stahuje další.
+- Před zavřením se aplikace zeptá, pokud by se něco ztratilo, a pamatuje si zvětšení okna.
+- Spousta oprav, hlavně kolem odpojení tužky a toho, aby se neztratila stará verze knížky ani nahrávka.
+
 ## Co vyzkoušet
 
 Zvuky na samolepky potřebují nahrávací samolepky REC301 až REC408. Bez nich vyzkoušejte aspoň MP3, ty tužka přehrává zapínacím tlačítkem.
@@ -31,6 +40,9 @@ Zvuky na samolepky potřebují nahrávací samolepky REC301 až REC408. Bez nich
 - [ ] **Odpojený mikrofon:** máte-li mikrofon nebo sluchátka do USB, odpojte je uprostřed nahrávání. Aplikace nesmí spadnout.
 - [ ] **Vysunutí:** vysuňte tužku tlačítkem v aplikaci nebo Ctrl+E. Sledujte, jestli ji Windows hned nepřipojí zpátky.
 - [ ] **Zálohy:** smažte zkušební zvuk, zavřete a znovu spusťte aplikaci a zvuk obnovte ze Záloh (Ctrl+B).
+- [ ] **Vrátit zpět:** aktualizujte nebo smažte knížku a hned klikněte na Vrátit zpět. V tužce má být to, co předtím.
+- [ ] **Zavření během nahrávání:** pusťte nahrávání knížky a zavřete okno. Aplikace se má zeptat a tužku nechat v pořádku.
+- [ ] **Vytažená tužka (jen když vám to nevadí):** vytáhněte ji uprostřed nahrávání knížky, zase ji připojte a klikněte na Zkusit znovu. Zvuky z tužky mějte předtím zkopírované v počítači.
 - [ ] **Druhé spuštění:** když aplikace běží, otevřete `src\PenShelf.App\bin\Release\net11.0\PenShelf.exe`. Nemá se otevřít nové okno, jen se ukáže to první.
 
 Pokud máte chuť zkoušet dál: text ve Windows zvětšený na 200 %, vysoký kontrast a ovládání jen z klávesnice. Zkratky jsou v [accessibility.md](accessibility.md).
