@@ -109,8 +109,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
     public void HideMessage()
     {
         if (IsResultInUse && HasMessage) return;
-        _hideTimer.Stop();
         DismissMessage();
+        _hideTimer.Stop();
         _isPause = false;
         if (_nextResult is { } next) Show(next);
     }
@@ -226,27 +226,11 @@ public sealed partial class TransferBarViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>
-    /// Reverts a delete (restores the backup) or an update: the old version takes the place of the new one, which gets a backup
-    /// of its own. That is one transfer, so the pen has one of them all the time.
-    /// </summary>
+    /// <summary>Reverts the deletion or the update, see <see cref="TransferQueue.EnqueueUndo"/>.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if (UndoJob is not { } job) return;
-        DismissMessage();
-        IReadOnlyList<PenFileRef> written = job switch
-        {
-            { AlreadyPresent: true } => [], // it was there before
-            { Book: { } book } => book.Files.Select(f => new PenFileRef(f.FileName, book.Title, f.Size)).ToList(),
-            { Sound: { } sound } => [new PenFileRef(sound.PenPath, job.Title)],
-            _ => [],
-        };
-        foreach (var backup in job.Backups)
-        {
-            _queue.EnqueueRestore(job.Pen, backup, written);
-            written = [];
-        }
+        if (UndoJob is { } job && _queue.EnqueueUndo(job)) DismissMessage();
     }
 
     private void Refresh()

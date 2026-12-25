@@ -173,18 +173,15 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
                 if (_isCalm) Fail("the attempt without any fault did not succeed");
             }
 
-            // "Undo" as the app does it.
             if (_job.CanUndo)
             {
                 PlugIn();
                 _isCalm = true;
-                IReadOnlyList<PenFileRef> written = _new.Select(n => new PenFileRef(n.Key, "K", n.Value.Length)).ToList();
-                foreach (var backup in _job.Backups)
+                if (!_queue.EnqueueUndo(_job)) Fail("undoing was refused");
+                foreach (var undo in _queue.Pending)
                 {
-                    var undo = _queue.EnqueueRestore(_drive, backup, written)!;
                     await EndAsync(undo);
                     if (undo.State != TransferState.Done) Fail($"undoing has failed: {undo.Exception}");
-                    written = [];
                 }
                 if (!Content().OrderBy(f => f.Key).SequenceEqual(original.OrderBy(f => f.Key))) Fail($"undoing left {string.Join(" ", Content().Keys)}");
             }

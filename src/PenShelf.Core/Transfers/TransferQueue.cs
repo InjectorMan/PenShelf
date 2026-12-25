@@ -117,7 +117,7 @@ public sealed class TransferJob
     internal IReadOnlyList<BackupEntry> Lost { get; private set; } = [];
     /// <summary>The backup is written under this name, when it is not the original one.</summary>
     public string? NewFileName { get; private init; }
-    /// <summary>Files of the book that this job has already written.</summary>
+    /// <summary>Files that this job has already written, not those that were there before.</summary>
     internal List<string> Written { get; } = [];
 
     /// <summary>Backups taken by this job, in order; restoring them undoes the job.</summary>
@@ -392,6 +392,33 @@ public sealed class TransferQueue : IAsyncDisposable
         var job = TransferJob.ForRestore(pen, backup, newFileName, replaces, lost);
         return Add(job, j => j.Pen.IsSameAs(pen)
             && (j.Source?.Id == backup.Id || j.Kind != TransferKind.Delete && TouchedFiles(j).Intersect(TouchedFiles(job), StringComparer.OrdinalIgnoreCase).Any()));
+    }
+
+    /// <summary>
+    /// Reverts a finished deletion or update: everything it has removed goes back to the pen, and what it has written makes way
+    /// for that, with a backup of its own. Every file is one job, so that the pen always has the old version or the new one.
+    /// </summary>
+    /// <returns>False when nothing was ordered, because something else is going to be done with one of the files.</returns>
+    public bool EnqueueUndo(TransferJob done)
+    {
+        if (!done.CanUndo) return false;
+        PenFileRef Ref(string name) => new(name, done.Title, done.Book?.Files.FirstOrDefault(f => IsSameFile(f.FileName, name))?.Size);
+        // The old file that has the name of a new one goes first and takes its place.
+        var old = done.Backups.OrderByDescending(b => done.Written.Any(name => IsSameFile(name, b.FileName))).ToList();
+        lock (_lock)
+        {
+            if (_pending.Any(j => j.Kind != TransferKind.Delete && j.Pen.IsSameAs(done.Pen)
+                    && TouchedFiles(j).Any(name => old.Any(b => IsSameFile(b.FileName, name)) || done.Written.Any(w => IsSameFile(w, name)))))
+                return false;
+        }
+        // New files without such an old one go away with the first of them.
+        var others = done.Written.Where(name => !old.Any(b => IsSameFile(b.FileName, name))).ToList();
+        foreach (var backup in old)
+        {
+            EnqueueRestore(done.Pen, backup, done.Written.Where(name => IsSameFile(name, backup.FileName)).Concat(others).Select(Ref).ToList());
+            others = [];
+        }
+        return true;
     }
 
     /// <summary>Orders a job that failed once more; null when the same or something in its way already waits.</summary>
@@ -825,6 +852,7 @@ public sealed class TransferQueue : IAsyncDisposable
             () => Set(job, TransferState.Verifying, job.PhaseBytes), ct,
             WayFor(job, job.Sound.PenPath, isLast: true, ct)).ConfigureAwait(false);
         job.AlreadyPresent = outcome == WriteOutcome.AlreadyPresent;
+        if (!job.AlreadyPresent) job.Written.Add(job.Sound.PenPath);
     }
 
     /// <summary>

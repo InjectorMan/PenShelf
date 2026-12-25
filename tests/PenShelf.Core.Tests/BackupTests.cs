@@ -639,6 +639,37 @@ public sealed class BackupTests : IDisposable
         Assert.Equal([Sha(oldA), Sha(oldB)], job.Backups.Select(b => b.Sha256));
     }
 
+    /// <summary>
+    /// The names of the old files, and which of the two new ones is on the pen already: that one stays there also after "Undo".
+    /// </summary>
+    [Theory]
+    [InlineData("a.bnl,b.bnl", null)]
+    [InlineData("b.bnl,jina.bnl", null)] // the old one goes to the place of a new one that is not the first
+    [InlineData("jina.bnl,a.bnl,treti.bnl", null)]
+    [InlineData("jina.bnl,treti.bnl", null)]
+    [InlineData("b.bnl", "a.bnl")]
+    [InlineData("jina.bnl", "b.bnl")]
+    public async Task Undo_BringsBackEverythingThatWasThere(string names, string? isNewAlready)
+    {
+        var data = new Dictionary<string, byte[]> { ["a.bnl"] = Data(11, 70_000), ["b.bnl"] = Data(12, 80_000) };
+        var old = names.Split(',').Select((name, i) => (Name: name, Data: Data(i, 50_000 + i))).ToList();
+        foreach (var (name, content) in old) OnPen(name, content);
+        if (isNewAlready is not null) OnPen(isNewAlready, data[isNewAlready]);
+        string OnThePen() => string.Join(", ", Directory.GetFiles(_pen).Select(f => $"{Path.GetFileName(f)} {Sha(File.ReadAllBytes(f))}").Order(StringComparer.Ordinal));
+        var before = OnThePen();
+        var (queue, store, _) = Queue(data);
+        await using var _q = queue;
+        var update = await Finished(queue.Enqueue(TwoFiles(data["a.bnl"], data["b.bnl"]), _drive, old.Select(o => new PenFileRef(o.Name, "Kniha", o.Data.Length)).ToList())!);
+        Assert.Equal((TransferState.Done, old.Count), (update.State, update.Backups.Count));
+
+        Assert.True(queue.EnqueueUndo(update));
+        Assert.False(queue.EnqueueUndo(update)); // a double click
+        foreach (var job in queue.Pending) Assert.Equal(TransferState.Done, (await Finished(job)).State);
+
+        Assert.Equal(before, OnThePen());
+        Assert.Equal(old.Count + data.Count - (isNewAlready is null ? 0 : 1), store.List().Count); // also of everything that went away now
+    }
+
     [Fact]
     public async Task ABookThatIsThereAlready_StillGetsRidOfItsOlderVersion()
     {

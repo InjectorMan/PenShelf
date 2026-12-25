@@ -84,6 +84,31 @@ public sealed class ResultsTests
         Assert.Equal(2, ui.Host.Backups.List().Count);
     }
 
+    /// <summary>The pen had the book twice, once under the very name it has in the catalog.</summary>
+    [AvaloniaTheory]
+    [InlineData("Zverolekar.bnl")]
+    [InlineData("zverolekar_2600-20220222-123801.bnl")]
+    public async Task UndoOfAnUpdate_ThatReplacedTwoFiles_BringsBothBack(string another)
+    {
+        await using var ui = await UiSession.StartAsync($"{nameof(UndoOfAnUpdate_ThatReplacedTwoFiles_BringsBothBack)}-{another.Length}");
+        var older = Bytes("older zverolekar", 6_800);
+        var pen = ui.NewPen("pen").WithFile(another, OldZverolekar).WithFile("zverolekar_2600.bnl", older);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
+        await ui.WaitUntil(() => transfers.CanUndo, "updated");
+        Assert.Equal(["zverolekar_2600.bnl"], FilesOn(pen));
+
+        ui.Click(ui.ButtonWithText("Vrátit zpět"));
+        await ui.WaitUntil(() => FilesOn(pen).Length == 2 && ui.Host.Pen.IsIdle, "both are back");
+
+        Assert.Equal(older, File.ReadAllBytes(pen.PathOf("zverolekar_2600.bnl")));
+        Assert.Equal(OldZverolekar, File.ReadAllBytes(pen.PathOf(another)));
+        await WaitForMatchedPen(ui, Zverolekar, "Starší v tužce");
+        Assert.False(transfers.HasFailure);
+    }
+
     [AvaloniaFact]
     public async Task UndoOfAReplacedRecording_BringsTheOldOneBack()
     {
