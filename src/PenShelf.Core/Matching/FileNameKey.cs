@@ -45,12 +45,14 @@ public static partial class FileNameKey
     /// <summary>
     /// Pattern for names whose "_" may stand for a letter the writing tool could not encode ("Ka_párkova hudebka"
     /// for "Kašpárkova hudebka", "Starověké _ecko" for "Starověké Řecko"). Each "_" matches one letter, a space or
-    /// nothing; the pattern must match a whole <see cref="Key"/>. Null when the name has no "_".
+    /// nothing; the pattern must match a whole <see cref="Key"/>. Null when the name has no "_", and when so little is left
+    /// of it that it would fit all kinds of titles.
     /// </summary>
     public static Regex? LostLetterPattern(string fileName)
     {
         var s = Split(fileName).Name;
-        if (!s.Contains('_')) return null;
+        var lost = s.Count(c => c == '_');
+        if (lost == 0 || s.Count(char.IsLetterOrDigit) < Math.Max(4, 2 * lost)) return null;
 
         var parts = SearchText.Normalize(s).Split('_').Select(p => NonAlphanumeric().Replace(p, " ")).ToArray();
         parts[0] = parts[0].TrimStart();

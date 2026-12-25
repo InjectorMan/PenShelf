@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using PenShelf.Core.Pen;
 
 namespace PenShelf.Core.Matching;
 
@@ -9,6 +10,10 @@ namespace PenShelf.Core.Matching;
 public sealed class PrefixCache(IPrefixReader reader) : IPrefixReader
 {
     private readonly ConcurrentDictionary<(string Path, int Length, long Size, DateTime Changed), string> _known = new();
+    /// <summary>
+    /// Damaged files with the message of the pen. It takes long until it gives up, so they are not tried after every transfer.
+    /// </summary>
+    private readonly ConcurrentDictionary<(string Path, int Length, long Size, DateTime Changed), string> _damaged = new();
 
     public async Task<string> HashPrefixAsync(string path, int length, CancellationToken ct)
     {
@@ -16,9 +21,24 @@ public sealed class PrefixCache(IPrefixReader reader) : IPrefixReader
         if (!file.Exists) return await reader.HashPrefixAsync(path, length, ct).ConfigureAwait(false); // it says why
         var key = (path, length, file.Length, file.LastWriteTimeUtc);
         if (_known.TryGetValue(key, out var hash)) return hash;
-        return _known[key] = await reader.HashPrefixAsync(path, length, ct).ConfigureAwait(false);
+        if (_damaged.TryGetValue(key, out var problem)) throw new IOException(problem);
+        try
+        {
+            return _known[key] = await reader.HashPrefixAsync(path, length, ct).ConfigureAwait(false);
+        }
+        catch (IOException ex) when (ex is not PenUnavailableException)
+        {
+            _damaged[key] = ex.Message;
+            throw;
+        }
     }
 
-    /// <summary>Another pen may come to the same place, with files that look the same.</summary>
-    public void Clear() => _known.Clear();
+    /// <summary>
+    /// Another pen may come to the same place, with files that look the same. Or the user wants everything to be read again.
+    /// </summary>
+    public void Clear()
+    {
+        _known.Clear();
+        _damaged.Clear();
+    }
 }

@@ -642,8 +642,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
         try
         {
+            var isComplete = catalogs.Count == _catalog.Sources.Count;
             var matches = await Task.Run(() =>
-                PenCatalogMatcher.MatchAsync(pen.Root, content, catalogs, _prefixReader, progress, cts.Token));
+                PenCatalogMatcher.MatchAsync(pen.Root, content, catalogs, _prefixReader, progress, cts.Token, isComplete));
             if (version != _loadVersion || cts.IsCancellationRequested) return;
 
             var byName = matches.ToDictionary(m => m.File.Name, StringComparer.Ordinal);

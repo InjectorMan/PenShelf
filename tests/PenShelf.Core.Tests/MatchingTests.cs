@@ -68,12 +68,13 @@ public sealed class MatchingTests : IDisposable
     public void LostLetterPattern_DoesNotMatchOtherTitles(string fileName, string title) =>
         Assert.DoesNotMatch(FileNameKey.LostLetterPattern(fileName)!, FileNameKey.Key(title));
 
-    [Fact]
-    public void LostLetterPattern_NullWithoutUnderscore()
-    {
-        Assert.Null(FileNameKey.LostLetterPattern("Doprava.bnl"));
-        Assert.Null(FileNameKey.LostLetterPattern("velka-kniha-her_3810.bnl"));
-    }
+    [Theory]
+    [InlineData("Doprava.bnl")]
+    [InlineData("velka-kniha-her_3810.bnl")]
+    [InlineData("_ ______.bnl")] // would fit every title of up to eight letters
+    [InlineData("__e__.bnl")]
+    public void LostLetterPattern_NullWhenThereIsNothingToGoBy(string fileName) =>
+        Assert.Null(FileNameKey.LostLetterPattern(fileName));
 
     // --- matcher -----------------------------------------------------------------------------
 
@@ -250,6 +251,8 @@ public sealed class MatchingTests : IDisposable
             CatalogBook("pl/globus-junior", "Globus Junior", "4088", CatalogFile("4088_globus-junior.bnl", Data(34, 75_000))),
             CatalogBook("pl/zwierzatka", "Zwierzątka", "2000", CatalogFile("zwierzatka_2000.bnl", Shared)),
             CatalogBook("pl/cialo", "Ciało człowieka", null, CatalogFile("cialo.bnl", Data(35, 65_000))),
+            CatalogBook("pl/wszechswiat", "Wszechświat", "2700", CatalogFile("2700_kosmos.bnl", Data(36, 66_000))),
+            CatalogBook("pl/puzzle", "Puzzle Wszechświat", null, CatalogFile("wszechswiat.bnl", Data(37, 67_000))),
         ],
     };
 
@@ -291,14 +294,16 @@ public sealed class MatchingTests : IDisposable
         var pen = new Dictionary<string, byte[]>
         {
             ["zviratka_2000.bnl"] = Data(50, 1_000), ["Globus junior_4043.bnl"] = Data(51, 1_000), // certainly Czech
+            ["neco_4043.bnl"] = Data(54, 1_000), // only in the Czech one
             ["hvezda_2597.bnl"] = Data(52, 1_000), // Betlém in one, Betlejem in the other
             ["neco_4088.bnl"] = Data(53, 1_000), // only in the Polish one
         };
         foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
         {
-            var matches = (await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalogs, new FakeReader(pen))).ToDictionary(m => m.File.Name);
-            Assert.Equal(("betlem", true), (Assert.Single(matches["hvezda_2597.bnl"].Books).Id, matches["hvezda_2597.bnl"].IsReplaceable));
-            Assert.Equal(("pl/globus-junior", false), (Assert.Single(matches["neco_4088.bnl"].Books).Id, matches["neco_4088.bnl"].IsReplaceable));
+            var matches = await Named(pen, catalogs);
+            Assert.Equal(("globus-junior", true), matches["neco_4043.bnl"]);
+            Assert.Equal(("betlem", false), matches["hvezda_2597.bnl"]);
+            Assert.Equal(("pl/globus-junior", false), matches["neco_4088.bnl"]);
         }
 
         // Alone on the pen it could be either of them.
@@ -312,12 +317,114 @@ public sealed class MatchingTests : IDisposable
         Assert.False((await RunOne("neco_4043.bnl", Data(54, 1_000), Polish, Czech)).Match.IsReplaceable); // not in the picked one
     }
 
+    /// <summary>The book each file of the pen belongs to, and whether an update may replace it.</summary>
+    private static async Task<Dictionary<string, (string Book, bool IsReplaceable)>> Named(
+        Dictionary<string, byte[]> pen, IReadOnlyList<BookCatalog> catalogs, bool isComplete = true) =>
+        (await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalogs, new FakeReader(pen), isComplete: isComplete))
+        .ToDictionary(m => m.File.Name, m => (string.Join('+', m.Books.Select(b => b.Id)), m.IsReplaceable));
+
+    [Fact]
+    public async Task ANameAlone_MeansABookOnlyInTheEditionOfThePen()
+    {
+        var pen = new Dictionary<string, byte[]>
+        {
+            ["zviratka_2000.bnl"] = Data(60, 1_000), // certainly Czech
+            ["Globus junior.bnl"] = Data(61, 1_000), // a book of that name is in both
+            ["Betlem.bnl"] = Data(62, 1_000),
+            ["Cialo czlowieka.bnl"] = Data(63, 1_000), // only in the Polish one
+        };
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+        {
+            var matches = await Named(pen, catalogs);
+            Assert.Equal(("globus-junior", false), matches["Globus junior.bnl"]);
+            Assert.Equal(("betlem", true), matches["Betlem.bnl"]);
+            Assert.Equal(("pl/cialo", false), matches["Cialo czlowieka.bnl"]);
+        }
+    }
+
     [Theory]
-    [InlineData("globus-junior_9999.bnl", false)] // the books of that name have other numbers
-    [InlineData("cialo_1234.bnl", true)] // the catalog does not know any number of that book
-    [InlineData("Globus junior.bnl", true)]
-    public async Task ADifferentNumber_IsAReasonToDoubt(string name, bool isReplaceable) =>
-        Assert.Equal(isReplaceable, (await RunOne(name, Data(55, 1_000), Polish, Czech)).Match.IsReplaceable);
+    [InlineData("globus-junior_9999.bnl", "pl/globus-junior", false)] // the books of that name have other numbers
+    [InlineData("cialo_1234.bnl", "pl/cialo", true)] // the catalog does not know any number of that book
+    [InlineData("Globus junior_2700.bnl", "pl/wszechswiat", true)] // the number is worth more than a name with another one
+    public async Task ADifferentNumber_IsAReasonToDoubt(string name, string book, bool isReplaceable) =>
+        Assert.Equal((book, isReplaceable), (await Named(new() { [name] = Data(55, 1_000) }, [Polish, Czech]))[name]);
+
+    [Fact]
+    public async Task TheVeryNameOfAFileInTheCatalog_IsCertain_AlsoWhenAnotherBookIsCalledSo()
+    {
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+        {
+            var matches = await Named(new()
+            {
+                ["Wszechswiat.bnl"] = Data(64, 1_000), ["zviratka_2000.bnl"] = Data(65, 1_000), ["betlem_2597.bnl"] = Data(66, 1_000),
+            }, catalogs);
+            Assert.Equal(("pl/puzzle", true), matches["Wszechswiat.bnl"]);
+        }
+        Assert.Equal(("pl/wszechswiat+pl/puzzle", false), (await Named(new() { ["Wszech_wiat.bnl"] = Data(64, 1_000) }, [Polish]))["Wszech_wiat.bnl"]);
+    }
+
+    /// <summary>As the real "human_body_3841.bnl" of the bundle and "human_body_3841-20250107-145828.bnl" of the book.</summary>
+    [Theory]
+    [InlineData("human_body_3841.bnl")]
+    [InlineData("human_body_3841-20250107-145828.bnl")]
+    [InlineData("Lidske telo.bnl")]
+    [InlineData("Lidske telo_3841.bnl")]
+    public async Task ABookAndItsBundle_AreBothOlder_WhicheverOfThemTheNameIs(string name)
+    {
+        var content = Data(90, 70_000);
+        var catalog = new BookCatalog
+        {
+            SchemaVersion = 1,
+            Books =
+            [
+                CatalogBook("body", "Lidské tělo", null, CatalogFile("human_body_3841-20250107-145828.bnl", content)),
+                CatalogBook("bundle", "Tužka a Human Body", null, CatalogFile("human_body_3841.bnl", content)),
+                CatalogBook("other", "Jiná", "3842", CatalogFile("jina_3842.bnl", Data(91, 71_000))),
+            ],
+        };
+
+        var match = (await RunOne(name, Data(92, 1_000), catalog)).Match;
+
+        Assert.True(match.IsReplaceable);
+        Assert.Equal(["body", "bundle"], match.Books.Select(b => b.Id).Order());
+    }
+
+    [Fact]
+    public async Task TheSameNameAndNumberInTwoEditions_IsCertainOnlyOnAPenThatHasNothingFromTheOther()
+    {
+        static BookCatalog WithEnglish(BookCatalog catalog, string id, int seed) => catalog with
+        {
+            Books = [.. catalog.Books, CatalogBook(id, "My first English", "3042", CatalogFile(id + ".bnl", Data(seed, 60_000)))],
+        };
+        var catalogs = new[] { WithEnglish(Polish, "pl/english", 70), WithEnglish(Czech, "english", 71) };
+        var pen = new Dictionary<string, byte[]> { ["My first English_3042.bnl"] = Data(72, 1_000) };
+        Assert.False((await Named(pen, catalogs))["My first English_3042.bnl"].IsReplaceable);
+
+        pen["betlem_2597.bnl"] = Betlem;
+        Assert.Equal(("english", true), (await Named(pen, catalogs))["My first English_3042.bnl"]);
+
+        pen["zviratka_2000.bnl"] = Data(73, 1_000);
+        pen["4088_globus-junior.bnl"] = Data(74, 1_000);
+        Assert.Equal(("english", false), (await Named(pen, catalogs))["My first English_3042.bnl"]);
+    }
+
+    [Fact]
+    public async Task WithoutOneOfTheCatalogs_OnlyAPenThatMostlyBelongsToTheOthersIsCertain()
+    {
+        var pen = new Dictionary<string, byte[]>
+        {
+            ["betlem_2597.bnl"] = Data(80, 1_000), ["neco_4043.bnl"] = Data(81, 1_000), ["Zviratka.bnl"] = Data(82, 1_000),
+        };
+        // One of three files for sure: it may just as well be a pen of the edition that is missing.
+        Assert.All((await Named(pen, [Czech], isComplete: false)).Values, m => Assert.False(m.IsReplaceable));
+
+        pen["globus-junior_4043.bnl"] = Data(83, 1_000);
+        pen["zviratka_2000.bnl"] = Data(84, 1_000);
+        var matches = await Named(pen, [Czech], isComplete: false);
+        Assert.Equal(["betlem_2597.bnl", "globus-junior_4043.bnl", "zviratka_2000.bnl"],
+            matches.Where(m => m.Value.IsReplaceable).Select(m => m.Key).Order());
+        Assert.All((await Named(pen, [Czech])).Values, m => Assert.True(m.IsReplaceable));
+    }
 
     [Fact]
     public async Task EqualMatch_GoesToThePickedCatalog_AndThePenIsReadOnce()
@@ -420,6 +527,40 @@ public sealed class MatchingTests : IDisposable
         cache.Clear();
         await Hash();
         Assert.Equal(4, reader.Reads.Count);
+    }
+
+    /// <summary>The pen takes long before it gives up on a damaged place, and it is matched after every transfer.</summary>
+    [Fact]
+    public async Task PrefixCache_TriesADamagedFileAgainOnlyWhenAsked()
+    {
+        var path = Path.Combine(_dir, "a.bnl");
+        File.WriteAllBytes(path, Data(1, 1_000));
+        var reader = new FailingReader();
+        var cache = new PrefixCache(reader);
+        Task<string> Hash() => cache.HashPrefixAsync(path, 65_536, CancellationToken.None);
+
+        for (var i = 0; i < 3; i++) Assert.Equal("I/O error", (await Assert.ThrowsAsync<IOException>(Hash)).Message);
+        Assert.Equal(1, reader.Reads);
+
+        cache.Clear();
+        reader.Error = new PenUnavailableException("gone");
+        for (var i = 0; i < 2; i++) await Assert.ThrowsAsync<PenUnavailableException>(Hash);
+        Assert.Equal(3, reader.Reads);
+
+        reader.Error = null;
+        Assert.Equal("hash", await Hash());
+    }
+
+    private sealed class FailingReader : IPrefixReader
+    {
+        public Exception? Error { get; set; } = new IOException("I/O error");
+        public int Reads { get; private set; }
+
+        public Task<string> HashPrefixAsync(string path, int length, CancellationToken ct)
+        {
+            Reads++;
+            return Error is null ? Task.FromResult("hash") : Task.FromException<string>(Error);
+        }
     }
 
     [Fact]
