@@ -384,9 +384,9 @@ public sealed class SoundsTests
     }
 
     [AvaloniaFact]
-    public async Task RecordingAgain_KeepsTheFirstTake_UntilTheNextOneIsFinished()
+    public async Task RecordingAgain_KeepsTheFirstTake_UntilTheNextOneIsSent()
     {
-        await using var ui = await StartAsync(nameof(RecordingAgain_KeepsTheFirstTake_UntilTheNextOneIsFinished));
+        await using var ui = await StartAsync(nameof(RecordingAgain_KeepsTheFirstTake_UntilTheNextOneIsSent));
         ui.Click(Sticker(ui, 305));
         await RecorderAsync(ui);
         ui.PressKey(Key.Enter, PhysicalKey.Enter); // the keyboard does the same as the mouse
@@ -414,16 +414,82 @@ public sealed class SoundsTests
         await ui.WaitUntil(() => WorkFiles(ui).Length == 1, "with its file");
         Assert.Equal(("Babička", 305, true), (first.Title, first.Target!.Number, first.UploadCommand.CanExecute(null)));
 
-        // A finished one takes its place, and its name.
+        // A finished one takes its place, and its name. But it may be worse, so the first one is still there.
         ui.Click(Named<Button>(ui, "AgainButton"));
         var second = await SpeakAsync(ui);
         Assert.NotSame(first, second);
         Assert.Equal(("Babička", 305, 3), (second.Title, second.Target!.Number, ui.Microphone.Recordings));
-        await ui.WaitUntil(() => WorkFiles(ui).Length == 1, "the first take is not needed any more");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks about the second one");
+        Assert.Equal("Nepůjde vrátit. Předchozí nahrávka zůstane a vrátíte se k ní.", ui.Host.MainViewModel.Overlay.Dialog!.Text);
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel == first, "back at the first one");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 1, "with its file");
+
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        await SpeakAsync(ui);
         ui.Click(Named<Button>(ui, "UploadButton"));
         await ui.WaitUntil(() => Item(ui, 305) is { Title: "Babička", IsBusy: false }, "on the sticker");
         await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
         Assert.True(leaving.IsFree);
+    }
+
+    [AvaloniaFact]
+    public async Task RecordingAgainAndAgain_KeepsOnlyTheLastGoodTakeBefore()
+    {
+        await using var ui = await StartAsync(nameof(RecordingAgainAndAgain_KeepsOnlyTheLastGoodTakeBefore));
+        ui.Click(Sticker(ui, 305));
+        await SpeakAsync(ui);
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        var second = await SpeakAsync(ui);
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        await RecorderAsync(ui);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Microphone.IsStuck = true; // the third one ends by itself
+        var third = await EditorAsync(ui);
+        Assert.Same(second, third.Behind);
+        Assert.Equal(3, WorkFiles(ui).Length); // nothing is thrown away because of it
+        ui.Microphone.IsStuck = false;
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        var fourth = await SpeakAsync(ui);
+
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 2, "only two are left");
+        Assert.Same(second, fourth.Behind);
+        foreach (var (panel, text) in new (object?, string)[]
+            { (second, "Nepůjde vrátit. Předchozí nahrávka zůstane a vrátíte se k ní."), (null, "Ještě není v tužce a nepůjde vrátit.") })
+        {
+            ui.PressKey(Key.Escape, PhysicalKey.Escape);
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            Assert.Equal(text, ui.Host.MainViewModel.Overlay.Dialog!.Text);
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel == panel, "thrown away");
+        }
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
+    }
+
+    /// <summary>The user hears at once that the second take is worse; it may be ready for the panel before the question is answered, or not.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThrowingTheSecondTakeAway_ReturnsToTheFirst_HoweverQuickTheAnswerIs(bool waits)
+    {
+        await using var ui = await StartAsync($"{nameof(ThrowingTheSecondTakeAway_ReturnsToTheFirst_HoweverQuickTheAnswerIs)}-{waits}");
+        ui.Click(Sticker(ui, 305));
+        var first = await SpeakAsync(ui);
+        ui.Click(Named<Button>(ui, "AgainButton"));
+        await RecorderAsync(ui);
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.Click(Named<Button>(ui, "RecordButton"));
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        Assert.NotNull(ui.Dialog);
+        if (waits) await EditorAsync(ui);
+        ui.ConfirmDialog(confirm: true);
+
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel == first, "back at the first one");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 1, "with its file");
+        Assert.True(File.Exists(first.Prepared!.File));
     }
 
     [AvaloniaFact]

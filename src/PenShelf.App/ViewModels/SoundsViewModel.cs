@@ -356,8 +356,8 @@ public sealed partial class SoundsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Records once more instead of the recording in the panel. That one waits behind it: only a new recording that the user
-    /// has ended and that could be prepared takes its place, together with its name. Otherwise it comes back.
+    /// Records once more instead of the recording in the panel. That one waits behind it until the new one is sent, which gets
+    /// its name and its place; "Cancel" leads back to it.
     /// </summary>
     internal async Task RecordAgainAsync(SoundEditorViewModel editor)
     {
@@ -487,7 +487,7 @@ public sealed partial class SoundsViewModel : ObservableObject
             if (WavFile.TryReadInfo(result) is not { Duration: var length } || length <= TimeSpan.Zero) throw new SoundException("The sound is empty.");
             editor.Prepared = new PreparedSound(result, length, gain);
             result = null;
-            if (!editor.HasWarning) DropBehind(editor);
+            if (!editor.HasWarning) ForgetOlder(editor);
         }
         catch (OperationCanceledException)
         {
@@ -506,12 +506,19 @@ public sealed partial class SoundsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The new recording is as the user wanted it, so nobody needs the one before it.</summary>
-    private void DropBehind(SoundEditorViewModel editor)
+    /// <summary>
+    /// The new recording is as the user wanted it. The last good one before it stays until this one is sent, because "Cancel"
+    /// leads back to it; nobody needs the others any more.
+    /// </summary>
+    private void ForgetOlder(SoundEditorViewModel editor)
     {
-        for (var behind = editor.Behind as SoundEditorViewModel; behind is not null; behind = behind.Behind as SoundEditorViewModel)
-            _ = DiscardAsync(behind);
-        editor.Behind = null;
+        var before = new List<SoundEditorViewModel>();
+        for (var one = editor.Behind as SoundEditorViewModel; one is not null; one = one.Behind as SoundEditorViewModel) before.Add(one);
+        // One that is still being prepared may turn out to be of no use.
+        if (before.Find(one => !one.HasWarning && !one.IsUnreadable) is not { Prepared: not null } last) return;
+        foreach (var other in before)
+            if (other != last) _ = DiscardAsync(other);
+        (editor.Behind, last.Behind) = (last, null);
     }
 
     /// <summary>The recording is still there, so it is worth another attempt once there is room on the disk.</summary>

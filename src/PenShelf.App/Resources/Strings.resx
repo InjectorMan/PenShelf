@@ -264,6 +264,7 @@
   <data name="SoundNoTarget" xml:space="preserve"><value>Vyberte, kam se má zvuk uložit.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Zahodit nahrávku?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>Ještě není v tužce a nepůjde vrátit.</value></data>
+  <data name="RecordingLeaveTextBehind" xml:space="preserve"><value>Nepůjde vrátit. Předchozí nahrávka zůstane a vrátíte se k ní.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Zahodit nahrávky ({0})?</value></data>
   <data name="RecordingsLeaveText" xml:space="preserve"><value>Ještě nejsou v tužce a nepůjdou vrátit.</value></data>
   <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Zahodit</value></data>

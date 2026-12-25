@@ -294,6 +294,8 @@ public sealed class ResultsTests
 
         ui.Click(retry);
         await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
+        transfers.DismissFailureCommand.Execute(null); // too late, it is just being ordered again
+        Assert.True(ui.ShowsText("Je to stejná tužka?"));
         ui.ConfirmDialog(confirm: true);
         await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
         Assert.False(transfers.HasFailure);

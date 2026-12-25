@@ -261,8 +261,8 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
                     Click("choose a file", recorder.PickCommand);
                     break;
                 default:
-                    // A new one the user has ended takes the place of the one before.
-                    if (recorder.IsRecording) _agreed.UnionWith(RecordingsIn(recorder.Behind));
+                    // Behind a new one the user has ended only the last good one is kept.
+                    if (recorder.IsRecording) _agreed.UnionWith(OlderBehind(recorder));
                     else _ui.Microphone.Length = NewLength();
                     Click(recorder.IsRecording ? "stop" : $"record {_lengths}", recorder.ToggleCommand);
                     break;
@@ -316,6 +316,14 @@ public sealed class RandomClicksTests(ITestOutputHelper output)
 
         private static HashSet<int> RecordingsOf(SoundEditorViewModel editor) => editor.IsRecording
             ? new[] { IdOf(editor.Source), IdOf(editor.Prepared?.File) }.Where(id => id > 0).ToHashSet() : [];
+
+        private static HashSet<int> OlderBehind(SoundRecorderViewModel recorder)
+        {
+            var before = new List<SoundEditorViewModel>();
+            for (object? panel = recorder.Behind; panel is SoundEditorViewModel editor; panel = editor.Behind) before.Add(editor);
+            var last = before.Find(e => !e.HasWarning && !e.IsUnreadable);
+            return last is null ? [] : before.Where(e => e != last).SelectMany(RecordingsOf).ToHashSet();
+        }
 
         /// <summary>In the panel and in those behind it.</summary>
         private static HashSet<int> RecordingsIn(object? panel)

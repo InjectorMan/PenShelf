@@ -264,6 +264,7 @@
   <data name="SoundNoTarget" xml:space="preserve"><value>Choose where the sound should go.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Throw the recording away?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>It is not on the pen yet and cannot be brought back.</value></data>
+  <data name="RecordingLeaveTextBehind" xml:space="preserve"><value>It cannot be brought back. The previous recording stays, and you go back to it.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Throw the recordings away ({0})?</value></data>
   <data name="RecordingsLeaveText" xml:space="preserve"><value>They are not on the pen yet and cannot be brought back.</value></data>
   <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Throw away</value></data>

@@ -50,7 +50,8 @@ public sealed partial class OverlayHost : ObservableObject
     public async Task LeavePanelAsync()
     {
         if (Panel is IRecordingPanel { HasUnsavedRecording: true }
-            && !await ConfirmAsync(Loc.Get("RecordingLeaveTitle"), Loc.Get("RecordingLeaveText"),
+            && !await ConfirmAsync(Loc.Get("RecordingLeaveTitle"),
+                Loc.Get(Panel is IRecordingPanel { Behind: null } ? "RecordingLeaveText" : "RecordingLeaveTextBehind"),
                 Loc.Get("RecordingLeaveConfirm"), destructive: true))
             return;
         // Not necessarily the panel from before the question: the recording may have ended by itself meanwhile, and then it is

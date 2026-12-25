@@ -264,6 +264,7 @@
   <data name="SoundNoTarget" xml:space="preserve"><value>Wybierz miejsce dla dźwięku.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Odrzucić nagranie?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>Nie ma go jeszcze w piórze i nie da się go odzyskać.</value></data>
+  <data name="RecordingLeaveTextBehind" xml:space="preserve"><value>Nie da się go odzyskać. Poprzednie nagranie zostanie i wrócisz do niego.</value></data>
   <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Odrzucić nagrania ({0})?</value></data>
   <data name="RecordingsLeaveText" xml:space="preserve"><value>Nie ma ich jeszcze w piórze i nie da się ich odzyskać.</value></data>
   <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Odrzuć</value></data>

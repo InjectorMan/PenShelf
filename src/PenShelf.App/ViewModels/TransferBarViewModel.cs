@@ -218,6 +218,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     [RelayCommand]
     private async Task DismissFailureAsync()
     {
+        if (_isRetrying) return; // they are just being ordered again, so there is nothing to throw away
         var jobs = _failed.All.ToList();
         var recordings = jobs.Count(j => j.Sound is { IsOnlyCopy: true });
         if (recordings > 0 && !await _overlay.ConfirmAsync(
