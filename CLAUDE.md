@@ -103,7 +103,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 
 **One running app.** On Windows a second start only shows the window of the first (`SingleInstance`). `BackupStore` still reads its index again before each change, because an older version may run next to it.
 
-**Closing.** `MainWindow.OnClosing` lets the window go only when nothing would be lost (`LeavingViewModel`): otherwise it asks, stops the transfers while the window is still there (`TransferQueue` takes no orders from then on), and then closes it. Putting a big book back takes minutes; the app waits as long as the pen answers and gives it up only after 30 s of silence. Only a system that is shutting down gets no question.
+**Closing.** `MainWindow.OnClosing` lets the window go only when nothing would be lost (`LeavingViewModel`): otherwise it asks, stops the transfers while the window is still there (`TransferQueue` takes no orders from then on), and then closes it. Putting a big book back takes minutes; the app waits as long as the pen answers and gives it up only after 30 s of silence. When something is missing on the pen in the end, the window stays to say it (`TransferQueue.Resume`). Only a system that is shutting down gets no question.
 
 **Focus.** `MainWindow.OnFocusGone` is the one place that notices that nothing has the focus, whatever the reason; `ListKeyboard` returns it to the row at the same place. Do not focus anything while the window is not active: Avalonia gives the focus back by itself then. Somebody with a mouse must not notice any of it: a row that was clicked passes the focus on without selecting or scrolling.
 

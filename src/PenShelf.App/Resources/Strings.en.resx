@@ -151,6 +151,7 @@
   <data name="LeaveTitle" xml:space="preserve"><value>Quit PenShelf?</value></data>
   <data name="LeaveTransfers" xml:space="preserve"><value>Unfinished transfers will be stopped: {0}. What is already on the pen stays as it is.</value></data>
   <data name="LeaveRecording" xml:space="preserve"><value>A new recording is not on the pen yet and will be lost.</value></data>
+  <data name="LeaveSilentPen" xml:space="preserve"><value>The pen has stopped answering. The original file may be missing from it; you can find it in Backups.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Quit</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Finish the new recording first, then start the update again.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>The update failed. Check the internet connection and try again.</value></data>

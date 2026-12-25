@@ -240,8 +240,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
         foreach (var done in _queue.TakeEnded())
         {
             // One that was canceled before its turn is gone from its card and from the list, which says enough. A sound
-            // could still be wanted.
-            if (done.HasStarted || done.State != TransferState.Canceled || done.Sound is not null) ShowResult(done);
+            // could still be wanted, and what an earlier attempt has lost is still missing.
+            if (done.HasStarted || done.State != TransferState.Canceled || done.Sound is not null || done.HasLostOld) ShowResult(done);
         }
 
         var pending = _queue.Pending;

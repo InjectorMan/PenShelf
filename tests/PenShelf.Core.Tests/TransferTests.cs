@@ -512,6 +512,30 @@ public sealed class TransferTests : IDisposable
         Assert.Equal(["a.bnl", "a.bnl"], writer.Written);
     }
 
+    /// <summary>The pen has been silent for longer than that already, but it goes on a moment after the user closed the app.</summary>
+    [Fact]
+    public async Task Stopping_CountsTheSilence_FromTheMomentWhenItBegins()
+    {
+        var answer = new TaskCompletionSource();
+        var writer = new FakeWriter(async (_, _) =>
+        {
+            await answer.Task;
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var job = queue.Enqueue(BookOf("a"), PenE)!;
+        await WaitUntil(() => job.State == TransferState.Copying);
+        await Task.Delay(700);
+
+        var stopping = queue.StopAsync(TimeSpan.FromMilliseconds(600));
+        Assert.False(stopping.IsCompleted);
+        answer.SetResult();
+        Assert.True(await stopping);
+
+        queue.Resume();
+        Assert.NotNull(queue.Enqueue(BookOf("b"), PenE));
+    }
+
     /// <summary>A cable that came loose: the system says first that it cannot write, and only then that there is no disk.</summary>
     [Theory]
     [InlineData(true)]

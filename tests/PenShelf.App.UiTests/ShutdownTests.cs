@@ -120,6 +120,86 @@ public sealed class ShutdownTests
         }
     }
 
+    /// <summary>The user quits, confirms it, and pulls the cable while the old version of the book is going back.</summary>
+    [AvaloniaFact]
+    public async Task UnpluggedWhileTheAppIsEnding_TheWindowStays_ToSayWhatIsMissing()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UnpluggedWhileTheAppIsEnding_TheWindowStays_ToSayWhatIsMissing));
+        var (goesBack, unplugged) = await LoseDopravaAsync(ui);
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+        Assert.False(ui.CloseWindow());
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Leaving.IsLeaving && goesBack.IsCompleted, "ends the transfer");
+
+        unplugged.SetResult();
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Leaving.IsLeaving && ui.Host.MainViewModel.Transfers.HasFailure, "says it");
+        await ui.SettleAsync();
+
+        Assert.False(closed);
+        Assert.EndsWith("Původní soubor v tužce chybí, najdete ho v okně Zálohy.", ui.Host.MainViewModel.Transfers.Failure);
+        // It is possible to go on.
+        (ui.Writer.LosesOld, ui.Writer.Hold) = (false, null);
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.True(ui.CloseWindow());
+    }
+
+    /// <summary>The same, but the pen only stops answering. Nobody knows what is on it.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APenThatStopsAnswering_BetweenTwoVersions_IsToldBeforeTheEnd(bool leaves)
+    {
+        await using var ui = await UiSession.StartAsync(nameof(APenThatStopsAnswering_BetweenTwoVersions_IsToldBeforeTheEnd) + leaves);
+        var (goesBack, answer) = await LoseDopravaAsync(ui);
+        var closed = false;
+        ui.Window.Closed += (_, _) => closed = true;
+        LeavingViewModel.Patience = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            Assert.False(ui.CloseWindow());
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => ui.ShowsText("Tužka přestala odpovídat. Původní soubor v ní možná chybí, najdete ho v okně Zálohy."), "tells");
+            Assert.True(goesBack.IsCompleted);
+            ui.ConfirmDialog(confirm: leaves);
+            if (leaves)
+            {
+                await ui.WaitUntil(() => closed, "closed");
+                return;
+            }
+            await ui.WaitUntil(() => ui.Dialog is null, "stays");
+            answer.SetResult();
+            await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "says how it ended");
+            Assert.False(closed);
+        }
+        finally
+        {
+            LeavingViewModel.Patience = TimeSpan.FromSeconds(30);
+            answer.TrySetResult();
+        }
+    }
+
+    /// <summary>An update that fails when the old version is gone already. It is going back until the test lets it end, and does not get there.</summary>
+    private static async Task<(Task GoesBack, TaskCompletionSource End)> LoseDopravaAsync(UiSession ui)
+    {
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("Doprava_1001.bnl", Bytes("old doprava", 5_000)));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var (goesBack, end) = (new TaskCompletionSource(), new TaskCompletionSource());
+        ui.Writer.LosesOld = true;
+        ui.Writer.Hold = file =>
+        {
+            if (file != "Doprava_1001.bnl") return Task.CompletedTask;
+            goesBack.TrySetResult();
+            return end.Task;
+        };
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => goesBack.Task.IsCompleted, "the old version is going back");
+        return (goesBack.Task, end);
+    }
+
     [AvaloniaTheory]
     [InlineData(WindowCloseReason.WindowClosing, false)]
     [InlineData(WindowCloseReason.OSShutdown, true)]

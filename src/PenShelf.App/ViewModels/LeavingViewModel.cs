@@ -26,7 +26,7 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
     /// <summary>Nothing would be lost, so there is nothing to ask about.</summary>
     public bool IsFree => transfers.Pending.Count == 0 && !HasUnsavedRecording;
 
-    /// <returns>True when the app can end now; false when the user wants to stay.</returns>
+    /// <returns>True when the app can end now; false when the user wants to stay, or has to learn something first.</returns>
     public async Task<bool> LeaveAsync()
     {
         if (IsLeaving) return false; // on the way out already
@@ -37,7 +37,21 @@ public sealed partial class LeavingViewModel(TransferQueue transfers, FailedJobs
             return false;
         IsLeaving = true;
         overlay.ClosePanel(); // turns the microphone off
-        await transfers.StopAsync(Patience);
-        return true;
+        var known = failed.All.ToList();
+        if (await transfers.StopAsync(Patience))
+        {
+            // A cable may have come loose even now. Then the window stays to say what is missing, and can be closed again.
+            if (!failed.All.Concat(transfers.Ended).Except(known).Any(j => j.HasLostOld)) return true;
+            IsLeaving = false;
+        }
+        else
+        {
+            IsLeaving = false;
+            if (!transfers.Pending.Any(j => j.IsBetweenVersions)
+                || await overlay.ConfirmAsync(Loc.Get("LeaveTitle"), Loc.Get("LeaveSilentPen"), Loc.Get("LeaveConfirm"), destructive: true))
+                return true;
+        }
+        transfers.Resume();
+        return false;
     }
 }

@@ -151,6 +151,7 @@
   <data name="LeaveTitle" xml:space="preserve"><value>Ukončit PenShelf?</value></data>
   <data name="LeaveTransfers" xml:space="preserve"><value>Nedokončené přenosy se přeruší: {0}. To, co už v tužce je, zůstane v pořádku.</value></data>
   <data name="LeaveRecording" xml:space="preserve"><value>Nová nahrávka ještě není v tužce a ztratí se.</value></data>
+  <data name="LeaveSilentPen" xml:space="preserve"><value>Tužka přestala odpovídat. Původní soubor v ní možná chybí, najdete ho v okně Zálohy.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Ukončit</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Nejdřív dokončete novou nahrávku, pak spusťte aktualizaci znovu.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizace se nepodařila. Zkontrolujte připojení k internetu a zkuste to znovu.</value></data>

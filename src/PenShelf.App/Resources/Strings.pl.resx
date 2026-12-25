@@ -151,6 +151,7 @@
   <data name="LeaveTitle" xml:space="preserve"><value>Zakończyć PenShelf?</value></data>
   <data name="LeaveTransfers" xml:space="preserve"><value>Nieukończone operacje zostaną przerwane: {0}. To, co już jest w piórze, pozostanie bez zmian.</value></data>
   <data name="LeaveRecording" xml:space="preserve"><value>Nowe nagranie nie zostało jeszcze wgrane do pióra i przepadnie.</value></data>
+  <data name="LeaveSilentPen" xml:space="preserve"><value>Pióro przestało odpowiadać. Może w nim brakować pierwotnego pliku, znajdziesz go w oknie Kopie zapasowe.</value></data>
   <data name="LeaveConfirm" xml:space="preserve"><value>Zakończ</value></data>
   <data name="AppUpdateUnsavedSound" xml:space="preserve"><value>Najpierw dokończ nowe nagranie, potem uruchom aktualizację ponownie.</value></data>
   <data name="AppUpdateFailed" xml:space="preserve"><value>Aktualizacja nie powiodła się. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>

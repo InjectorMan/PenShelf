@@ -264,6 +264,41 @@ public sealed class ResultsTests
         Assert.False(transfers.HasFailure);
     }
 
+    /// <summary>"Try again" waits behind another book, and there it is canceled.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelingTheNextAttempt_BeforeItsTurn_DoesNotForgetTheMissingBook(bool isAll)
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CancelingTheNextAttempt_BeforeItsTurn_DoesNotForgetTheMissingBook) + isAll);
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        ui.Writer.LosesOld = false;
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        var writing = new TaskCompletionSource();
+        ui.Writer.Delayed["velka_kniha_her_3000.bnl"] = writing.Task;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => transfers.HasActive, "another book is being written");
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => transfers.QueuedCount == 1, "waits");
+
+        if (isAll) ui.Click(ui.ButtonWithText("Zrušit vše"));
+        else ui.Host.Pen.Cancel(ui.Catalog.Book(Doprava)); // × on its card
+        await ui.WaitUntil(() => transfers.QueuedCount == 0, "canceled");
+        writing.SetResult();
+        await ui.WaitUntil(() => !transfers.HasActive && ui.Host.Pen.IsIdle, "quiet");
+
+        await ui.WaitUntil(() => transfers.HasFailure, "still says it");
+        Assert.Equal($"Zrušeno: {Doprava}. Původní soubor v tužce chybí, najdete ho v okně Zálohy.", transfers.Failure);
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+    }
+
     [AvaloniaFact]
     public async Task ClosingRightWhenATransferOfARecordingFails_AsksAllTheSame()
     {

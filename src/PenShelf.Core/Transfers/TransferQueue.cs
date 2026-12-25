@@ -183,6 +183,9 @@ public sealed class TransferJob
     /// </summary>
     public bool HasLostOld { get; internal set; }
 
+    /// <summary>It has taken something away from the pen, and what is to come instead is not there yet.</summary>
+    public bool IsBetweenVersions => !IsFinished && Replaces.Count > 0 && Backups.Count > 0;
+
     /// <summary>What was lost, for the next attempt.</summary>
     internal IReadOnlyList<BackupEntry> AllLost => HasLostOld ? Latest(Backups.Concat(Lost)) : [];
 
@@ -503,7 +506,11 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <returns>False when the pen does not answer any more.</returns>
     public async Task<bool> StopAsync(TimeSpan patience)
     {
-        lock (_lock) _isStopped = true;
+        lock (_lock)
+        {
+            if (!_isStopped) Interlocked.Exchange(ref _lastSign, Stopwatch.GetTimestamp()); // it may have been slow until now
+            _isStopped = true;
+        }
         CancelAll();
         Task running;
         lock (_lock) running = _pending.Count > 0 ? _running.Task : Task.CompletedTask;
@@ -514,6 +521,12 @@ public sealed class TransferQueue : IAsyncDisposable
             await Task.WhenAny(running, Task.Delay(left)).ConfigureAwait(false);
         }
         return true;
+    }
+
+    /// <summary>The app goes on after all; the queue takes orders again.</summary>
+    public void Resume()
+    {
+        lock (_lock) _isStopped = false;
     }
 
     private async Task RunAsync()
