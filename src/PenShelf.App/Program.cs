@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
+using PenShelf.App.Services;
 using PenShelf.Core;
 using PenShelf.Core.Settings;
 using Velopack;
@@ -23,6 +24,7 @@ internal static class Program
         CrashHandler.InstallProcessHandlers();
         try
         {
+            if (OperatingSystem.IsMacOS()) MacDisplay.WaitUntilOn(AppLog.For("Display"));
             BuildAvaloniaApp()
                 .AfterSetup(_ => AvaloniaLogSink.Install())
                 .StartWithClassicDesktopLifetime(args);
