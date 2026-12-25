@@ -450,7 +450,6 @@ public sealed class ResultsTests
         foreach (var name in new[] { "UploadButton", "CancelButton", "AgainButton" }) AssertWhole(ui, Named<Button>(ui, name));
         AssertWhole(ui, Named<TextBox>(ui, "TitleBox"));
         Assert.DoesNotContain(ui.Visible<TextBlock>(), t => t.Name == "FailureText");
-        ui.Announced.Clear();
 
         ui.Click(Named<Button>(ui, "CancelButton"));
         await ui.WaitUntil(() => ui.Dialog is not null, "asks");
@@ -463,10 +462,87 @@ public sealed class ResultsTests
         await ui.SettleAsync();
         ui.Screenshot("page");
         foreach (var name in new[] { "RetryButton", "DismissFailureButton" }) AssertWhole(ui, Named<Button>(ui, name));
-        await ui.WaitUntil(() => ui.Announced.Any(a => a.Text.Contains("Babička", StringComparison.Ordinal)), "it is read once it can be seen");
+        await Task.Delay(300);
+        await ui.SettleAsync();
+        Assert.Single(ui.Announced, a => a.IsUrgent && a.Text.Contains("Babička", StringComparison.Ordinal)); // when the microphone was off again
     }
 
     /// <summary>"Undo" is offered only for a while, and that begins when somebody can see it.</summary>
+    /// <summary>What was read out once is not news any more, but what has come behind the panel is.</summary>
+    [AvaloniaFact]
+    public async Task InASmallWindow_AFailureIsReadOnce_NotAfterEveryPanel()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(InASmallWindow_AFailureIsReadOnce_NotAfterEveryPanel));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        (ui.Window.Width, ui.Window.Height) = (944, 480);
+        ui.Host.MainViewModel.Zoom = 2;
+        await ui.SettleAsync();
+        foreach (var file in new[] { "velka_kniha_her_3000.bnl", "atlas_sveta.bnl" }) ui.Writer.Failing[file] = new IOException("The device is not ready.");
+        int Times(string title) => ui.Announced.Count(a => a.Text.Contains("Nepodařilo", StringComparison.Ordinal) && a.Text.Contains(title, StringComparison.Ordinal));
+        async Task OpenAsync()
+        {
+            ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+            await ui.WaitUntil(() => ui.BackupsPanel is not null, "open");
+            await ui.SettleAsync();
+        }
+        async Task CloseAsync()
+        {
+            ui.PressKey(Key.Escape, PhysicalKey.Escape);
+            await ui.WaitUntil(() => ui.BackupsPanel is null, "closed");
+            await Task.Delay(300);
+            await ui.SettleAsync();
+        }
+
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => Times(VelkaKnihaHer) == 1, "read");
+        await OpenAsync();
+        await CloseAsync();
+        Assert.Equal(1, Times(VelkaKnihaHer));
+
+        await OpenAsync();
+        ui.Host.Pen.Upload(ui.Catalog.Book(Atlas));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.Failure?.Contains(Atlas, StringComparison.Ordinal) == true, "the next one has failed");
+        await ui.SettleAsync();
+        Assert.Equal(0, Times(Atlas));
+        await CloseAsync();
+        Assert.Equal(1, Times(Atlas));
+        await OpenAsync();
+        await CloseAsync();
+        Assert.Equal(1, Times(Atlas));
+    }
+
+    /// <summary>The offer of "Undo" waits behind the panel, so the keys must not take it.</summary>
+    [AvaloniaFact]
+    public async Task InASmallWindow_CtrlZDoesNotRevertWhatIsNotOffered()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(InASmallWindow_CtrlZDoesNotRevertWhatIsNotOffered));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        await PenFileOpsTests.DeleteFromPenAsync(ui, "neznama.bnl");
+        ui.ConfirmDialog(confirm: true);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.CanUndo && ui.Host.Pen.IsSettled, "deleted");
+        (ui.Window.Width, ui.Window.Height) = (944, 480);
+        ui.Host.MainViewModel.Zoom = 2;
+        ui.PressKey(Key.N, PhysicalKey.N, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder open");
+        await ui.SettleAsync();
+        Assert.True(transfers is { CanUndo: true, IsOutOfSight: true });
+
+        ui.PressKey(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
+        await ui.SettleAsync();
+        Assert.True(transfers.CanUndo);
+        Assert.False(File.Exists(pen.PathOf("neznama.bnl")));
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Overlay.IsOpen, "closed");
+        await ui.SettleAsync();
+        ui.PressKey(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf("neznama.bnl")), "back");
+    }
+
     [AvaloniaFact]
     public async Task InASmallWindow_AResultWaitsForItsTurn()
     {

@@ -24,6 +24,9 @@ public sealed class Announcer : Decorator
     /// <summary>What is read instead of the text, when that is clear only to somebody who sees where it is.</summary>
     public static readonly AttachedProperty<string?> SaysProperty = AvaloniaProperty.RegisterAttached<Announcer, TextBlock, string?>("Says");
 
+    /// <summary>The text has changed, but it could not be seen then, so it was not read.</summary>
+    private static readonly AttachedProperty<bool> IsMissedProperty = AvaloniaProperty.RegisterAttached<Announcer, TextBlock, bool>("IsMissed");
+
     /// <summary>Nothing is said meanwhile, because the microphone would hear it. What is still true is said afterwards.</summary>
     public static readonly StyledProperty<bool> IsSilentProperty = AvaloniaProperty.Register<Announcer, bool>(nameof(IsSilent));
 
@@ -68,12 +71,12 @@ public sealed class Announcer : Decorator
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     /// <summary>
-    /// The texts in that part of the window can be seen again. Those that have changed meanwhile were not read, because only
-    /// what is on the screen is.
+    /// The texts in that part of the window can be seen again. Those that have changed meanwhile are read now; the others have
+    /// been read already.
     /// </summary>
-    public static void SayAgain(Visual part)
+    public static void SayMissed(Visual part)
     {
-        foreach (var text in part.GetVisualDescendants().OfType<TextBlock>()) OnChanged(text);
+        foreach (var text in part.GetVisualDescendants().OfType<TextBlock>().Where(t => t.GetValue(IsMissedProperty))) OnChanged(text);
     }
 
     private static void OnChanged(TextBlock text)
@@ -125,6 +128,7 @@ public sealed class Announcer : Decorator
         }
         var shown = _changed.Where(t => GetMode(t) != AutomationLiveSetting.Off && !string.IsNullOrWhiteSpace(t.Text)
             && t.IsEffectivelyVisible && t.IsAttachedToVisualTree()).OrderByDescending(GetMode).ToList(); // errors first
+        foreach (var text in _changed) text.SetValue(IsMissedProperty, !shown.Contains(text));
         _changed.Clear();
         if (shown.Count == 0)
         {

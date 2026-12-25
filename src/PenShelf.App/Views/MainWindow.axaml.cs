@@ -139,14 +139,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// In a text box undoes the typing, as everywhere; elsewhere the last change of the pen, while "Undo" is offered. The
-    /// menu bar of a Mac gets the key before the text box does, so both have to be here.
+    /// In a text box undoes the typing, as everywhere; elsewhere the last change of the pen, while "Undo" is offered and can be
+    /// seen. The menu bar of a Mac gets the key before the text box does, so both have to be here.
     /// </summary>
     [RelayCommand]
     private void Undo()
     {
         if (FocusManager?.GetFocusedElement() is TextBox text) text.Undo();
-        else if (_viewModel?.Transfers.UndoCommand is { } undo && undo.CanExecute(null)) undo.Execute(null);
+        else if (_viewModel?.Transfers is { IsOutOfSight: false, UndoCommand: var undo } && undo.CanExecute(null)) undo.Execute(null);
     }
 
     /// <summary>The page reaches up to the top edge, with the window buttons over the sidebar, like in Finder.</summary>
@@ -221,7 +221,7 @@ public partial class MainWindow : Window
     {
         if (_awaited == control) return;
         _awaited = control;
-        for (var i = 0; i < 600 && _awaited == control && IsActive && !HasFocus() && control.IsEffectivelyVisible && control.IsAttachedToVisualTree(); i++)
+        while (_awaited == control && IsActive && !HasFocus() && control.IsEffectivelyVisible && control.IsAttachedToVisualTree())
         {
             if (control.IsEffectivelyEnabled && control.Focus(HowToFocus)) break;
             await Task.Delay(100);
@@ -247,7 +247,8 @@ public partial class MainWindow : Window
     private void OnAnyKey(object? sender, KeyEventArgs e)
     {
         _usesKeyboard = true;
-        if (_awaited is null || HasFocus() || e.Key is not (Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.PageUp or Key.PageDown or Key.Home or Key.End)) return;
+        if (_awaited is null || HasFocus() || (e.Source as Visual)?.FindAncestorOfType<TopLevel>(includeSelf: true) != this /* a menu */
+            || e.Key is not (Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.PageUp or Key.PageDown or Key.Home or Key.End)) return;
         _awaited = null;
         FocusPage();
         e.Handled = true;
@@ -324,7 +325,7 @@ public partial class MainWindow : Window
         ResultsLayer.IsVisible = !overlay.HasPanel || OverlayRoom.IsEnough(height, _resultsHeight);
         if (vm.Transfers.IsOutOfSight && ResultsLayer.IsVisible)
         {
-            Announcer.SayAgain(Results);
+            Announcer.SayMissed(Results);
             Results.LetClicksThrough();
         }
         vm.Transfers.IsOutOfSight = !ResultsLayer.IsVisible;
@@ -350,14 +351,19 @@ public partial class MainWindow : Window
     private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_overlay is not { } overlay) return;
+        // The way back must be known before that: a result that has to wait behind the panel takes the focus with it.
+        if (e.PropertyName == nameof(OverlayHost.Panel) && overlay.HasPanel) _beforePanel ??= FocusTarget.Capture(this);
         if (e.PropertyName == nameof(OverlayHost.Panel)) OverlayRoom.PlaceAgain();
         if (e.PropertyName is nameof(OverlayHost.IsOpen) or nameof(OverlayHost.Panel)) PlaceOverlays();
         switch (e.PropertyName)
         {
             case nameof(OverlayHost.Panel) when overlay.HasPanel:
-                // Switching from one panel to another keeps the place to return to.
-                _beforePanel ??= FocusTarget.Capture(this);
-                AfterLayout(() => FocusFirst(OverlayPanelLayer));
+                // Switching from one panel to another keeps the place to return to. A recording can end by itself while the user is
+                // being asked about it; the question keeps the focus then.
+                AfterLayout(() =>
+                {
+                    if (!overlay.HasDialog) FocusFirst(OverlayPanelLayer);
+                });
                 break;
             case nameof(OverlayHost.Panel):
                 var panelReturn = _beforePanel;
@@ -397,12 +403,15 @@ public partial class MainWindow : Window
             .FirstOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)
             ?.Focus(HowToFocus);
 
-    /// <summary>The focused control before an overlay opened; in a list also the item it belonged to.</summary>
+    /// <summary>
+    /// The focused control before an overlay opened; in a list also the selected item. After a click on a button of another row that
+    /// one has the focus, but the keys work with the selected one.
+    /// </summary>
     private sealed record FocusTarget(Control Control, ListBox? List, object? Item)
     {
         public static FocusTarget? Capture(TopLevel top) =>
-            top.FocusManager?.GetFocusedElement() is Control c
-                ? new FocusTarget(c, c.FindAncestorOfType<ListBox>(includeSelf: true), ItemOf(c))
+            top.FocusManager?.GetFocusedElement() is Control c && c.FindAncestorOfType<ListBox>(includeSelf: true) is var list
+                ? new FocusTarget(c, list, list?.SelectedItem ?? ItemOf(c))
                 : null;
 
         /// <summary>

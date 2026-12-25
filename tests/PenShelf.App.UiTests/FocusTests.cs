@@ -532,6 +532,102 @@ public sealed class FocusTests
         Assert.Null(ui.Host.Sounds!.Selected);
     }
 
+    /// <summary>The microphone is unplugged while the user is being asked whether to throw the recording away.</summary>
+    [AvaloniaFact]
+    public async Task ARecordingThatEndsByItself_LeavesTheFocusInTheQuestion()
+    {
+        await using var ui = await StartAsync(nameof(ARecordingThatEndsByItself_LeavesTheFocusInTheQuestion));
+        await ui.WaitUntil(() => ui.Host.Sounds!.CanReadPen, "stickers shown");
+        ui.PressKey(Key.N, PhysicalKey.N, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.Visible<SoundRecorderView>().Any(), "recorder");
+        await ui.SettleAsync();
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+        await ui.WaitUntil(() => ui.Microphone.IsOn, "records");
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.SettleAsync();
+        Assert.True(ui.Dialog!.IsVisualAncestorOf(ui.Focused!));
+
+        ui.Microphone.IsStuck = true;
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Overlay.Panel is SoundEditorViewModel { IsPreparing: false }, "ended by itself");
+        await ui.SettleAsync();
+        Assert.True(ui.Dialog!.IsVisualAncestorOf(ui.Focused!), $"{ui.Focused?.Name} has the focus");
+
+        ui.PressKey(Key.Enter, PhysicalKey.Enter); // the safe answer
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        Assert.IsType<SoundEditorViewModel>(ui.Host.MainViewModel.Overlay.Panel);
+        Assert.True(ui.Single<SoundEditorView>().IsVisualAncestorOf(ui.Focused!), $"{ui.Focused?.Name} has the focus");
+    }
+
+    /// <summary>In a small window the panel hides the button it was opened from.</summary>
+    [AvaloniaTheory]
+    [InlineData(944, 480, 2.0)]
+    [InlineData(1180, 800, 1.0)]
+    public async Task APanelOpenedFromTheButtonOfAFailure_LeadsBackToIt(int width, int height, double zoom)
+    {
+        await using var ui = await StartAsync($"{nameof(APanelOpenedFromTheButtonOfAFailure_LeadsBackToIt)}-{width}", moreBooks: 40);
+        (ui.Window.Width, ui.Window.Height) = (width, height);
+        ui.Host.MainViewModel.Zoom = zoom;
+        ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new IOException("The device is not ready.");
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasFailure, "failed");
+        await ui.SettleAsync();
+        var retry = Named<Button>(ui, "RetryButton");
+        retry.Focus(NavigationMethod.Tab);
+
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "open");
+        await ui.SettleAsync();
+        Assert.Equal(width == 944, !retry.IsEffectivelyVisible);
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "closed");
+        await ui.SettleAsync();
+
+        Assert.Same(retry, ui.Focused);
+        Assert.Null(ui.Host.Catalog.SelectedBook);
+    }
+
+    /// <summary>One item is selected, and a button of another one was clicked: that one has the focus then.</summary>
+    [AvaloniaTheory]
+    [InlineData(AppPage.Library)]
+    [InlineData(AppPage.Pen)]
+    public async Task APanel_LeavesTheSelectedItemSelected(AppPage page)
+    {
+        await using var ui = await StartAsync($"{nameof(APanel_LeavesTheSelectedItemSelected)}-{page}", moreBooks: 12);
+        ui.Show(page);
+        await ui.SettleAsync();
+        string? Selected() => page == AppPage.Library ? ui.Host.Catalog.SelectedBook?.Title : ui.Host.Pen.SelectedFile?.File.Name;
+        if (page == AppPage.Library)
+        {
+            ui.Click(ui.CatalogRow("Kniha 003"));
+            await ui.SettleAsync();
+            ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow("Kniha 007")));
+            await ui.WaitUntil(() => ui.CatalogBadge("Kniha 007") == "V tužce" && ui.Host.Pen.IsSettled, "uploaded");
+        }
+        else
+        {
+            ui.Click(ui.PenRow("Zverolekar.bnl"));
+            await ui.SettleAsync();
+            ui.Click(ui.PenRow("neznama.bnl").GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("icon")));
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+            ui.ConfirmDialog(confirm: false);
+            await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        }
+        await ui.SettleAsync();
+        var selected = Selected();
+        Assert.Equal(page == AppPage.Library ? "Kniha 003" : "Zverolekar.bnl", selected);
+
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "open");
+        await ui.SettleAsync();
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "closed");
+        await ui.SettleAsync();
+
+        Assert.Equal(selected, Selected());
+    }
+
     [AvaloniaFact]
     public async Task AFilePickerThatIsCanceled_LeavesTheFocusOnItsButton()
     {
