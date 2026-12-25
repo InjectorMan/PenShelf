@@ -38,6 +38,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private TransferJob? _nextResult;
     /// <summary>A result has just gone away; the next one waits for a moment, see <see cref="BetweenMessages"/>.</summary>
     private bool _isPause;
+    private bool _isRetrying;
     private IReadOnlyList<PenDrive> _pens = [];
 
     // Speed sample of the running phase.
@@ -49,6 +50,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _backups = backups;
         backups.Changed += (_, _) => Dispatcher.UIThread.Post(CheckUndo);
         _failed = failed;
+        failed.Changed += ShowFailure;
         _overlay = overlay;
         _queue = queue;
         _hideTimer = new DispatcherTimer { Interval = SuccessMessageTime };
@@ -120,7 +122,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
     {
         _pens = pens;
         CheckUndo();
-        ShowFailure(); // it may say that the pen has to be connected
+        _failed.PensChanged(); // the message may say that the pen has to be connected
     }
 
     /// <summary>Some backups were deleted. Without them there is nothing to go back to.</summary>
@@ -182,10 +184,19 @@ public sealed partial class TransferBarViewModel : ObservableObject
     }
 
     /// <summary>Orders everything that failed once more.</summary>
-    [RelayCommand(CanExecute = nameof(HasFailure))]
-    private void Retry()
+    [RelayCommand(CanExecute = nameof(HasFailure), AllowConcurrentExecutions = true)]
+    private async Task RetryAsync()
     {
-        _failed.Retry();
+        if (_isRetrying) return; // the button does not turn gray for that moment, it would lose the focus
+        _isRetrying = true;
+        try
+        {
+            await _failed.RetryAsync(() => _overlay.ConfirmAsync(Loc.Get("OtherPenTitle"), Loc.Get("OtherPenText"), Loc.Get("OtherPenConfirm")));
+        }
+        finally
+        {
+            _isRetrying = false;
+        }
         ShowFailure();
     }
 

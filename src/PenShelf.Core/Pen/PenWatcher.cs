@@ -66,17 +66,16 @@ public sealed class PenWatcher(IDriveProvider drives, TimeSpan interval, ILogger
     }
 
     /// <summary>
-    /// The pen as it is connected now. One that was unplugged may have come back in another place: that is a pen of the same
-    /// size connected since then. One that was there at the same time is another pen, however much it looks like it.
+    /// The pen itself while it is connected. Once it was unplugged, all that may be it: pens of the same size connected since
+    /// then, the one in the same place first. One that was there at the same time is another pen, however much it looks like it.
+    /// Which of them it really is tells <see cref="PenMemory"/>.
     /// </summary>
-    /// <returns>Null when it is not connected.</returns>
-    public PenDrive? Find(PenDrive pen)
+    public IReadOnlyList<PenDrive> Find(PenDrive pen)
     {
         var pens = Current;
-        if (pens.FirstOrDefault(p => p.Connection == pen.Connection) is { } same) return same;
-        if (!_ended.TryGetValue(pen.Connection, out var last)) return null;
-        var since = pens.Where(p => p.Connection > last && p.TotalBytes == pen.TotalBytes).ToList();
-        return since.Find(p => p.Root == pen.Root) ?? since.FirstOrDefault();
+        if (pens.FirstOrDefault(pen.IsSameAs) is { } same) return [same];
+        return _ended.TryGetValue(pen.Connection, out var last)
+            ? pens.Where(p => p.Connection > last && p.TotalBytes == pen.TotalBytes).OrderByDescending(p => p.Root == pen.Root).ToList() : [];
     }
 
     private async Task RunAsync(CancellationToken ct)

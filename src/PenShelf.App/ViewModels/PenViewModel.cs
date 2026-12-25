@@ -104,6 +104,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     /// <summary>The shown pen was read again, or is gone.</summary>
     public event EventHandler? ContentChanged;
 
+    /// <summary>What is on the pen has just been read.</summary>
+    public event Action<PenDrive, PenContent>? ContentRead;
+
     /// <summary>The content of the selected pen is known; stays so while the same pen is read again.</summary>
     public bool HasContent => _content is not null && _filesOf == SelectedPen?.Connection;
 
@@ -643,6 +646,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
                 .Select(f => known.GetValueOrDefault(f) ?? new PenFileViewModel(f, _covers, this)).ToList();
             _filesOf = pen.Connection;
             ContentChanged?.Invoke(this, EventArgs.Empty);
+            ContentRead?.Invoke(pen, content);
 
             UpdateCapacity(content);
             SetMessage(_allFiles.Count == 0 ? "PenNoBooks" : null);

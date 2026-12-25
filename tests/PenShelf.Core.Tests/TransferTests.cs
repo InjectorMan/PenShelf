@@ -486,6 +486,12 @@ public sealed class TransferTests : IDisposable
         Assert.Equal((TransferState.Failed, TransferError.PenGone), (b.State, b.Error));
         Assert.Equal(TransferState.Done, c.State);
         Assert.Equal(["c.bnl"], writer.Written);
+
+        // Ordered in the very moment when the pen was unplugged.
+        var late = queue.Enqueue(BookOf("d"), PenE)!;
+        await WaitUntil(() => late.IsFinished);
+        Assert.Equal((TransferState.Failed, TransferError.PenGone), (late.State, late.Error));
+        Assert.Equal(["c.bnl"], writer.Written);
     }
 
     [Fact]

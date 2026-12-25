@@ -232,7 +232,7 @@ public sealed class ResultsTests
     public async Task TryingAgainWithoutThePen_SaysWhatToDo_AndDoesNotForgetTheMissingBook()
     {
         await using var ui = await UiSession.StartAsync(nameof(TryingAgainWithoutThePen_SaysWhatToDo_AndDoesNotForgetTheMissingBook));
-        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava);
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava).WithFile("neznama.bnl", Bytes("unknown", 1_234));
         await ui.ConnectAsync(pen);
         await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
         var transfers = ui.Host.MainViewModel.Transfers;
@@ -260,8 +260,68 @@ public sealed class ResultsTests
         ui.PressKey(Key.OemPeriod, PhysicalKey.Period, RawInputModifiers.Control);
         writing.SetResult(); // the old one has the same name, up to the case
         await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
-        Assert.Equal(["Doprava_1001.bnl"], FilesOn(pen));
+        Assert.Equal(["Doprava_1001.bnl", "neznama.bnl"], FilesOn(pen));
         Assert.False(transfers.HasFailure);
+    }
+
+    /// <summary>One cable, two pens, one after the other.</summary>
+    [AvaloniaFact]
+    public async Task TryingAgainOnAPenWithOtherBooks_AsksWhetherItIsTheRightOne()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TryingAgainOnAPenWithOtherBooks_AsksWhetherItIsTheRightOne));
+        var (mine, other) = (FirstPen(ui), ui.NewPen("pen2").WithFile("Zverolekar.bnl", OldZverolekar));
+        await ui.ConnectAsync(mine);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new Core.Pen.PenUnavailableException("unplugged");
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        ui.Writer.Failing.Clear();
+        await ui.DisconnectAsync(mine);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var before = FilesOn(other);
+
+        var retry = ui.ButtonWithText("Zkusit znovu");
+        ui.Click(retry);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        ui.Screenshot("asks");
+        Assert.True(ui.ShowsText("Je to stejná tužka?"));
+        ui.ConfirmDialog(confirm: false);
+        await ui.WaitUntil(() => ui.Dialog is null, "answered");
+        await ui.SettleAsync();
+        Assert.True(transfers.HasFailure);
+        Assert.Equal(before, FilesOn(other));
+
+        ui.Click(retry);
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks again");
+        ui.ConfirmDialog(confirm: true);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.False(transfers.HasFailure);
+    }
+
+    /// <summary>The message sends the user to the backups, and they restore the file.</summary>
+    [AvaloniaFact]
+    public async Task AfterTheMissingFileWasRestored_NothingSaysThatItIsMissing()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AfterTheMissingFileWasRestored_NothingSaysThatItIsMissing));
+        var pen = ui.NewPen("pen").WithFile("Doprava_1001.bnl", OldDoprava);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Doprava)));
+        await ui.WaitUntil(() => transfers.HasFailure, "failed");
+        Assert.Contains("chybí", transfers.Failure);
+        ui.Writer.LosesOld = false;
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+
+        var panel = await ui.OpenBackupsAsync();
+        await ui.WaitUntil(() => ui.BackupRows().Count == 1, "listed");
+        ui.Click(ui.ButtonWithText("Obnovit", panel));
+
+        await ui.WaitUntil(() => transfers.Failure == $"Nepodařilo se nahrát {Doprava}: tužka se odpojila", "only that the update has failed");
+        Assert.Equal(["Doprava_1001.bnl"], FilesOn(pen));
     }
 
     /// <summary>"Try again" waits behind another book, and there it is canceled.</summary>

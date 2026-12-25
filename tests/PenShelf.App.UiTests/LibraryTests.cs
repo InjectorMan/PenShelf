@@ -552,6 +552,7 @@ public sealed class LibraryTests
         var transfers = ui.Host.MainViewModel.Transfers;
         await ui.WaitUntil(() => transfers.QueuedCount == 1, "the deletion waits");
 
+        var books = Directory.GetFiles(first.Root).ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
         Directory.Delete(first.Root, recursive: true);
         await ui.DisconnectAsync(first);
         await ui.WaitUntil(() => transfers is { HasActive: false, HasFailure: true } && ui.Host.Pen.SelectedPen?.Root == other.Root, "the other one is shown");
@@ -562,12 +563,14 @@ public sealed class LibraryTests
         Assert.Equal(before, Directory.GetFiles(other.Root).Order());
 
         // It comes back as another drive, while the other pen is still shown.
-        var back = ui.NewPen("pen3").WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava));
+        var back = ui.NewPen("pen3");
+        foreach (var (name, content) in books) back.WithFile(name, content);
         await ui.ConnectAsync(back);
         await ui.WaitUntil(() => ui.Host.Pen.Pens.Count == 2, "it is back");
         ui.Click(ui.ButtonWithText("Zkusit znovu"));
         await ui.WaitUntil(() => transfers is { HasActive: false, HasQueue: false, HasFailure: false }, "all done");
-        Assert.Equal(["velka_kniha_her_3000.bnl"], Directory.GetFiles(back.Root).Select(Path.GetFileName));
+        Assert.Null(ui.Dialog); // it is known by its books
+        Assert.Equal(books.Keys.Except(["doprava_1001.bnl"]).Append("velka_kniha_her_3000.bnl").Order(), Directory.GetFiles(back.Root).Select(Path.GetFileName).Order());
         Assert.Equal(before, Directory.GetFiles(other.Root).Order());
     }
 

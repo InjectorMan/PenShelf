@@ -126,6 +126,11 @@ public sealed class AppHost : IAsyncDisposable
             new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         uploadTarget.Inner = Pen;
         var failed = Failed = new FailedJobs(_transfers, Watcher.Find);
+        Pen.ContentRead += (pen, content) =>
+        {
+            _transfers.Pens.Remember(pen, content);
+            _ = failed.LookForLostAsync(pen, content);
+        };
         if (options.Sounds is { } tools)
             Sounds = new SoundsViewModel(Pen, _transfers, failed, overlay,
                 new SoundNotes(options.Paths, logs.CreateLogger<SoundNotes>()), tools, options.Recorder, _shell,

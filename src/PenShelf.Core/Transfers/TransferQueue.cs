@@ -201,6 +201,17 @@ public sealed class TransferJob
         HasLostOld = true;
     }
 
+    /// <summary>The pen has been read, and everything that was said to be missing is there.</summary>
+    /// <returns>Whether it is so.</returns>
+    public bool FindLost(PenContent content)
+    {
+        var files = content.Files.Select(f => (f.Name, f.Size)).Concat(content.Sounds.Select(s => (Name: s.Path, s.Size))).ToList();
+        bool IsThere(BackupEntry lost) => files.Any(f => f.Size == lost.Size && string.Equals(f.Name, lost.FileName, StringComparison.OrdinalIgnoreCase));
+        if (!HasLostOld || !AllLost.All(IsThere)) return false;
+        (HasLostOld, Lost) = (false, []);
+        return true;
+    }
+
     internal void AddBackup(BackupEntry entry)
     {
         lock (_backups) _backups.Add(entry);
@@ -257,6 +268,8 @@ public sealed class TransferQueue : IAsyncDisposable
     /// <summary>When the running job got on the last time.</summary>
     private long _lastSign = Stopwatch.GetTimestamp();
     private readonly List<TransferJob> _ended = [];
+    /// <summary>Null until somebody tells which pens are connected.</summary>
+    private HashSet<long>? _connections;
     /// <summary>The last job whose book was downloaded before its turn, and the end of that work.</summary>
     private (TransferJob Job, Task Work)? _ahead;
 
@@ -287,6 +300,9 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         get { lock (_lock) return _pending.ToList(); }
     }
+
+    /// <summary>What was on the pens when something was being done with them.</summary>
+    public PenMemory Pens { get; } = new();
 
     /// <summary>Jobs that are over, but nobody has looked at how they ended.</summary>
     public IReadOnlyList<TransferJob> Ended
@@ -426,7 +442,11 @@ public sealed class TransferQueue : IAsyncDisposable
 
     /// <summary>Orders a job that failed once more; null when the same or something in its way already waits.</summary>
     /// <param name="pen">The pen may be in another place now than it was the first time.</param>
-    public TransferJob? EnqueueAgain(TransferJob failed, PenDrive pen)
+    /// <param name="takesChanged">
+    /// The user knows that the file on the pen is not the one from before (<see cref="TransferError.FileChanged"/>), and wants
+    /// it replaced or deleted all the same.
+    /// </param>
+    public TransferJob? EnqueueAgain(TransferJob failed, PenDrive pen, bool takesChanged = false)
     {
         // Otherwise nobody would know that the old version has to come back when this attempt fails, too.
         var lost = failed.AllLost;
@@ -440,8 +460,7 @@ public sealed class TransferQueue : IAsyncDisposable
             _ => EnqueueName(pen, Now(failed.Target!), failed.NewName!, failed.Title, failed.TotalBytes),
         };
 
-        // The user has been told that the file is not the one from before, and wants it all the same.
-        PenFileRef Now(PenFileRef file) => failed.Error == TransferError.FileChanged ? file with { Size = null } : file;
+        PenFileRef Now(PenFileRef file) => takesChanged && failed.Error == TransferError.FileChanged ? file with { Size = null } : file;
     }
 
     private void RequireBackups()
@@ -462,6 +481,9 @@ public sealed class TransferQueue : IAsyncDisposable
         JobChanged?.Invoke(this, job);
         _channel.Writer.TryWrite(job);
         DownloadAhead();
+        bool isGone;
+        lock (_lock) isGone = _connections?.Contains(job.Pen.Connection) == false;
+        if (isGone) EndWithoutPen(job); // just now
         return job;
     }
 
@@ -487,10 +509,12 @@ public sealed class TransferQueue : IAsyncDisposable
     public void EndWithoutPen(IEnumerable<PenDrive> connected)
     {
         var there = connected.Select(p => p.Connection).ToHashSet();
+        lock (_lock) _connections = there;
         foreach (var job in Pending.Reverse())
-            if (!there.Contains(job.Pen.Connection))
-                job.Interrupt(new PenUnavailableException($"Pen '{job.Pen.Root}' was disconnected."));
+            if (!there.Contains(job.Pen.Connection)) EndWithoutPen(job);
     }
+
+    private static void EndWithoutPen(TransferJob job) => job.Interrupt(new PenUnavailableException($"Pen '{job.Pen.Root}' was disconnected."));
 
     public void CancelAll()
     {
@@ -609,6 +633,7 @@ public sealed class TransferQueue : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
             // Nothing can be done without the pen, and there is no need to download the rest of the queue for it.
             if (!Directory.Exists(job.Pen.Root)) throw new PenUnavailableException($"Pen '{job.Pen.Root}' is not connected.");
+            Pens.Remember(job.Pen, TouchedFiles(job));
             _writer.RemoveLeftovers(job.Pen.Root);
             if (job.Kind != TransferKind.Upload) UsePen();
             switch (job.Kind)

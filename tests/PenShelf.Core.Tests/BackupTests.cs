@@ -769,7 +769,11 @@ public sealed class BackupTests : IDisposable
             for (var i = 0; i < 500 && second.State != TransferState.Downloading; i++) await Task.Delay(10);
             Assert.True(queue.NeedsBackup(first.Backups.Single().Id)); // nobody may delete it now
         }
-        if (how == Second.UnpluggedWhileWaiting) queue.EndWithoutPen([]);
+        if (how == Second.UnpluggedWhileWaiting)
+        {
+            queue.EndWithoutPen([]);
+            queue.EndWithoutPen([_drive]);
+        }
         if (how == Second.CanceledWhileDownloading) second.Cancel();
         await Finished(second);
         Assert.True(second.HasLostOld);
@@ -973,7 +977,12 @@ public sealed class BackupTests : IDisposable
         var first = await Finished(queue.EnqueueDelete(_drive, new PenFileRef("kniha.bnl", "Kniha", seen.Length), seen.Length)!);
         Assert.Equal((TransferError.FileChanged, true), (first.Error, first.HasChangedPen)); // the pen has to be read again
 
-        var second = await Finished(queue.EnqueueAgain(first, _drive)!);
+        // Nobody has told the user that yet.
+        first = await Finished(queue.EnqueueAgain(first, _drive)!);
+        Assert.Equal(TransferError.FileChanged, first.Error);
+        Assert.Empty(store.List());
+
+        var second = await Finished(queue.EnqueueAgain(first, _drive, takesChanged: true)!);
 
         Assert.Equal(TransferState.Done, second.State);
         Assert.Equal(now, File.ReadAllBytes(store.PathOf(Assert.Single(store.List()))));

@@ -148,6 +148,7 @@ public sealed class RandomFaultsTests(ITestOutputHelper output) : IDisposable
             Directory.Move(Away, _pen);
             (_isUnplugged, _isReplaced) = (false, false);
             _drive = _drive with { Connection = _drive.Connection + 1 };
+            _queue.EndWithoutPen([_drive]);
         }
 
         // ---- the transfer ----
