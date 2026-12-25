@@ -127,6 +127,7 @@ public sealed class SoundTests : IDisposable
     public void CleanTitle_DropsHalvesOfCharacters()
     {
         Assert.Equal("Pes 🐶", PenSounds.CleanTitle("  Pes 🐶 "));
+        Assert.Equal("Pes a kočka", PenSounds.CleanTitle("\tPes a\tkočka\r\n"));
         var cut = PenSounds.CleanTitle("Pes 🐶"[..^1]);
         Assert.Equal("Pes", cut);
         Assert.Equal("Pes.mp3", PenSounds.MusicName(cut, []));
@@ -137,6 +138,8 @@ public sealed class SoundTests : IDisposable
     {
         Assert.Equal("Kouzelnic2.mp3", PenSounds.MusicName("Kouzelníci", ["kouzelnici.mp3"]));
         Assert.Equal("sound3.mp3", PenSounds.MusicName("", ["sound.mp3", "sound2.mp3"]));
+        Assert.Equal("Con2.mp3", PenSounds.MusicName("Con", [])); // Windows cannot make a file of that name
+        Assert.Equal("Lpt12.mp3", PenSounds.MusicName("Lpt1", []));
     }
 
     [Fact]

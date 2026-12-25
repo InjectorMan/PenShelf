@@ -14,8 +14,8 @@ namespace PenShelf.App.ViewModels;
 /// </summary>
 public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordingPanel, ILocalizedPanel
 {
-    /// <summary>Longer recordings are most likely forgotten ones.</summary>
-    public static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
+    /// <summary>Longer recordings are most likely forgotten ones; a fairy tale read aloud should fit in.</summary>
+    public static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(0.4);
     /// <summary>
     /// The microphone gives something every 50 ms. This long without anything means that it was unplugged or that the disk is
@@ -35,8 +35,10 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
     /// <summary>Length of the recording when it grew the last time.</summary>
     private (TimeSpan Length, long At) _last;
 
-    public SoundRecorderViewModel(SoundsViewModel owner, ISoundRecorder microphone, int? sticker)
+    /// <param name="behind">An earlier recording that comes back when there is no better one.</param>
+    public SoundRecorderViewModel(SoundsViewModel owner, ISoundRecorder microphone, int? sticker, SoundEditorViewModel? behind = null)
     {
+        Behind = behind;
         _owner = owner;
         _microphone = microphone;
         _sticker = sticker;
@@ -52,6 +54,7 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
     public partial bool IsRecording { get; private set; }
 
     public bool HasUnsavedRecording => IsRecording;
+    public ObservableObject? Behind { get; }
 
     [ObservableProperty]
     public partial string TimeText { get; private set; } = "0:00";
@@ -123,22 +126,23 @@ public sealed partial class SoundRecorderViewModel : ObservableObject, IRecordin
         // -50 dB to 0 dB; the ear does not hear in a straight line either.
         Level = Math.Clamp(100 + 40 * Math.Log10(Math.Max(recording.Level, 1e-6)), 0, 100);
         if (length > _last.Length) _last = (length, Stopwatch.GetTimestamp());
-        if (length >= Longest) Finish();
-        else if (Stopwatch.GetElapsedTime(_last.At) > Standstill) Finish(byItself: true);
+        if (length >= Longest) Finish("SoundTooLong");
+        else if (Stopwatch.GetElapsedTime(_last.At) > Standstill) Finish("SoundInterrupted", "SoundNoMicrophone");
     }
 
-    /// <param name="byItself">The microphone stopped although the user may still be talking.</param>
-    private void Finish(bool byItself = false)
+    /// <param name="warningKey">The recording has ended by itself, although the user may still be talking.</param>
+    /// <param name="problemKey">What to say when there is nothing in it.</param>
+    private void Finish(string? warningKey = null, string? problemKey = null)
     {
         if (StopRecording() is not { } recording) return;
         if (recording.Length < Shortest || recording.Peak < Nothing)
         {
-            ProblemKey = byItself ? "SoundNoMicrophone" : recording.Length < Shortest ? "SoundTooShort"
-                : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard";
+            ProblemKey = problemKey ?? (recording.Length < Shortest ? "SoundTooShort"
+                : OperatingSystem.IsWindows() ? "SoundNotHeardWindows" : "SoundNotHeard");
             FileHashing.TryDelete(_file);
             return;
         }
-        _owner.UseRecording(_file, _sticker, byItself ? "SoundInterrupted" : null);
+        _owner.UseRecording(_file, _sticker, warningKey);
     }
 
     private IRecording? StopRecording()

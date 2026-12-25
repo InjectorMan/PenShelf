@@ -34,6 +34,8 @@ public sealed partial class SoundsViewModel : ObservableObject
     private readonly List<SoundItemViewModel> _sheet;
     private SoundEditorViewModel? _editor;
     private SoundRecorderViewModel? _recorder;
+    /// <summary>A recording that waits behind the microphone for a better one, see <see cref="RecordAgainAsync"/>.</summary>
+    private SoundEditorViewModel? _firstTake;
     /// <summary>More files were given at once; each gets the panel in turn.</summary>
     private readonly Queue<string> _waitingFiles = new();
     private int _fileCount;
@@ -57,9 +59,10 @@ public sealed partial class SoundsViewModel : ObservableObject
         Stickers = _sheet;
 
         // What an earlier run left behind when it was closed in the middle of the work. Newer files may belong to another
-        // PenShelf that is just recording: a Mac can be made to run two of them.
+        // PenShelf that is just recording: a Mac can be made to run two of them. And after a crash somebody may still want to
+        // look for a recording there.
         if (Directory.Exists(workDirectory))
-            foreach (var file in new DirectoryInfo(workDirectory).EnumerateFiles().Where(f => f.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1)))
+            foreach (var file in new DirectoryInfo(workDirectory).EnumerateFiles().Where(f => f.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-7)))
                 FileHashing.TryDelete(file.FullName);
 
         _pen.ContentChanged += (_, _) => Reload();
@@ -209,7 +212,11 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>Rebuilds the composed texts after a language change.</summary>
     public void RefreshTexts()
     {
-        foreach (var item in Stickers.Concat(Music)) item.RefreshTexts();
+        foreach (var item in Stickers.Concat(Music))
+        {
+            item.BusyText = null; // said again in a moment, see RefreshBusy
+            item.RefreshTexts();
+        }
         OnPropertyChanged(nameof(Hint));
         RefreshBusy();
         RefreshSummary();
@@ -280,6 +287,7 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     internal Task OpenAsync(SoundItemViewModel item)
     {
+        if (_overlay.IsOpen) return Task.CompletedTask; // it could be a recording that is not saved yet
         if (item.IsFree) return NewAsync(item.Number);
         _overlay.ShowPanel(new SoundDetailViewModel(item, this, _overlay.ClosePanel));
         return Task.CompletedTask;
@@ -322,11 +330,11 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     /// <summary>A sound for the first free sticker, or among the songs when those are shown.</summary>
     [RelayCommand(CanExecute = nameof(HasPen))]
-    private Task AddAsync() => NewAsync(null);
+    private Task AddAsync() => _overlay.IsOpen ? Task.CompletedTask : NewAsync(null);
 
     /// <summary>The same straight from a file.</summary>
     [RelayCommand(CanExecute = nameof(HasPen))]
-    private Task AddFileAsync() => PickAsync(null);
+    private Task AddFileAsync() => _overlay.IsOpen ? Task.CompletedTask : PickAsync(null);
 
     /// <summary>Offers to record the sound or to choose a file with it.</summary>
     internal async Task NewAsync(int? sticker)
@@ -341,11 +349,34 @@ public sealed partial class SoundsViewModel : ObservableObject
         _overlay.ShowPanel(_recorder);
     }
 
+    /// <summary>
+    /// Records once more instead of the recording in the panel. That one waits meanwhile: it comes back when the microphone is
+    /// closed, and only a finished new recording takes its place, together with its name.
+    /// </summary>
+    internal async Task RecordAgainAsync(SoundEditorViewModel editor)
+    {
+        await Player.StopAsync();
+        if (_microphone is null || _editor != editor) return;
+        _firstTake = editor;
+        _editor = null;
+        _recorder = new SoundRecorderViewModel(this, _microphone, editor.Target?.Number, editor);
+        _overlay.ShowPanel(_recorder);
+    }
+
     private void LeaveRecorder()
     {
         var recorder = _recorder!;
         _recorder = null;
         recorder.Abandon();
+        var first = _firstTake;
+        _firstTake = null;
+        if (first is null) return;
+        if (_overlay.Panel == first)
+        {
+            _editor = first;
+            RefreshBusy(); // the pen may have changed meanwhile
+        }
+        else _ = DiscardAsync(first);
     }
 
     /// <summary>The recording is done; <paramref name="file"/> belongs to the editor from now on.</summary>
@@ -367,7 +398,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     /// <summary>Files chosen in the picker or dropped on the page; on <paramref name="sticker"/> when it was on one.</summary>
     public void Add(IReadOnlyList<string> files, int? sticker = null)
     {
-        if (!HasPen || files.Count == 0) return;
+        if (files.Count == 0 || !(_overlay.Panel is SoundRecorderViewModel || HasPen && _overlay.Panel is null or SoundDetailViewModel)) return;
         _waitingFiles.Clear();
         foreach (var file in files) _waitingFiles.Enqueue(file);
         _fileCount = files.Count;
@@ -378,27 +409,32 @@ public sealed partial class SoundsViewModel : ObservableObject
     private List<SoundTarget> Targets()
     {
         var busy = _pen.BusyFiles;
-        return Stickers.Where(s => !busy.Contains(PathOf(s))).Select(s => s.IsFree
-                ? new SoundTarget(s.Number, Loc.Format("SoundTargetFree", s.Label))
-                : new SoundTarget(s.Number, Loc.Format("SoundTargetUsed", s.Label, s.Title), s.Title))
-            .Prepend(new SoundTarget(null, Loc.Get("SoundTargetMusic"))).ToList();
+        return Stickers.Where(s => !busy.Contains(PathOf(s))).Select(s => new SoundTarget(s.Number, s.IsFree ? null : s.Title))
+            .Prepend(new SoundTarget(null)).ToList();
+    }
+
+    /// <summary>The first free sticker, but not one that still waits for a sound that did not get to the pen.</summary>
+    internal SoundTarget? FirstFree(IReadOnlyList<SoundTarget> targets)
+    {
+        var awaited = _failed.All.Select(j => j.Sound?.PenPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return targets.FirstOrDefault(t => t is { Number: { } n, Replaced: null } && !awaited.Contains(PenSounds.StickerPath(n)));
     }
 
     private void OpenEditor(int? sticker, bool isRecording = false, string? warningKey = null)
     {
         var targets = Targets();
-        // A sound that did not get to the pen is going to be tried again on its own sticker.
-        var awaited = _failed.All.Select(j => j.Sound?.PenPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var target = sticker is not null ? targets.Find(t => t.Number == sticker)
-            : IsMusicTab ? targets[0]
-            : targets.Find(t => t is { Number: { } n, Replaced: null } && !awaited.Contains(PenSounds.StickerPath(n)));
+        var first = isRecording ? _firstTake : null;
+        var isChosen = first?.IsTargetChosen ?? (sticker is not null || IsMusicTab);
+        if (first is { Target: { } before }) sticker = before.Number;
+        var target = isChosen ? targets.Find(t => t.Number == sticker) : FirstFree(targets);
 
         var source = _waitingFiles.Dequeue();
-        var editor = new SoundEditorViewModel(this, source, targets, target, _fileCount - _waitingFiles.Count, _fileCount,
+        var editor = new SoundEditorViewModel(this, source, targets, target, isChosen, _fileCount - _waitingFiles.Count, _fileCount,
             isRecording, warningKey);
-        var before = _editor;
+        if (first is not null) editor.Title = first.Title;
+        var replaced = _editor;
         _editor = editor;
-        if (before is not null) _ = DiscardAsync(before);
+        if (replaced is not null) _ = DiscardAsync(replaced);
         else _ = Player.StopAsync();
         _overlay.ShowPanel(editor);
         _ = PrepareAsync(editor);
@@ -432,9 +468,8 @@ public sealed partial class SoundsViewModel : ObservableObject
             }
             result = WorkFile(".wav");
             var gain = await Task.Run(() => SoundLevel.Normalize(input, result, trim: editor.IsRecording, ct), ct);
-            var length = WavFile.TryReadInfo(result)!.Duration;
             ct.ThrowIfCancellationRequested();
-            if (length <= TimeSpan.Zero) throw new SoundException("The sound is empty.");
+            if (WavFile.TryReadInfo(result) is not { Duration: var length } || length <= TimeSpan.Zero) throw new SoundException("The sound is empty.");
             editor.Prepared = new PreparedSound(result, length, gain);
             result = null;
         }
@@ -455,6 +490,13 @@ public sealed partial class SoundsViewModel : ObservableObject
         }
     }
 
+    /// <summary>The recording is still there, so it is worth another attempt once there is room on the disk.</summary>
+    internal Task PrepareAgainAsync(SoundEditorViewModel editor)
+    {
+        editor.IsUnreadable = false;
+        return PrepareAsync(editor);
+    }
+
     /// <summary>
     /// Sends the sound to the pen. Until the queue has taken it over, it belongs to the panel: whatever goes wrong, the
     /// panel stays open and nothing is lost.
@@ -462,6 +504,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     internal async Task UploadAsync(SoundEditorViewModel editor)
     {
         if (editor is not { Prepared: { } prepared, Target: { } target } || _pen.SelectedPen is not { } pen) return;
+        editor.HasTargetError = false;
         await Player.StopAsync();
         var title = PenSounds.CleanTitle(editor.Title);
         var file = await FileForAsync(editor, prepared, target, title);
@@ -473,7 +516,9 @@ public sealed partial class SoundsViewModel : ObservableObject
         }
 
         var path = target.Number is { } number ? PenSounds.StickerPath(number)
-            : PenSounds.MusicName(title, _pen.Sounds.Select(s => s.Path).Concat(_pen.BusyFiles));
+            // Also not that of a song which waits for another attempt.
+            : PenSounds.MusicName(title, _pen.Sounds.Select(s => s.Path).Concat(_pen.BusyFiles)
+                .Concat(_failed.All.Select(j => j.Sound?.PenPath).OfType<string>()));
         var there = target.Number is null ? null : Stickers.Single(s => s.Number == target.Number);
         var name = title.Length > 0 ? title : Loc.Get("SoundUnnamed");
         var job = _pen.SelectedPen?.Root != pen.Root ? null : _transfers.EnqueueSound(pen, new SoundFile(file, path),
@@ -500,7 +545,8 @@ public sealed partial class SoundsViewModel : ObservableObject
         editor.IsFinishing = song is not null;
         try
         {
-            if (song is null) WavFile.SetTitle(prepared.File, title);
+            // Windows needs a moment to close the file when it has just been played.
+            if (song is null) await FileHashing.WhenFreeAsync(() => WavFile.SetTitle(prepared.File, title));
             else if (editor.IsMp3) await Task.Run(() => CopySong(editor.Source, song), editor.Canceled);
             else await _tools.EncodeMp3Async(prepared.File, song, editor.Canceled);
             editor.Canceled.ThrowIfCancellationRequested();

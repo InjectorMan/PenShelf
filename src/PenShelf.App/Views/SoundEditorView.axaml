@@ -44,6 +44,8 @@
             </StackPanel>
           </Grid>
           <TextBlock Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Classes="error" TextWrapping="Wrap" />
+          <Button Name="PrepareAgainButton" Classes="quiet" Content="{loc:Tr RetryButton}" Command="{Binding PrepareAgainCommand}"
+                  IsVisible="{Binding CanPrepareAgain}" />
         </StackPanel>
       </ScrollViewer>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">

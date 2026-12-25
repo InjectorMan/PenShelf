@@ -249,8 +249,12 @@
   <data name="SoundWaitsForPen" xml:space="preserve"><value>Tužka se odpojila. Zvuk tu počká, než ji zase připojíte.</value></data>
   <data name="SoundNotMade" xml:space="preserve"><value>Soubor pro tužku se nepodařilo připravit. Zkuste to znovu, nebo vyberte jiné místo.</value></data>
   <data name="SoundInterrupted" xml:space="preserve"><value>Mikrofon přestal nahrávat. Poslechněte si, jestli je tam všechno.</value></data>
+  <data name="SoundTooLong" xml:space="preserve"><value>Nahrávání po {0} minutách samo skončilo. Poslechněte si, jestli je tam všechno.</value></data>
+  <data name="RecordingNotPrepared" xml:space="preserve"><value>Nahrávku se nepodařilo zpracovat, ale neztratila se. Uvolněte místo na disku počítače a zkuste to znovu.</value></data>
   <data name="RecordingLeaveTitle" xml:space="preserve"><value>Zahodit nahrávku?</value></data>
   <data name="RecordingLeaveText" xml:space="preserve"><value>Ještě není v tužce a nepůjde vrátit.</value></data>
+  <data name="RecordingsLeaveTitle" xml:space="preserve"><value>Zahodit nahrávky ({0})?</value></data>
+  <data name="RecordingsLeaveText" xml:space="preserve"><value>Ještě nejsou v tužce a nepůjdou vrátit.</value></data>
   <data name="RecordingLeaveConfirm" xml:space="preserve"><value>Zahodit</value></data>
   <data name="SoundNoMedia" xml:space="preserve"><value>Tenhle systém Windows je bez multimediálních funkcí. V Nastavení mezi volitelnými funkcemi přidejte Media Feature Pack.</value></data>
   <data name="SoundFiles" xml:space="preserve"><value>Zvukové soubory</value></data>

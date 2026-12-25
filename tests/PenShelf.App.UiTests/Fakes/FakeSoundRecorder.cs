@@ -10,6 +10,8 @@ public sealed class FakeSoundRecorder : ISoundRecorder
     /// <summary>Length and loudness the next recording is going to have.</summary>
     public TimeSpan Length { get; set; } = TimeSpan.FromSeconds(3);
     public double Loudness { get; set; } = 0.1;
+    /// <summary>What it writes cannot be read, as when something is in the way for the moment.</summary>
+    public bool WritesNonsense { get; set; }
     /// <summary>It was unplugged: nothing comes from it any more.</summary>
     public bool IsStuck { get; set; }
 
@@ -23,7 +25,7 @@ public sealed class FakeSoundRecorder : ISoundRecorder
     public IRecording Start(string wav)
     {
         if (!IsPluggedIn) throw new SoundException("no microphone");
-        File.WriteAllBytes(wav, FakeSoundTools.Tone(Length, Loudness));
+        File.WriteAllBytes(wav, WritesNonsense ? [1, 2, 3] : FakeSoundTools.Tone(Length, Loudness));
         IsOn = true;
         Recordings++;
         return new Recording(this);

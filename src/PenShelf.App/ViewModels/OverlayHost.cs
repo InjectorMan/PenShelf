@@ -9,6 +9,9 @@ public interface IRecordingPanel
 {
     /// <summary>The recording would be lost with the panel.</summary>
     bool HasUnsavedRecording { get; }
+
+    /// <summary>The panel that comes back when this one is closed.</summary>
+    ObservableObject? Behind => null;
 }
 
 /// <summary>A panel with texts it composes itself. On a Mac the language can be switched in the menu bar while it is open.</summary>
@@ -47,7 +50,7 @@ public sealed partial class OverlayHost : ObservableObject
             && !await ConfirmAsync(Loc.Get("RecordingLeaveTitle"), Loc.Get("RecordingLeaveText"),
                 Loc.Get("RecordingLeaveConfirm"), destructive: true))
             return;
-        if (Panel == panel) Panel = null; // not another one that came meanwhile
+        if (Panel == panel) Panel = (panel as IRecordingPanel)?.Behind; // not another one that came meanwhile
     }
 
     /// <summary>Asks a yes/no question; completes with false when the user cancels or presses Esc.</summary>

@@ -18,13 +18,16 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
     /// <summary>The transfer is not going to be tried again, so nobody needs its local file any more.</summary>
     public event Action<TransferJob>? GivenUp;
 
-    /// <summary>Remembers the job when it has to wait here, and forgets an earlier failure of the same thing.</summary>
+    /// <summary>
+    /// Remembers the job when it has to wait here, and forgets an earlier failure of the same thing. Never a sound: another
+    /// one for the same place does not say that the first one is not wanted any more, and it may be the only copy.
+    /// </summary>
     /// <returns>Whether it waits.</returns>
     public bool Finished(TransferJob job)
     {
-        foreach (var earlier in _jobs.Where(j => j.IsSameAs(job)).ToList()) Drop(earlier);
+        foreach (var earlier in _jobs.Where(j => j.Sound is null && j != job && j.IsSameAs(job)).ToList()) Drop(earlier);
         var waits = job.State == TransferState.Failed || job is { State: TransferState.Canceled, Sound: not null };
-        if (waits) _jobs.Add(job);
+        if (waits && !_jobs.Contains(job)) _jobs.Add(job);
         return waits;
     }
 
@@ -38,9 +41,9 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
     /// <summary>A pen that was unplugged may come back in another place.</summary>
     private PenDrive PenFor(TransferJob job) => Directory.Exists(job.Pen.Root) ? job.Pen : selectedPen() ?? job.Pen;
 
-    public void GiveUp()
+    public void GiveUp(IReadOnlyList<TransferJob> jobs)
     {
-        foreach (var job in _jobs.ToList()) Drop(job);
+        foreach (var job in jobs.Where(_jobs.Contains).ToList()) Drop(job);
     }
 
     private void Drop(TransferJob job)

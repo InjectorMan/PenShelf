@@ -135,7 +135,7 @@ public sealed class AppHost : IAsyncDisposable
         var update = new UpdateViewModel(options.Updater, _transfers, overlay, leaving, options.Exit,
             logs.CreateLogger<UpdateViewModel>());
         var language = new LanguageViewModel(settings);
-        var transferBar = new TransferBarViewModel(_transfers, failed);
+        var transferBar = new TransferBarViewModel(_transfers, failed, overlay);
         transferBar.ProgressChanged += transfers =>
         {
             Catalog.ShowProgress(Pen.ByBook(transfers));

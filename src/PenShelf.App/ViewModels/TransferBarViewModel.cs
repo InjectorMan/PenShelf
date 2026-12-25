@@ -24,6 +24,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     private readonly TransferQueue _queue;
     private readonly FailedJobs _failed;
+    private readonly OverlayHost _overlay;
     private readonly ConcurrentQueue<TransferJob> _finished = new();
     private readonly DispatcherTimer _hideTimer;
     private int _refreshScheduled;
@@ -35,9 +36,10 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
     private string _speed = "";
 
-    public TransferBarViewModel(TransferQueue queue, FailedJobs failed)
+    public TransferBarViewModel(TransferQueue queue, FailedJobs failed, OverlayHost overlay)
     {
         _failed = failed;
+        _overlay = overlay;
         _queue = queue;
         _hideTimer = new DispatcherTimer { Interval = SuccessMessageTime };
         _hideTimer.Tick += (_, _) => HideMessage();
@@ -156,10 +158,17 @@ public sealed partial class TransferBarViewModel : ObservableObject
         ShowFailure();
     }
 
+    /// <summary>Asks when a sound would be thrown away: a recording exists nowhere else.</summary>
     [RelayCommand]
-    private void DismissFailure()
+    private async Task DismissFailureAsync()
     {
-        _failed.GiveUp();
+        var jobs = _failed.All.ToList();
+        var sounds = jobs.Count(j => j.Sound is not null);
+        if (sounds > 0 && !await _overlay.ConfirmAsync(
+                sounds == 1 ? Loc.Get("RecordingLeaveTitle") : Loc.Format("RecordingsLeaveTitle", sounds),
+                Loc.Get(sounds == 1 ? "RecordingLeaveText" : "RecordingsLeaveText"), Loc.Get("RecordingLeaveConfirm"), destructive: true))
+            return;
+        _failed.GiveUp(jobs); // not what has failed meanwhile
         ShowFailure();
     }
 
