@@ -30,6 +30,7 @@
   <data name="MatchPending" xml:space="preserve"><value>Verifying…</value></data>
   <data name="MatchCurrent" xml:space="preserve"><value>Current</value></data>
   <data name="MatchOlder" xml:space="preserve"><value>Older version</value></data>
+  <data name="MatchUnreadable" xml:space="preserve"><value>Unreadable</value></data>
   <data name="MatchUnknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="MatchDuplicate" xml:space="preserve"><value>Duplicate</value></data>
   <data name="MatchMaybe" xml:space="preserve"><value>maybe: {0}</value></data>

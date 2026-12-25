@@ -10,9 +10,13 @@ public sealed class FakeEjector : IPenEjector
     /// <summary>Returns whether the pen could be ejected.</summary>
     public Func<string, bool> OnEject { get; set; } = _ => true;
 
-    public Task<bool> EjectAsync(string root)
+    /// <summary>The system takes this long to answer.</summary>
+    public Task Delay { get; set; } = Task.CompletedTask;
+
+    public async Task<bool> EjectAsync(string root)
     {
         Ejected.Add(root);
-        return Task.FromResult(OnEject(root));
+        await Delay;
+        return OnEject(root);
     }
 }

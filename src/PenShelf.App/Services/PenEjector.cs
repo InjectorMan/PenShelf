@@ -21,7 +21,8 @@ public sealed class MacPenEjector(ILogger log) : IPenEjector
         {
             // Finder or Spotlight may hold the disk for a moment.
             if (attempt > 1) await Task.Delay(TimeSpan.FromSeconds(1));
-            if (await RunAsync(root)) return true;
+            // It may be unmounted although the program complains, e.g. that it could not turn off the power as well.
+            if (await RunAsync(root) || !Directory.Exists(root)) return true;
         }
         return false;
     }

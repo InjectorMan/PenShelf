@@ -23,7 +23,7 @@
       </Grid>
 
       <ComboBox Name="PenPicker" HorizontalAlignment="Stretch"
-                ItemsSource="{Binding Pens}" SelectedItem="{Binding SelectedPen}"
+                ItemsSource="{Binding Pens}" SelectedItem="{Binding PickedPen}"
                 IsVisible="{Binding HasMultiplePens}"
                 AutomationProperties.Name="{loc:Tr A11yPenPicker}">
         <ComboBox.Styles>

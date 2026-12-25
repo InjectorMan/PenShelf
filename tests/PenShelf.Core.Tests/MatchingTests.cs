@@ -343,7 +343,54 @@ public sealed class MatchingTests : IDisposable
             await reader.HashPrefixAsync(Path.Combine(_dir, "big.bnl"), 65_536, CancellationToken.None));
         Assert.Equal(Sha(small),
             await reader.HashPrefixAsync(Path.Combine(_dir, "small.bnl"), 65_536, CancellationToken.None));
-        await Assert.ThrowsAsync<PenUnavailableException>(() =>
+        await Assert.ThrowsAsync<IOException>(() =>
             reader.HashPrefixAsync(Path.Combine(_dir, "missing.bnl"), 65_536, CancellationToken.None));
+        await Assert.ThrowsAsync<PenUnavailableException>(() =>
+            reader.HashPrefixAsync(Path.Combine(_dir, "unplugged", "big.bnl"), 65_536, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PrefixCache_ReadsAFileAgainOnlyWhenItChanged()
+    {
+        var path = Path.Combine(_dir, "a.bnl");
+        File.WriteAllBytes(path, Data(1, 1_000));
+        var files = new Dictionary<string, byte[]> { ["a.bnl"] = Data(1, 1_000) };
+        var reader = new FakeReader(files);
+        var cache = new PrefixCache(reader);
+        Task<string> Hash(int length = 65_536) => cache.HashPrefixAsync(path, length, CancellationToken.None);
+
+        var hash = await Hash();
+        Assert.Equal((hash, 1), (await Hash(), reader.Reads.Count));
+        await Hash(100);
+        Assert.Equal(2, reader.Reads.Count);
+
+        files["a.bnl"] = Data(2, 1_000);
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc));
+        Assert.NotEqual(hash, await Hash());
+
+        cache.Clear();
+        await Hash();
+        Assert.Equal(4, reader.Reads.Count);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeRead_DoesNotSpoilTheOthers()
+    {
+        var files = new Dictionary<string, byte[]> { ["a.bnl"] = Velka, ["velka-kniha-her_3810.bnl"] = Velka, ["z.bnl"] = Farm };
+        var reader = new BadSectorReader(new FakeReader(files), "velka-kniha-her_3810.bnl");
+        var done = new List<MatchProgress>();
+
+        var matches = await PenCatalogMatcher.MatchAsync(_dir, Pen(files), [Catalog()], reader, new SyncProgress(done.Add));
+
+        Assert.Equal([MatchKind.Current, MatchKind.Unknown, MatchKind.Current], matches.Select(m => m.Kind));
+        Assert.Equal([false, true, false], matches.Select(m => m.IsUnreadable));
+        Assert.Empty(PenCatalogMatcher.ReplaceableOlderFiles(matches));
+        Assert.Equal(new MatchProgress(3, 3), done[^1]);
+    }
+
+    private sealed class BadSectorReader(IPrefixReader reader, string bad) : IPrefixReader
+    {
+        public Task<string> HashPrefixAsync(string path, int length, CancellationToken ct) =>
+            Path.GetFileName(path) == bad ? throw new IOException("I/O error") : reader.HashPrefixAsync(path, length, ct);
     }
 }

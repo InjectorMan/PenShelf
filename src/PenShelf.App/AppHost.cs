@@ -11,6 +11,7 @@ using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 using PenShelf.Core.Library;
+using PenShelf.Core.Matching;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Settings;
 using PenShelf.Core.Sounds;
@@ -120,7 +121,8 @@ public sealed class AppHost : IAsyncDisposable
 
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
         var overlay = _overlay = new OverlayHost();
-        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector);
+        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay, options.Ejector,
+            new FilePrefixReader(logs.CreateLogger<FilePrefixReader>()));
         Watcher.PensChanged += (_, pens) => _transfers.EndWithoutPen(pens);
         uploadTarget.Inner = Pen;
         var failed = new FailedJobs(_transfers, () => Pen.SelectedPen);

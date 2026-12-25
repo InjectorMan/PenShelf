@@ -224,7 +224,7 @@ public sealed partial class PenFileViewModel : ObservableObject
             _ => File.Name,
         };
         Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";
-        StatusText = Loc.Get(match.Duplicate ? "MatchDuplicate" : match.Kind switch
+        StatusText = Loc.Get(match.IsUnreadable ? "MatchUnreadable" : match.Duplicate ? "MatchDuplicate" : match.Kind switch
         {
             MatchKind.Current => "MatchCurrent",
             MatchKind.Older => "MatchOlder",

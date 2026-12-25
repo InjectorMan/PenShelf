@@ -30,6 +30,7 @@
   <data name="MatchPending" xml:space="preserve"><value>Ověřuji…</value></data>
   <data name="MatchCurrent" xml:space="preserve"><value>Aktuální</value></data>
   <data name="MatchOlder" xml:space="preserve"><value>Starší verze</value></data>
+  <data name="MatchUnreadable" xml:space="preserve"><value>Nejde přečíst</value></data>
   <data name="MatchUnknown" xml:space="preserve"><value>Neznámý</value></data>
   <data name="MatchDuplicate" xml:space="preserve"><value>Duplicita</value></data>
   <data name="MatchMaybe" xml:space="preserve"><value>možná: {0}</value></data>

@@ -221,6 +221,25 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task Eject_NoticedBeforeTheSystemAnswers_StillSaysThatThePenCanGo()
+    {
+        var answer = new TaskCompletionSource();
+        await using var ui = await UiSession.StartAsync(
+            nameof(Eject_NoticedBeforeTheSystemAnswers_StillSaysThatThePenCanGo), ejector: new FakeEjector { Delay = answer.Task });
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        ui.Click(ui.ButtonWithText("Vysunout"));
+        await ui.DisconnectAsync(pen); // one of the regular looks at the drives
+        await ui.WaitUntil(() => ui.Host.Pen.SelectedPen is null, "the pen is gone");
+        answer.SetResult();
+
+        await ui.WaitUntil(() => !ui.Host.Pen.IsEjecting, "answered");
+        Assert.True(ui.ShowsText("Tužku můžete odpojit."));
+    }
+
+    [AvaloniaFact]
     public async Task Eject_IsNotOffered_WhereTheSystemDoesNotSupportIt()
     {
         await using var ui = await UiSession.StartAsync(nameof(Eject_IsNotOffered_WhereTheSystemDoesNotSupportIt));
@@ -349,6 +368,32 @@ public sealed class LibraryTests
 
         await WaitForMatchedPen(ui, Zverolekar, "V tužce");
         Assert.Equal(NotOnPen, ui.CatalogBadge(VelkaKnihaHer));
+    }
+
+    [AvaloniaFact]
+    public async Task TheSelectedPen_StaysSelected_WhenAnotherOneComesAndGoes()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheSelectedPen_StaysSelected_WhenAnotherOneComesAndGoes));
+        await ui.ConnectAsync(ui.NewPen("pen 1").WithFile("neznama.bnl", Bytes("unknown", 1_234)));
+        var second = ui.NewPen("pen 2").WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava));
+        await ui.ConnectAsync(second);
+        await ui.SelectPenAsync(second);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var changes = 0;
+        ui.Host.Pen.ContentChanged += (_, _) => changes++;
+
+        ui.Drives.FreeBytes -= 5_000; // a book was written meanwhile
+        var other = ui.NewPen("pen 0");
+        await ui.ConnectAsync(other);
+        await ui.WaitUntil(() => ui.Host.Pen.Pens.Count == 3, "three pens");
+        Assert.Equal((second.Root, 0), (ui.Host.Pen.SelectedPen!.Root, changes));
+        Assert.Equal(second.Root, Assert.IsType<Core.Pen.PenDrive>(((ComboBox)Named(ui, "PenPicker")).SelectedItem).Root);
+        Assert.Equal("V tužce", ui.CatalogBadge(Doprava));
+
+        await ui.DisconnectAsync(other); // now with the same free space
+        await ui.WaitUntil(() => ui.Host.Pen.Pens.Count == 2, "two pens");
+        Assert.Equal((second.Root, 0), (ui.Host.Pen.SelectedPen!.Root, changes));
+        Assert.Equal(second.Root, Assert.IsType<Core.Pen.PenDrive>(((ComboBox)Named(ui, "PenPicker")).SelectedItem).Root);
     }
 
     [AvaloniaFact]
@@ -791,6 +836,18 @@ public sealed class LibraryTests
         target.State = UploadAvailability.AlreadyOnPen;
         Assert.False(card.RefreshUploadState());
         Assert.Null(card.HeldBadge);
+    }
+
+    [AvaloniaFact]
+    public void AFileThatCannotBeRead_SaysSo()
+    {
+        Loc.ApplyCulture(["--lang", "cs"]);
+        var file = new Core.Pen.PenFile("doprava_1001.bnl", 5_000, DateTimeOffset.UnixEpoch);
+        var row = new PenFileViewModel(file, null!);
+
+        row.Apply(new Core.Matching.PenFileMatch(file, Core.Matching.MatchKind.Unknown, []) { IsUnreadable = true });
+
+        Assert.Equal(("Nejde přečíst", BadgeKind.Unknown), (row.StatusText, row.Badge));
     }
 
     private sealed class FixedTarget : IUploadTarget

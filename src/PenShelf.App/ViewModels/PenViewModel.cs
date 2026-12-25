@@ -34,7 +34,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private bool _ejected;
     private bool _ejectFailed;
     private BackupsViewModel? _backupsPanel;
-    private readonly IPrefixReader _prefixReader = new FilePrefixReader();
+    private readonly PrefixCache _prefixReader;
     private int _loadVersion;
     private PenContent? _content;
     private CancellationTokenSource? _matchCts;
@@ -66,9 +66,10 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private (Core.Catalog.CatalogSource Source, bool Loaded) _matchedCatalog;
 
     public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers,
-        BackupStore backups, OverlayHost overlay, IPenEjector? ejector = null)
+        BackupStore backups, OverlayHost overlay, IPenEjector? ejector, IPrefixReader prefixReader)
     {
         _ejector = ejector;
+        _prefixReader = new PrefixCache(prefixReader);
         _watcher = watcher;
         _catalog = catalog;
         _matchedCatalog = (catalog.SelectedSource, catalog.Current is not null);
@@ -299,12 +300,12 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _ejectFailed = false;
         IsEjecting = true;
         if (BeforeEject is { } release) await release();
-        var ejected = await _ejector.EjectAsync(pen.Root);
-        _ejected = ejected;
-        _ejectFailed = !ejected;
-        IsEjecting = false;
+        var ejected = _ejected = await _ejector.EjectAsync(pen.Root);
         if (ejected) await _watcher.CheckNowAsync();
-        if (_watcher.Current.All(p => p.Root != pen.Root)) return;
+        var isThere = _watcher.Current.Any(p => p.Root == pen.Root);
+        _ejectFailed = isThere && !ejected;
+        IsEjecting = false;
+        if (!isThere) return;
         _ejected = false; // it is still there, whatever the system says
         StartMatching();
     }
@@ -354,9 +355,16 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     public partial IReadOnlyList<PenDrive> Pens { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore))]
+    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore), nameof(PickedPen))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
-    public partial PenDrive? SelectedPen { get; set; }
+    public partial PenDrive? SelectedPen { get; private set; }
+
+    /// <summary>For the picker: it empties itself for a moment whenever the list of the pens changes.</summary>
+    public PenDrive? PickedPen
+    {
+        get => SelectedPen;
+        set { if (value is not null) SelectedPen = value; }
+    }
 
     [ObservableProperty]
     public partial IReadOnlyList<PenFileViewModel> Files { get; private set; } = [];
@@ -493,11 +501,16 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         Pens = pens;
         // Keep the current pen selected if it is still connected, otherwise pick the first one (or none).
         SelectedPen = pens.FirstOrDefault(p => p.Root == SelectedPen?.Root) ?? pens.FirstOrDefault();
+        OnPropertyChanged(nameof(PickedPen)); // the picker has forgotten it, also when it is still the same one
     }
 
     partial void OnSelectedPenChanged(PenDrive? oldValue, PenDrive? newValue)
     {
-        if (oldValue?.Root != newValue?.Root) ForgetMatches();
+        if (oldValue?.Root != newValue?.Root)
+        {
+            ForgetMatches();
+            _prefixReader.Clear();
+        }
         RaiseChanged();
         if (oldValue?.Root != newValue?.Root && newValue is not null) ContentChanged?.Invoke(this, EventArgs.Empty);
         if (newValue is null)
@@ -512,7 +525,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => SelectedPen is { } pen ? LoadAsync(pen) : Task.CompletedTask;
+    private Task RefreshAsync()
+    {
+        _prefixReader.Clear(); // whoever asks for it wants the pen to be really read
+        return SelectedPen is { } pen ? LoadAsync(pen) : Task.CompletedTask;
+    }
 
     private bool CanRefresh() => SelectedPen is not null && State != PenPanelState.Loading;
 
@@ -653,7 +670,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         UsedPercent = 0;
         SetStatus(() => "");
         ApplyFilter();
-        SetMessage(_ejected ? "PenEjected" : "PenNotConnected");
+        // While it is being ejected, its absence means that it worked, whoever is the first to notice.
+        SetMessage(_ejected || IsEjecting ? "PenEjected" : "PenNotConnected");
         State = PenPanelState.NoPen;
         ContentChanged?.Invoke(this, EventArgs.Empty);
     }

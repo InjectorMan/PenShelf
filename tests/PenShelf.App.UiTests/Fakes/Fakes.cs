@@ -108,6 +108,9 @@ public sealed class FakeDriveProvider : IDriveProvider
     private readonly List<FakePen> _pens = [];
     private readonly Lock _lock = new();
 
+    /// <summary>Changes with every book, on every pen at once.</summary>
+    public long FreeBytes { get; set; } = 16L << 30;
+
     public void Connect(FakePen pen)
     {
         lock (_lock) _pens.Add(pen);
@@ -124,7 +127,7 @@ public sealed class FakeDriveProvider : IDriveProvider
         {
             return _pens
                 .Select(p => new DriveSnapshot(p.Root, PenDetector.PenLabel, DriveType.Removable, IsReady: true,
-                    TotalBytes: 32L << 30, FreeBytes: 16L << 30))
+                    TotalBytes: 32L << 30, FreeBytes))
                 .ToList();
         }
     }

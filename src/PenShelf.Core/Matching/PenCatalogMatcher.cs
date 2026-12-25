@@ -17,7 +17,11 @@ public enum MatchKind
 /// the candidates for <see cref="MatchKind.Older"/> (more than one = ambiguous), empty for unknown files.
 /// They all come from one catalog.</param>
 /// <param name="Duplicate">Another file on the pen has the same content and comes first by name.</param>
-public sealed record PenFileMatch(PenFile File, MatchKind Kind, IReadOnlyList<Book> Books, bool Duplicate = false);
+public sealed record PenFileMatch(PenFile File, MatchKind Kind, IReadOnlyList<Book> Books, bool Duplicate = false)
+{
+    /// <summary>The pen gives an error when the file is read, so nothing is known about its content.</summary>
+    public bool IsUnreadable { get; init; }
+}
 
 public readonly record struct MatchProgress(int Done, int Total);
 
@@ -75,9 +79,21 @@ public static class PenCatalogMatcher
             if (indexes.Any(i => i.BySize.ContainsKey(file.Size)))
             {
                 // The pen cannot handle parallel reads well, so files are verified one after another.
-                (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), file.Size, indexes, reader, ct)
-                    .ConfigureAwait(false);
-                progress?.Report(new MatchProgress(++done, toVerify.Count));
+                try
+                {
+                    (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), file.Size, indexes, reader, ct)
+                        .ConfigureAwait(false);
+                }
+                catch (IOException ex) when (ex is not PenUnavailableException)
+                {
+                    // One damaged file is no reason to give up the whole pen.
+                    results.Add((new PenFileMatch(file, MatchKind.Unknown, []) { IsUnreadable = true }, null));
+                    continue;
+                }
+                finally
+                {
+                    progress?.Report(new MatchProgress(++done, toVerify.Count));
+                }
             }
 
             var match = exact is not null
