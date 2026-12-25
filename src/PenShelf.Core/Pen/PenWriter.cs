@@ -27,8 +27,8 @@ public interface IPenFileWriter
         Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve);
 
     /// <summary>
-    /// Deletes what interrupted writes left on the pen. Nobody can see it there and it takes room. Only for the one who
-    /// writes, and not during a write.
+    /// Deletes what interrupted writes left on the pen, and what macOS puts next to a file, also when somebody copies it in
+    /// Finder. Nobody can see it there and it takes room. Only for the one who writes, and not during a write.
     /// </summary>
     void RemoveLeftovers(string penRoot)
     {
@@ -120,6 +120,8 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
             if (!directory.Exists) continue;
             foreach (var file in directory.EnumerateFiles("*" + Unfinished))
                 if (IsSafePenPath(folder + file.Name[..^Unfinished.Length])) DeleteUnfinished(file.FullName);
+            foreach (var file in directory.EnumerateFiles(Sidecar + "*"))
+                if (IsSafePenPath(folder + file.Name[Sidecar.Length..]) && IsAppleDouble(file.FullName)) FileHashing.TryDelete(file.FullName);
         }
     }
 
@@ -222,10 +224,27 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
     /// FAT32 cannot hold the extended attributes macOS gives to new files, so macOS keeps them in a hidden "._name" file
     /// next to the book. The pen has no use for it and could take "._name.bnl" for a broken book.
     /// </summary>
+    private const string Sidecar = "._";
+
     private static void RemoveMacSidecar(string target)
     {
         if (!OperatingSystem.IsMacOS()) return;
-        FileHashing.TryDelete(Path.Combine(Path.GetDirectoryName(target)!, "._" + Path.GetFileName(target)));
+        FileHashing.TryDelete(Path.Combine(Path.GetDirectoryName(target)!, Sidecar + Path.GetFileName(target)));
+    }
+
+    /// <summary>Such a file for sure, not only something with a similar name.</summary>
+    private static bool IsAppleDouble(string path)
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+            Span<byte> start = stackalloc byte[4];
+            return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual((ReadOnlySpan<byte>)[0, 5, 0x16, 7]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)

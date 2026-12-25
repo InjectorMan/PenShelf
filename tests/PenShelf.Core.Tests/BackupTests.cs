@@ -981,6 +981,25 @@ public sealed class BackupTests : IDisposable
         Assert.Empty(store.List());
     }
 
+    /// <summary>Somebody has copied books in Finder, or the pen was unplugged right after a transfer.</summary>
+    [Fact]
+    public async Task WhatMacOsPutsNextToTheFiles_GoesAway_ButNothingElse()
+    {
+        byte[] sidecar = [0, 5, 0x16, 7, 0, 2, 0, 0];
+        OnPen("kniha.bnl", Data(1));
+        Directory.CreateDirectory(Path.Combine(_pen, "Rec"));
+        foreach (var name in new[] { "._kniha.bnl", "._pryc.bnl", "._pisnicka.mp3", "Rec/._Rec306.wav", "._foto.jpg" }) OnPen(name, sidecar);
+        OnPen("._moje.bnl", Data(2)); // only called so
+        OnPen("._kratka.bnl", [0]);
+        var (queue, _, _) = Queue(new() { ["jina.bnl"] = Data(3) });
+        await using var _q = queue;
+
+        Assert.Equal(TransferState.Done, (await Finished(queue.Enqueue(BookWith("jina.bnl", Data(3)), _drive)!)).State);
+
+        Assert.Equal(["._foto.jpg", "._kratka.bnl", "._moje.bnl", "jina.bnl", "kniha.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_pen, "Rec")));
+    }
+
     [Fact]
     public async Task WhatAnInterruptedWriteLeft_IsCleanedUp_BeforeThereIsNoRoomForIt()
     {

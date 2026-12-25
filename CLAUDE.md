@@ -70,6 +70,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | `Sound` | Writes a prepared sound to its place, in the same way as an update when there is one already. |
 | `Name` | Writes a name into a recording on the pen, with a verified copy made before and dropped after. |
 
+- Every job begins with `RemoveLeftovers`: what interrupted writes left (`*.part`) and the `._*` files macOS puts next to a file, also when somebody copies it in Finder.
 - `PenFileRef.Size` is what the user saw. A file of another size under that name is somebody else's (`FileChanged`) and is never deleted, replaced or named.
 - A job canceled before its turn leaves the queue at once, so it is never in the way of the same thing ordered again. When a pen is gone, `EndWithoutPen` fails all its jobs. The system may say first that it cannot read or write, and only a moment later that there is no disk; such an error is told as `PenGone`, too (`LeavingTime`).
 - A job that ended is in `TransferQueue.Ended` until the UI takes it over (`TakeEnded`), so that nothing is lost between two looks, e.g. when the window is just being closed.
