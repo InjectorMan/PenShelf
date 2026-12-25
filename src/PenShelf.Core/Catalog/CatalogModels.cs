@@ -34,10 +34,16 @@ public sealed record BookCatalog
             throw new InvalidDataException("Catalog is empty.");
         if (catalog.SchemaVersion != SupportedSchemaVersion)
             throw new InvalidDataException($"Unsupported catalog schema version {catalog.SchemaVersion}.");
+        // One bad entry must not take the others with it, and an update to a book without files would only delete the old one.
+        catalog = catalog with { Books = (catalog.Books ?? []).Where(IsUsable).ToList() };
         if (catalog.Books.Count == 0)
             throw new InvalidDataException("Catalog contains no books.");
         return catalog;
     }
+
+    private static bool IsUsable(Book? book) =>
+        !string.IsNullOrWhiteSpace(book?.Title) && book.PageUrl is not null
+        && book.Files is { Count: > 0 } && book.Files.All(f => f is { FileName: not null, Url: not null });
 }
 
 public sealed record Book

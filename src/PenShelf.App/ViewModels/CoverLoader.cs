@@ -33,9 +33,9 @@ public static class CoverLoader
                 using var stream = File.OpenRead(path);
                 return Bitmap.DecodeToWidth(stream, decodeWidth);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Corrupt or unsupported image.
+                if (ex is not IOException) cache.Reject(url); // a corrupt or unsupported image
                 return null;
             }
         });

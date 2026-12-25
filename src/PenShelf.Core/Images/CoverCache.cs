@@ -12,6 +12,10 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
     private readonly ILogger _log = logger ?? NullLogger.Instance;
     private readonly SemaphoreSlim _gate = new(maxConcurrency);
     private readonly ConcurrentDictionary<string, Task<string?>> _pending = new(StringComparer.Ordinal);
+    /// <summary>Covers downloaded for the second time, because the first copy was no picture.</summary>
+    private readonly ConcurrentDictionary<string, bool> _replaced = new(StringComparer.Ordinal);
+    /// <summary>For one cover, all of it: a connection that stands still would block the others for ever.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
 
     /// <summary>Returns the local path of the image, or null when it cannot be downloaded; the next call tries it again.</summary>
     public async Task<string?> GetAsync(string url)
@@ -27,6 +31,17 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
             if (path is null) _pending.TryRemove(KeyValuePair.Create(url, loading));
         }
         return path;
+    }
+
+    /// <summary>
+    /// The saved file is not a picture, perhaps an error page of the server: the next call downloads it again. Only once, a
+    /// server that keeps sending nonsense would be asked for ever.
+    /// </summary>
+    public void Reject(string url)
+    {
+        if (!_replaced.TryAdd(url, true)) return;
+        FileHashing.TryDelete(LocalPathFor(url));
+        _pending.TryRemove(url, out _);
     }
 
     public string LocalPathFor(string url)
@@ -47,17 +62,18 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
         {
             Directory.CreateDirectory(paths.CoversDirectory);
             var tmp = path + ".tmp";
-            using (var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+            using var limit = new CancellationTokenSource(Patience);
+            using (var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token))
             {
                 response.EnsureSuccessStatusCode();
-                await using var source = await response.Content.ReadAsStreamAsync();
+                await using var source = await response.Content.ReadAsStreamAsync(limit.Token);
                 await using var target = File.Create(tmp);
-                await source.CopyToAsync(target);
+                await source.CopyToAsync(target, limit.Token);
             }
             File.Move(tmp, path, overwrite: true);
             return path;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException
                                        or UnauthorizedAccessException)
         {
             // A missing cover is not an error worth surfacing; the row shows a placeholder instead.

@@ -25,8 +25,16 @@ public sealed class MatchingTests : IDisposable
     [InlineData("Puzzle_Svet .bnl", "Puzzle - Svět")]
     [InlineData("Zpivanky_1_2. vydani.bnl", "Zpívánky 1 - 2. vydání")]
     [InlineData("velka-kniha-her_3810.bnl", "Velká kniha her")]
+    [InlineData("1784196189-4088_globus-junior.bnl", "Globus junior")]
+    [InlineData("4014_mitologia_grecka-20250514-143308.bnl", "Mitologia grecka")]
+    [InlineData("1763633859-moj-pierwszy-elementarz_2495-2025-11-20.bnl", "Mój pierwszy elementarz")]
+    [InlineData("morskie-opowiesci_3495-1.bnl", "Morskie opowieści")]
     public void Key_MatchesTitle(string fileName, string title) =>
         Assert.Equal(FileNameKey.Key(title), FileNameKey.Key(fileName));
+
+    [Fact]
+    public void Key_KeepsThePartsOfASeriesApart() =>
+        Assert.NotEqual(FileNameKey.Key("1758793423-4029_szumodzwieki_cz-2.bnl"), FileNameKey.Key("4028_szumodzwieki_cz.1.bnl"));
 
     [Theory]
     [InlineData("Angli_tina pro samouky 2_3571.bnl", "3571")]
@@ -34,6 +42,13 @@ public sealed class MatchingTests : IDisposable
     [InlineData("anglictina-pro-samouky_3328-20220222-123801.bnl", "3328")]
     [InlineData("Zpivanky_1_2. vydani.bnl", null)]
     [InlineData("Doprava.bnl", null)]
+    [InlineData("3823_bajki.bnl", "3823")]
+    [InlineData("1784196189-4088_globus-junior.bnl", "4088")]
+    [InlineData("1763633859-moj-pierwszy-elementarz_2495-2025-11-20.bnl", "2495")]
+    [InlineData("zpivanky-1_3-vydani_3273-.bnl", "3273")]
+    [InlineData("kolory_i_ksztalty_3282-1-1.bnl", "3282")]
+    [InlineData("moje-pierwsze-literki_1-20241007-104811.bnl", null)]
+    [InlineData("365 pohadek.bnl", null)]
     public void Number(string fileName, string? expected) => Assert.Equal(expected, FileNameKey.Number(fileName));
 
     [Theory]
@@ -269,6 +284,40 @@ public sealed class MatchingTests : IDisposable
             Assert.Equal([match.Books[0].Key], PenCatalogMatcher.ReplaceableOlderFiles([match]).Keys);
         }
     }
+
+    [Fact]
+    public async Task ANumberAlone_MeansABookOnlyInTheEditionOfThePen()
+    {
+        var pen = new Dictionary<string, byte[]>
+        {
+            ["zviratka_2000.bnl"] = Data(50, 1_000), ["Globus junior_4043.bnl"] = Data(51, 1_000), // certainly Czech
+            ["hvezda_2597.bnl"] = Data(52, 1_000), // Betlém in one, Betlejem in the other
+            ["neco_4088.bnl"] = Data(53, 1_000), // only in the Polish one
+        };
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+        {
+            var matches = (await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalogs, new FakeReader(pen))).ToDictionary(m => m.File.Name);
+            Assert.Equal(("betlem", true), (Assert.Single(matches["hvezda_2597.bnl"].Books).Id, matches["hvezda_2597.bnl"].IsReplaceable));
+            Assert.Equal(("pl/globus-junior", false), (Assert.Single(matches["neco_4088.bnl"].Books).Id, matches["neco_4088.bnl"].IsReplaceable));
+        }
+
+        // Alone on the pen it could be either of them.
+        foreach (var catalogs in new[] { new[] { Polish, Czech }, [Czech, Polish] })
+        {
+            var (match, _) = await RunOne("hvezda_2597.bnl", Data(52, 1_000), catalogs);
+            Assert.Equal((MatchKind.Older, true), (match.Kind, match.IsDoubtful));
+            Assert.Empty(PenCatalogMatcher.ReplaceableOlderFiles([match]));
+        }
+        Assert.True((await RunOne("neco_4043.bnl", Data(54, 1_000), Czech, Polish)).Match.IsReplaceable); // nobody else has it
+        Assert.False((await RunOne("neco_4043.bnl", Data(54, 1_000), Polish, Czech)).Match.IsReplaceable); // not in the picked one
+    }
+
+    [Theory]
+    [InlineData("globus-junior_9999.bnl", false)] // the books of that name have other numbers
+    [InlineData("cialo_1234.bnl", true)] // the catalog does not know any number of that book
+    [InlineData("Globus junior.bnl", true)]
+    public async Task ADifferentNumber_IsAReasonToDoubt(string name, bool isReplaceable) =>
+        Assert.Equal(isReplaceable, (await RunOne(name, Data(55, 1_000), Polish, Czech)).Match.IsReplaceable);
 
     [Fact]
     public async Task EqualMatch_GoesToThePickedCatalog_AndThePenIsReadOnce()

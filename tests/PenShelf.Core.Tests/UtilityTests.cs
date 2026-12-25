@@ -69,6 +69,14 @@ public class UtilityTests
 
             Assert.Equal(path, await covers.GetAsync("https://covers.test/a.png"));
             Assert.Equal(2, server.Requests);
+
+            // It turned out not to be a picture: downloaded once more, but not again and again.
+            for (var i = 0; i < 3; i++)
+            {
+                covers.Reject("https://covers.test/a.png");
+                Assert.NotNull(await covers.GetAsync("https://covers.test/a.png"));
+            }
+            Assert.Equal(3, server.Requests);
         }
         finally
         {

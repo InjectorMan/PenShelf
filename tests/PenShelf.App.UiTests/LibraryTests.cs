@@ -850,6 +850,20 @@ public sealed class LibraryTests
         Assert.Equal(("Nejde přečíst", BadgeKind.Unknown), (row.StatusText, row.Badge));
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, "možná: Doprava")]
+    [InlineData(false, "Doprava")]
+    public void ADoubtfulMatch_IsOnlySuggested(bool isDoubtful, string title)
+    {
+        Loc.ApplyCulture(["--lang", "cs"]);
+        var file = new Core.Pen.PenFile("vlaky_1001.bnl", 4_000, DateTimeOffset.UnixEpoch);
+        var row = new PenFileViewModel(file, null!);
+
+        row.Apply(new Core.Matching.PenFileMatch(file, Core.Matching.MatchKind.Older, [new TestCatalog().Book(Doprava)]) { IsDoubtful = isDoubtful });
+
+        Assert.Equal((title, !isDoubtful), (row.Title, row.HasUpdate));
+    }
+
     private sealed class FixedTarget : IUploadTarget
     {
         public UploadAvailability State { get; set; }

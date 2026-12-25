@@ -134,6 +134,20 @@ public sealed class CatalogClientTests : IDisposable
         Assert.Equal(expected, CatalogSource.FindOrDefault(CatalogSource.Published, saved).Id);
 
     [Fact]
+    public void Parse_LeavesOutBooksThatCannotBeUsed()
+    {
+        const string file = """{ "fileName": "a.bnl", "url": "https://example.test/a.bnl" }""";
+        string Book(string title, string files) => $$"""{ "id": "x", "title": {{title}}, "pageUrl": "https://example.test/x", "files": {{files}} }""";
+        string Catalog(params string[] books) => $$"""{ "schemaVersion": 1, "books": [{{string.Join(',', books)}}] }""";
+
+        var catalog = BookCatalog.Parse(Catalog(Book("null", $"[{file}]"), Book("\"No files\"", "[]"), Book("\"Null files\"", "null"),
+            Book("\"Good\"", $"[{file}]"), "null"));
+
+        Assert.Equal("Good", Assert.Single(catalog.Books).Title);
+        Assert.Throws<InvalidDataException>(() => BookCatalog.Parse(Catalog(Book("\"No files\"", "[]"))));
+    }
+
+    [Fact]
     public void Parse_ReadsRealCatalogFields()
     {
         var catalog = BookCatalog.Parse(SampleJson);

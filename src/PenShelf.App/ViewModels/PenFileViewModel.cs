@@ -66,7 +66,7 @@ public sealed partial class PenFileViewModel : ObservableObject
 
     /// <summary>
     /// The catalog book this file is an older version of (the first of several entries with the same files);
-    /// null when not older or ambiguous.
+    /// null when not older, ambiguous or doubtful.
     /// </summary>
     public Book? OlderBook { get; private set; }
 
@@ -178,7 +178,7 @@ public sealed partial class PenFileViewModel : ObservableObject
         Kind = match.Kind;
         CurrentBookKeys = match.Kind == MatchKind.Current ? match.Books.Select(b => b.Key).ToList() : [];
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
-        OlderBook = match.Kind == MatchKind.Older && PenCatalogMatcher.IsSingleContent(books) ? books[0] : null;
+        OlderBook = match.IsReplaceable ? books[0] : null;
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(OffersUpdate));
         ApplyTexts(match);
@@ -216,11 +216,10 @@ public sealed partial class PenFileViewModel : ObservableObject
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
         Title = match.Kind switch
         {
-            MatchKind.Current when books.Count > 1 => Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Older when books.Count > 1 && OlderBook is not null =>
+            MatchKind.Older when OlderBook is null => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
+            MatchKind.Current or MatchKind.Older when books.Count > 1 =>
                 Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Current or MatchKind.Older when books.Count == 1 => books[0].Title,
-            MatchKind.Older => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
+            MatchKind.Current or MatchKind.Older => books[0].Title,
             _ => File.Name,
         };
         Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";

@@ -21,6 +21,15 @@ public sealed record PenFileMatch(PenFile File, MatchKind Kind, IReadOnlyList<Bo
 {
     /// <summary>The pen gives an error when the file is read, so nothing is known about its content.</summary>
     public bool IsUnreadable { get; init; }
+
+    /// <summary>
+    /// The name only hints at the book: there is just a number that another edition uses for another book, or the book has a
+    /// different number. Such a file may be shown as an older version, but nothing may take its place.
+    /// </summary>
+    public bool IsDoubtful { get; init; }
+
+    /// <summary>The file certainly is an older version of one book, so an update can replace it.</summary>
+    public bool IsReplaceable => Kind == MatchKind.Older && !IsDoubtful && PenCatalogMatcher.IsSingleContent(Books);
 }
 
 public readonly record struct MatchProgress(int Done, int Total);
@@ -33,11 +42,11 @@ public static class PenCatalogMatcher
     /// <summary>
     /// Older pen files that an update of each book may replace: only files whose candidates are one book, or several
     /// catalog entries with the very same files (e.g. a book also sold in a bundle with the pen). Really ambiguous
-    /// files ("maybe A / B") are never removed automatically. The key is <see cref="Book.Key"/>.
+    /// files ("maybe A / B") and doubtful ones are never removed automatically. The key is <see cref="Book.Key"/>.
     /// </summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<PenFile>> ReplaceableOlderFiles(
         IEnumerable<PenFileMatch> matches) =>
-        matches.Where(m => m.Kind == MatchKind.Older && IsSingleContent(m.Books))
+        matches.Where(m => m.IsReplaceable)
             .SelectMany(m => m.Books.Select(b => (b.Key, m.File)))
             .GroupBy(x => x.Key, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, IReadOnlyList<PenFile> (g) => g.Select(x => x.File).ToList(),
@@ -69,46 +78,57 @@ public static class PenCatalogMatcher
         var done = 0;
         progress?.Report(new MatchProgress(0, toVerify.Count));
 
-        var results = new List<(PenFileMatch Match, string? ContentId)>(content.Files.Count);
+        var results = new List<(PenFile File, IReadOnlyList<Book>? Exact, string? ContentId, bool IsUnreadable)>(content.Files.Count);
         foreach (var file in content.Files)
         {
             ct.ThrowIfCancellationRequested();
-            string? contentId = null;
-            IReadOnlyList<Book>? exact = null;
-
-            if (indexes.Any(i => i.BySize.ContainsKey(file.Size)))
+            if (!indexes.Any(i => i.BySize.ContainsKey(file.Size)))
+            {
+                results.Add((file, null, null, false));
+                continue;
+            }
+            try
             {
                 // The pen cannot handle parallel reads well, so files are verified one after another.
-                try
-                {
-                    (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), file.Size, indexes, reader, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (IOException ex) when (ex is not PenUnavailableException)
-                {
-                    // One damaged file is no reason to give up the whole pen.
-                    results.Add((new PenFileMatch(file, MatchKind.Unknown, []) { IsUnreadable = true }, null));
-                    continue;
-                }
-                finally
-                {
-                    progress?.Report(new MatchProgress(++done, toVerify.Count));
-                }
+                var (exact, contentId) = await VerifyAsync(Path.Combine(penRoot, file.Name), file.Size, indexes, reader, ct)
+                    .ConfigureAwait(false);
+                results.Add((file, exact, contentId, false));
             }
-
-            var match = exact is not null
-                ? new PenFileMatch(file, MatchKind.Current, exact)
-                : MatchByName(file, indexes);
-            results.Add((match, contentId));
+            catch (IOException ex) when (ex is not PenUnavailableException)
+            {
+                // One damaged file is no reason to give up the whole pen.
+                results.Add((file, null, null, true));
+            }
+            finally
+            {
+                progress?.Report(new MatchProgress(++done, toVerify.Count));
+            }
         }
+
+        var names = results.Where(r => r.Exact is null && !r.IsUnreadable)
+            .ToDictionary(r => r.File, r => indexes.Select(i => MatchByName(r.File, i)).ToList());
+        var home = FindHome(indexes.Select((index, i) =>
+            results.Count(r => r.ContentId is { } id && index.BooksByContent.ContainsKey(id))
+            + names.Values.Count(n => n[i].Strength >= NameMatch.Name)).ToList());
 
         // The first file (by name) with a given content is the original, the others are duplicates.
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return results
-            .OrderBy(r => r.Match.File.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(r => r.ContentId is not null && !seen.Add(r.ContentId) ? r.Match with { Duplicate = true } : r.Match)
-            .OrderBy(m => m.File.Name, StringComparer.OrdinalIgnoreCase)
+        return results.OrderBy(r => r.File.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r =>
+                r.IsUnreadable ? new PenFileMatch(r.File, MatchKind.Unknown, []) { IsUnreadable = true }
+                : r.Exact is { } books ? new PenFileMatch(r.File, MatchKind.Current, books, Duplicate: !seen.Add(r.ContentId!))
+                : MatchByName(r.File, names[r.File], home))
             .ToList();
+    }
+
+    /// <summary>
+    /// The edition the pen belongs to: most of its files certainly come from it. Null when that cannot be told. The
+    /// editions use some numbers for different books, so a number alone means something only within one of them.
+    /// </summary>
+    private static int? FindHome(List<int> filesOfEach)
+    {
+        var most = filesOfEach.DefaultIfEmpty().Max();
+        return most > 0 && filesOfEach.Count(n => n == most) == 1 ? filesOfEach.IndexOf(most) : null;
     }
 
     private static async Task<(IReadOnlyList<Book>? Books, string? ContentId)> VerifyAsync(
@@ -156,14 +176,28 @@ public static class PenCatalogMatcher
         NumberAndName,
     }
 
-    private static PenFileMatch MatchByName(PenFile file, IReadOnlyList<CatalogIndex> indexes)
+    /// <param name="matches">What each catalog says about the name, the picked one first.</param>
+    /// <param name="home">Index of the edition the pen belongs to, if it is known.</param>
+    private static PenFileMatch MatchByName(PenFile file, List<(NameMatch Strength, IReadOnlyList<Book> Books)> matches, int? home)
     {
-        // MaxBy returns the first maximum, so the picked catalog wins a tie.
-        var (strength, books) = indexes.Select(i => MatchByName(file, i)).MaxBy(m => m.Strength);
-        return strength == NameMatch.None
-            ? new PenFileMatch(file, MatchKind.Unknown, [])
-            : new PenFileMatch(file, MatchKind.Older, books);
+        if (matches.Count == 0) return new PenFileMatch(file, MatchKind.Unknown, []);
+        // MaxBy returns the first maximum, so a tie goes to the edition of the pen, and after it to the picked catalog.
+        var best = Enumerable.Range(0, matches.Count).OrderByDescending(i => i == home).MaxBy(i => matches[i].Strength);
+        var (strength, books) = matches[best];
+        if (strength == NameMatch.None) return new PenFileMatch(file, MatchKind.Unknown, []);
+
+        var isCertain = strength switch
+        {
+            NameMatch.NumberAndName => true,
+            NameMatch.Number => home is null ? best == 0 && matches.Count(m => m.Strength == NameMatch.Number) == 1 : best == home,
+            // The name is that of the book, but its number would have to be another one.
+            _ => FileNameKey.Number(file.Name) is null || !books.Any(HasNumber),
+        };
+        return new PenFileMatch(file, MatchKind.Older, books) { IsDoubtful = !isCertain };
     }
+
+    private static bool HasNumber(Book book) =>
+        book.Number is not null || book.Files.Any(f => FileNameKey.Number(f.FileName) is not null);
 
     private static (NameMatch Strength, IReadOnlyList<Book> Books) MatchByName(PenFile file, CatalogIndex index)
     {
