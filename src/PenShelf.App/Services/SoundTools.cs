@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PenShelf.Core;
+using PenShelf.Core.Sounds;
 
 namespace PenShelf.App.Services;
 
@@ -36,8 +37,14 @@ public sealed class MacSoundTools : ISoundTools
 
     public bool CanEncodeMp3 => Ffmpeg is not null;
 
-    public Task DecodeAsync(string source, string wav, CancellationToken ct) =>
-        RunAsync("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEI16@44100", source, wav], wav, ct);
+    public async Task DecodeAsync(string source, string wav, CancellationToken ct)
+    {
+        await RunAsync("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEI16@44100", source, wav], wav, ct);
+        // Of the six channels of a film the voice has one of its own, so all of them have to be mixed. Not always: some files
+        // with one or two channels end with an error then.
+        if (WavFile.TryReadInfo(wav) is { Channels: > 2 })
+            await RunAsync("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEI16@44100", "-c", "2", "--mix", source, wav], wav, ct);
+    }
 
     // No tags: some pens stumble over them.
     public Task EncodeMp3Async(string wav, string mp3, CancellationToken ct) =>

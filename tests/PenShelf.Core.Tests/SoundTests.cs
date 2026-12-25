@@ -270,6 +270,32 @@ public sealed class SoundTests : IDisposable
         Assert.InRange(LengthAfterTrimming(Recording(2, 1, 2, Click)), 1.5, 1.6);
     }
 
+    [Theory]
+    [InlineData(0.001)]
+    [InlineData(0.05)]
+    [InlineData(0.19)]
+    [InlineData(0.38)]
+    public void AClickAtTheEnd_DoesNotMakeTheVoiceQuieter(double more)
+    {
+        // The voice is quiet, and somebody clicks right after the last word.
+        static void Quiet(short[] samples)
+        {
+            for (var i = 0; i < samples.Length; i++) samples[i] = (short)(samples[i] / 10);
+        }
+        static void WithClick(short[] samples)
+        {
+            Quiet(samples);
+            for (var i = 0; i < 900; i++) samples[^(200 + i)] = (short)(i % 2 == 0 ? 9000 : -9000); // 20 ms
+        }
+        var target = Path.Combine(_dir, "out.wav");
+        var expected = SoundLevel.Normalize(Recording(0.3, 2 + more, 0.2, Quiet), target, trim: true);
+
+        var gain = SoundLevel.Normalize(Recording(0.3, 2 + more, 0.2, WithClick), target, trim: true);
+
+        Assert.InRange(gain, expected - 0.5, expected + 0.5);
+        Assert.True(Samples(target).Skip(2 * 44100).Max(s => Math.Abs((int)s)) < 20_000, "the click is gone");
+    }
+
     [Fact]
     public void Trimming_KeepsASoundWithoutAnySilence_AndSilenceItself()
     {
@@ -346,8 +372,58 @@ public sealed class SoundTests : IDisposable
         bytes.InsertRange(36, [.. "LIST"u8, 16, 0, 0, 0, .. "INFOINAM"u8, 4, 0, 0, 0, .. "Pes\0"u8]);
         var path = Local("named.wav", [.. bytes]);
         Assert.Equal("Pes", WavFile.TryReadInfo(path)!.Title);
+        var audio = AudioOf(path);
         WavFile.SetTitle(path, "Kočka");
         Assert.Equal("Kočka", WavFile.TryReadInfo(path)!.Title);
+        WavFile.SetTitle(path, "");
+        Assert.Null(WavFile.TryReadInfo(path)!.Title); // the old one does not come back
+        Assert.Equal(audio, AudioOf(path));
+    }
+
+    [Theory]
+    [InlineData(0u)] // the battery ran out before the length was written
+    [InlineData(0xFFFFFFFFu)] // written by a program that did not know it yet
+    public void Name_InARecordingWithAWrongLength_DoesNotTouchTheSound(uint length)
+    {
+        var path = Tone("in.wav", 0.1);
+        var (audio, info) = (AudioOf(path), WavFile.TryReadInfo(path)!);
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = info.DataStart - 4;
+            file.Write(BitConverter.GetBytes(length));
+        }
+        Assert.Equal(info, WavFile.TryReadInfo(path));
+
+        foreach (var title in new[] { "Lednice", "Děda" })
+        {
+            WavFile.SetTitle(path, title);
+            Assert.Equal(info with { Title = title }, WavFile.TryReadInfo(path));
+            Assert.Equal(audio, AudioOf(path));
+        }
+    }
+
+    [Fact]
+    public void Name_IsRefused_WhenTheSoundGoesOnBehindItsEnd()
+    {
+        var path = Tone("in.wav", 0.1);
+        var info = WavFile.TryReadInfo(path)!;
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = info.DataStart - 4;
+            file.Write(BitConverter.GetBytes((int)info.DataLength / 2));
+        }
+        var before = File.ReadAllBytes(path);
+
+        Assert.Throws<InvalidDataException>(() => WavFile.SetTitle(path, "Lednice"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void AnEmptySound_IsNotTakenForACutOne()
+    {
+        var path = Tone("in.wav", 0.1, seconds: 0);
+        WavFile.SetTitle(path, "Ticho");
+        Assert.Equal((0, "Ticho"), (WavFile.TryReadInfo(path)!.DataLength, WavFile.TryReadInfo(path)!.Title));
     }
 
     [Fact]
