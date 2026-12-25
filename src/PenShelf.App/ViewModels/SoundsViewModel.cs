@@ -23,7 +23,6 @@ public sealed partial class SoundsViewModel : ObservableObject
 
     private readonly PenViewModel _pen;
     private readonly TransferQueue _transfers;
-    private readonly CanceledJobs _canceled;
     private readonly OverlayHost _overlay;
     private readonly SoundNotes _notes;
     private readonly ISoundTools _tools;
@@ -38,12 +37,11 @@ public sealed partial class SoundsViewModel : ObservableObject
     private readonly Queue<string> _waitingFiles = new();
     private int _fileCount;
 
-    public SoundsViewModel(PenViewModel pen, TransferQueue transfers, CanceledJobs canceled, FailedJobs failed, OverlayHost overlay,
-        SoundNotes notes, ISoundTools tools, ISoundRecorder? microphone, IDesktopShell shell, string workDirectory, ILogger log)
+    public SoundsViewModel(PenViewModel pen, TransferQueue transfers, FailedJobs failed, OverlayHost overlay, SoundNotes notes,
+        ISoundTools tools, ISoundRecorder? microphone, IDesktopShell shell, string workDirectory, ILogger log)
     {
         _pen = pen;
         _transfers = transfers;
-        _canceled = canceled;
         _overlay = overlay;
         _notes = notes;
         _tools = tools;
@@ -131,7 +129,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     public partial bool HasPen { get; private set; }
 
     /// <summary>Two reads at the same time make the pen stall, so playing waits for everything else.</summary>
-    public bool CanReadPen => HasPen && !_pen.IsMatching && _transfers.Pending.All(_canceled.Contains);
+    public bool CanReadPen => HasPen && !_pen.IsMatching && _transfers.Pending.Count == 0;
 
     public bool ShowsSheet => HasPen && !IsMusicTab;
     public bool ShowsSongs => HasPen && IsMusicTab && Music.Count > 0;
@@ -140,7 +138,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     public string Message => _pen.Message ?? Loc.Get("PenLoading");
 
     /// <summary>The pen writes or reads something else, so nothing can be played for the moment.</summary>
-    public bool IsPenBusy => HasPen && !_transfers.Pending.All(_canceled.Contains);
+    public bool IsPenBusy => HasPen && _transfers.Pending.Count > 0;
 
     public string Hint => Loc.Get(IsPenBusy ? "SoundsBusyHint" : IsMusicTab ? "SoundsMusicHint" : "SoundsStickersHint");
 
@@ -216,7 +214,7 @@ public sealed partial class SoundsViewModel : ObservableObject
     // ---- transfers ----
 
     private IEnumerable<TransferJob> PendingHere() =>
-        _transfers.Pending.Where(j => j.Pen.Root == _pen.SelectedPen?.Root && !_canceled.Contains(j));
+        _transfers.Pending.Where(j => j.Pen.Root == _pen.SelectedPen?.Root);
 
     private static string? PathOf(TransferJob? job) => job?.Sound?.PenPath ?? job?.Target?.FileName ?? job?.Source?.FileName;
 

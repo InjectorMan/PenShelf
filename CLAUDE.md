@@ -67,6 +67,7 @@ Adding a catalog: one entry in `CatalogSource.Published`, its name (`Catalog<Id>
 | `Sound` | Writes a prepared sound to its place; the one it replaces is backed up first and restored if the write fails. |
 | `Name` | Writes a name into a recording on the pen, with a verified copy made before and dropped after. |
 
+- A job canceled before its turn leaves the queue at once, so it is never in the way of the same thing ordered again. When a pen is gone, `EndWithoutPen` fails all its jobs: another pen may get the same drive letter or mount point.
 - `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
 - `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
 - What failed (and a sound whose transfer was canceled) waits in `FailedJobs` and stays on screen next to the results of the others, until the user tries all of it again (`EnqueueAgain`) or lets it go. Only then the local file of a sound may be deleted: it may be a recording that exists nowhere else. Without the pen a job fails before it downloads anything.

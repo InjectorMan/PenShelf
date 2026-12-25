@@ -352,6 +352,85 @@ public sealed class LibraryTests
     }
 
     [AvaloniaFact]
+    public async Task ABookAndItsBundle_AreUpdatedTogether()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ABookAndItsBundle_AreUpdatedTogether), catalog: new TestCatalog(withBundle: true));
+        var pen = ui.NewPen("pen").WithFile("doprava_1001.bnl", Bytes("old doprava", 5_000));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        await WaitForMatchedPen(ui, Bundle, "Starší v tužce");
+        Assert.True(ui.ShowsText("Novější verze knížek: 1"));
+        ui.Server.HoldBooks = true;
+
+        ui.Click(ui.ButtonWithText("Aktualizovat vše"));
+
+        await ui.WaitUntil(() => Book(ui, Doprava).IsTransferring && Book(ui, Bundle).IsTransferring, "both cards show it");
+        Assert.False(ui.HasButton("Aktualizovat vše"));
+        Assert.True(ui.ShowsText("Aktualizuji knížky, zbývá: 1"));
+
+        // Either of the cards can stop it.
+        ui.Click(CancelOn(ui.CatalogRow(Bundle)));
+        await WaitForMatchedPen(ui, Doprava, "Starší v tužce");
+        ui.Server.HoldBooks = false;
+        ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Bundle)));
+
+        await WaitForMatchedPen(ui, Bundle, "V tužce");
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.Single(Directory.GetFiles(pen.Root, "*.bnl"));
+        Assert.False(ui.Host.MainViewModel.Transfers.HasFailure);
+    }
+
+    [AvaloniaFact]
+    public async Task CancelingEverything_TakesTheWaitingBooksOutAtOnce_AlsoThoseOrderedAgain()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CancelingEverything_TakesTheWaitingBooksOutAtOnce_AlsoThoseOrderedAgain));
+        await ui.ConnectAsync(ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234)));
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        ui.Server.HoldBooks = true;
+        foreach (var title in new[] { Doprava, VelkaKnihaHer, Zverolekar }) ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(title)));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.QueuedCount == 2, "two wait");
+        ui.Click(CancelOn(ui.CatalogRow(VelkaKnihaHer)));
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+
+        ui.Click(ui.ButtonWithText("Zrušit vše"));
+
+        Assert.Equal((NotOnPen, NotOnPen), (ui.CatalogBadge(VelkaKnihaHer), ui.CatalogBadge(Zverolekar)));
+        await ui.WaitUntil(() => !ui.Host.MainViewModel.Transfers.HasActive, "nothing left");
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        ui.Server.HoldBooks = false;
+        await ui.SettleAsync();
+        Assert.Single(Directory.GetFiles(ui.Host.Pen.SelectedPen!.Root));
+    }
+
+    [AvaloniaFact]
+    public async Task UnpluggingThePen_KeepsItsWholeQueueForTheNextTime()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(UnpluggingThePen_KeepsItsWholeQueueForTheNextTime));
+        var pen = ui.NewPen("pen").WithFile("neznama.bnl", Bytes("unknown", 1_234));
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        ui.Server.HoldBooks = true;
+        foreach (var title in new[] { Doprava, VelkaKnihaHer }) ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(title)));
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.QueuedCount == 1, "one waits");
+
+        Directory.Delete(pen.Root, recursive: true);
+        await ui.DisconnectAsync(pen);
+
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers is { HasActive: false, HasQueue: false, HasFailure: true }, "all of it ended");
+        Assert.EndsWith("tužka se odpojila (celkem nedokončených: 2)", transfers.Failure);
+
+        // It comes back as another drive.
+        ui.Server.HoldBooks = false;
+        await ui.ConnectAsync(ui.NewPen("pen 1").WithFile("neznama.bnl", Bytes("unknown", 1_234)));
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.False(transfers.HasFailure);
+    }
+
+    [AvaloniaFact]
     public async Task WaitingBooks_AreAStack_ThatOpensIntoAList()
     {
         await using var ui = await UiSession.StartAsync(nameof(WaitingBooks_AreAStack_ThatOpensIntoAList));
@@ -490,6 +569,30 @@ public sealed class LibraryTests
         ui.Click(CancelOn(ui.CatalogRow(VelkaKnihaHer)));
         await ui.WaitUntil(() => !ui.Host.MainViewModel.Transfers.HasActive, "queue empty");
         Assert.True(File.Exists(pen.PathOf("doprava_1001.bnl")));
+    }
+
+    [AvaloniaFact]
+    public async Task ADeletionCanceledAndOrderedAgain_StillHappens()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ADeletionCanceledAndOrderedAgain_StillHappens));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Server.HoldBooks = true;
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            ui.Click(DeleteOn(ui.CatalogRow(Doprava)));
+            await ui.WaitUntil(() => ui.Dialog is not null, "asks first");
+            ui.ConfirmDialog(confirm: true);
+            await ui.WaitUntil(() => ui.CatalogBadge(Doprava) == "Ve frontě", "waits");
+            if (attempt == 1) ui.Click(CancelOn(ui.CatalogRow(Doprava)));
+        }
+
+        ui.Click(CancelOn(ui.CatalogRow(VelkaKnihaHer)));
+
+        await WaitForMatchedPen(ui, Doprava, NotOnPen);
+        Assert.False(File.Exists(pen.PathOf("doprava_1001.bnl")));
     }
 
     [AvaloniaFact]

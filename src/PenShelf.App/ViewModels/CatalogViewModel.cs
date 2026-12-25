@@ -6,6 +6,7 @@ using PenShelf.App.Services;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
+using PenShelf.Core.Matching;
 
 namespace PenShelf.App.ViewModels;
 
@@ -132,11 +133,10 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private void FindUpdates()
     {
-        _updates = _all.Where(b => b.CanReplaceOlder)
-            .DistinctBy(b => string.Join('|', b.Book.Files.Select(f => f.Sha256 ?? f.FileName)))
-            .ToList();
+        _updates = _all.Where(b => b.CanReplaceOlder).DistinctBy(b => PenCatalogMatcher.ContentKey(b.Book)).ToList();
         // The notice stays while the updates run: the cards below it must not jump when they start.
-        var running = _all.Count(b => b.HeldBadge == BadgeKind.OlderOnPen && !b.IsDone);
+        var running = _all.Where(b => b.HeldBadge == BadgeKind.OlderOnPen && !b.IsDone)
+            .DistinctBy(b => PenCatalogMatcher.ContentKey(b.Book)).Count();
         HasUpdates = _updates.Count > 0;
         ShowsUpdates = HasUpdates || running > 0;
         if (ShowsUpdates)

@@ -48,7 +48,10 @@ public static class PenCatalogMatcher
         return first.Length > 0 && books.All(b => ContentKey(b) == first);
     }
 
-    private static string ContentKey(Book book) =>
+    /// <summary>
+    /// Identity of the files of a book: the same for a book and its bundle with the pen, empty for a book without files.
+    /// </summary>
+    public static string ContentKey(Book book) =>
         string.Join('|', book.Files.Select(CatalogIndex.ContentId).Order(StringComparer.Ordinal));
 
     /// <summary>Pairs the pen files with the books of all catalogs, so a pen is recognized whichever is shown.</summary>

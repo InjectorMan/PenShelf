@@ -6,7 +6,7 @@ using PenShelf.Core.Transfers;
 namespace PenShelf.App.ViewModels;
 
 /// <summary>One waiting transfer in the spread out stack of the sidebar.</summary>
-public sealed partial class QueuedTransferViewModel(TransferJob job, CanceledJobs canceled) : ObservableObject
+public sealed partial class QueuedTransferViewModel(TransferJob job) : ObservableObject
 {
     public TransferJob Job { get; } = job;
     public string Title => Job.Title;
@@ -22,7 +22,7 @@ public sealed partial class QueuedTransferViewModel(TransferJob job, CanceledJob
     public string CancelName => Loc.Format("A11yCancelQueued", Title);
 
     [RelayCommand]
-    private void Cancel() => canceled.Cancel(Job);
+    private void Cancel() => Job.Cancel();
 
     public void RefreshTexts() => OnPropertyChanged(nameof(CancelName));
 }

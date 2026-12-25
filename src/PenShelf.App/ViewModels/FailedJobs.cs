@@ -1,3 +1,4 @@
+using PenShelf.Core.Pen;
 using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.ViewModels;
@@ -7,7 +8,7 @@ namespace PenShelf.App.ViewModels;
 /// go: a cable that came loose may have stopped a whole queue, and a sound that was just recorded exists nowhere else.
 /// Used on the UI thread only.
 /// </summary>
-public sealed class FailedJobs(TransferQueue queue)
+public sealed class FailedJobs(TransferQueue queue, Func<PenDrive?> selectedPen)
 {
     private readonly List<TransferJob> _jobs = [];
 
@@ -31,8 +32,11 @@ public sealed class FailedJobs(TransferQueue queue)
     public void Retry()
     {
         foreach (var job in _jobs.ToList())
-            if (queue.EnqueueAgain(job) is not null) _jobs.Remove(job);
+            if (queue.EnqueueAgain(job, PenFor(job)) is not null) _jobs.Remove(job);
     }
+
+    /// <summary>A pen that was unplugged may come back in another place.</summary>
+    private PenDrive PenFor(TransferJob job) => Directory.Exists(job.Pen.Root) ? job.Pen : selectedPen() ?? job.Pen;
 
     public void GiveUp()
     {

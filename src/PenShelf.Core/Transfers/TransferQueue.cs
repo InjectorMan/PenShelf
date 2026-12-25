@@ -109,6 +109,8 @@ public sealed class TransferJob
 
     public bool IsFinished => State is TransferState.Done or TransferState.Failed or TransferState.Canceled;
     public bool IsRunning => !IsFinished && State != TransferState.Queued;
+    /// <summary>Its turn has come; one that ends before that has done nothing at all.</summary>
+    public bool HasStarted { get; internal set; }
     /// <summary>Its turn is still to come, and nobody has canceled it.</summary>
     internal bool IsWaiting => State == TransferState.Queued && !_cts.IsCancellationRequested;
 
@@ -123,7 +125,20 @@ public sealed class TransferJob
 
     internal CancellationToken Token => _cts.Token;
 
+    /// <summary>One that waits leaves the queue at once, the running one ends in a moment.</summary>
     public void Cancel() => _cts.Cancel();
+
+    /// <summary>Why the job had to stop, when it was not the user who wanted it.</summary>
+    internal Exception? Interruption { get; private set; }
+
+    internal void Interrupt(Exception reason)
+    {
+        Interruption = reason;
+        _cts.Cancel();
+    }
+
+    /// <summary>The job wrote to the pen or removed something from it, although it may have failed later.</summary>
+    public bool HasTouchedPen { get; internal set; }
 
     internal void AddBackup(BackupEntry entry)
     {
@@ -180,7 +195,9 @@ public sealed class TransferQueue : IAsyncDisposable
         _worker = Task.Run(RunAsync);
     }
 
-    /// <summary>Raised on a worker thread whenever a job changes state or progress.</summary>
+    /// <summary>
+    /// Raised whenever a job changes state or progress: on a worker thread, or on the thread that orders or cancels it.
+    /// </summary>
     public event EventHandler<TransferJob>? JobChanged;
 
     /// <summary>
@@ -266,13 +283,14 @@ public sealed class TransferQueue : IAsyncDisposable
     }
 
     /// <summary>Orders a job that failed once more; null when the same or something in its way already waits.</summary>
-    public TransferJob? EnqueueAgain(TransferJob failed) => failed.Kind switch
+    /// <param name="pen">The pen may be in another place now than it was the first time.</param>
+    public TransferJob? EnqueueAgain(TransferJob failed, PenDrive pen) => failed.Kind switch
     {
-        TransferKind.Upload => Enqueue(failed.Book!, failed.Pen, failed.Replaces),
-        TransferKind.Delete => EnqueueDelete(failed.Pen, failed.Target!, failed.TotalBytes),
-        TransferKind.Restore => EnqueueRestore(failed.Pen, failed.Source!),
-        TransferKind.Sound => EnqueueSound(failed.Pen, failed.Sound!, failed.Title, failed.Replaces.FirstOrDefault()),
-        _ => EnqueueName(failed.Pen, failed.Target!, failed.NewName!, failed.Title, failed.TotalBytes),
+        TransferKind.Upload => Enqueue(failed.Book!, pen, failed.Replaces),
+        TransferKind.Delete => EnqueueDelete(pen, failed.Target!, failed.TotalBytes),
+        TransferKind.Restore => EnqueueRestore(pen, failed.Source!),
+        TransferKind.Sound => EnqueueSound(pen, failed.Sound!, failed.Title, failed.Replaces.FirstOrDefault()),
+        _ => EnqueueName(pen, failed.Target!, failed.NewName!, failed.Title, failed.TotalBytes),
     };
 
     private void RequireBackups()
@@ -287,11 +305,38 @@ public sealed class TransferQueue : IAsyncDisposable
             if (_pending.Any(duplicate)) return null;
             _pending.Add(job);
         }
+        job.Token.Register(() => Drop(job));
         // Announce the queued job before the worker can pick it up, so observers see the states in order.
         JobChanged?.Invoke(this, job);
         _channel.Writer.TryWrite(job);
         DownloadAhead();
         return job;
+    }
+
+    /// <summary>
+    /// Takes a job out of the queue before its turn. Left there until the worker gets to it, which may take minutes, it
+    /// would be in the way of the same thing ordered again. Does nothing with a job that has started.
+    /// </summary>
+    private void Drop(TransferJob job)
+    {
+        lock (_lock)
+        {
+            if (job.HasStarted || !_pending.Remove(job)) return;
+            Stopped(job);
+        }
+        JobChanged?.Invoke(this, job);
+    }
+
+    /// <summary>
+    /// Ends the jobs of pens that are not connected any more. Each would fail by itself only when its turn comes, and
+    /// another pen may be in the same place by then. A pen that still answers was only missed by one look at the drives.
+    /// </summary>
+    public void EndWithoutPen(IEnumerable<PenDrive> connected)
+    {
+        var roots = connected.Select(p => p.Root).ToHashSet(StringComparer.Ordinal);
+        foreach (var pen in Pending.Reverse().GroupBy(j => j.Pen.Root).Where(g => !roots.Contains(g.Key) && !Directory.Exists(g.Key)))
+            foreach (var job in pen)
+                job.Interrupt(new PenUnavailableException($"Pen '{pen.Key}' was disconnected."));
     }
 
     public void CancelAll()
@@ -304,6 +349,11 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         await foreach (var job in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
         {
+            lock (_lock)
+            {
+                if (job.IsFinished) continue; // it left the queue before its turn
+                job.HasStarted = true;
+            }
             await ProcessAsync(job).ConfigureAwait(false);
             lock (_lock)
             {
@@ -398,26 +448,42 @@ public sealed class TransferQueue : IAsyncDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            job.State = TransferState.Canceled;
-            _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, NameForLog(job), job.Pen.Root);
+            Stopped(job);
         }
         catch (Exception ex)
         {
-            job.Exception = ex;
-            job.Error = ex switch
-            {
-                InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
-                InsufficientSpaceException => TransferError.NoSpaceLocal,
-                NameConflictException => TransferError.NameConflict,
-                ChecksumMismatchException => TransferError.Checksum,
-                DownloadFailedException => TransferError.Download,
-                PenUnavailableException => TransferError.PenGone,
-                _ => TransferError.Other,
-            };
-            job.State = TransferState.Failed;
-            _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
-                job.Error);
+            Failed(job, ex);
         }
+    }
+
+    /// <summary>Somebody else ended the job: the user, or the pen that is gone.</summary>
+    private void Stopped(TransferJob job)
+    {
+        if (job.Interruption is { } reason)
+        {
+            Failed(job, reason);
+            return;
+        }
+        job.State = TransferState.Canceled;
+        _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, NameForLog(job), job.Pen.Root);
+    }
+
+    private void Failed(TransferJob job, Exception ex)
+    {
+        job.Exception = ex;
+        job.Error = ex switch
+        {
+            InsufficientSpaceException { OnPen: true } => TransferError.NoSpaceOnPen,
+            InsufficientSpaceException => TransferError.NoSpaceLocal,
+            NameConflictException => TransferError.NameConflict,
+            ChecksumMismatchException => TransferError.Checksum,
+            DownloadFailedException => TransferError.Download,
+            PenUnavailableException => TransferError.PenGone,
+            _ => TransferError.Other,
+        };
+        job.State = TransferState.Failed;
+        _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, NameForLog(job), job.Pen.Root,
+            job.Error);
     }
 
     /// <summary>
@@ -629,6 +695,7 @@ public sealed class TransferQueue : IAsyncDisposable
     private void Set(TransferJob job, TransferState state, long bytes, long? total = null)
     {
         job.State = state;
+        if (state is TransferState.Copying or TransferState.Verifying or TransferState.Deleting) job.HasTouchedPen = true;
         if (total is { } t) job.TotalBytes = t;
         job.PhaseBytes = bytes;
         JobChanged?.Invoke(this, job);

@@ -417,6 +417,62 @@ public sealed class TransferTests : IDisposable
     }
 
     [Fact]
+    public async Task Queue_DropsACanceledWaitingJobAtOnce_SoItIsNotInTheWay()
+    {
+        var gate = new TaskCompletionSource();
+        var writer = new FakeWriter(async (f, ct) =>
+        {
+            if (f == "a.bnl") await gate.Task.WaitAsync(ct);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        await WaitUntil(() => a.State == TransferState.Copying);
+        var b = queue.Enqueue(BookOf("b"), PenE)!;
+
+        b.Cancel();
+        Assert.Equal((TransferState.Canceled, false), (b.State, b.HasStarted));
+        Assert.Equal([a], queue.Pending);
+        Assert.False(queue.IsPending(BookOf("b").Key, PenE.Root));
+
+        var again = queue.Enqueue(BookOf("b"), PenE)!;
+        gate.SetResult();
+        await WaitUntil(() => again.IsFinished);
+        Assert.Equal((TransferState.Done, TransferState.Done), (a.State, again.State));
+        Assert.Equal(["a.bnl", "b.bnl"], writer.Written);
+    }
+
+    [Fact]
+    public async Task Queue_EndsTheJobsOfAPenThatIsGone_BeforeAnotherOneGetsItsPlace()
+    {
+        var other = PenE with { Root = _pen + "-2" };
+        Directory.CreateDirectory(other.Root);
+        var writer = new FakeWriter(async (f, ct) =>
+        {
+            if (f == "a.bnl") await Task.Delay(Timeout.Infinite, ct);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        var b = queue.Enqueue(BookOf("b"), PenE)!;
+        var c = queue.Enqueue(BookOf("c"), other)!;
+        await WaitUntil(() => a.State == TransferState.Copying);
+
+        queue.EndWithoutPen([other]); // one look at the drives missed the pen, but it is still there
+        Assert.Equal([a, b, c], queue.Pending);
+
+        Directory.Delete(_pen);
+        queue.EndWithoutPen([other]);
+        Directory.CreateDirectory(_pen); // another pen in the same place
+        await WaitUntil(() => a.IsFinished && c.IsFinished);
+
+        Assert.Equal((TransferState.Failed, TransferError.PenGone), (a.State, a.Error));
+        Assert.Equal((TransferState.Failed, TransferError.PenGone), (b.State, b.Error));
+        Assert.Equal(TransferState.Done, c.State);
+        Assert.Equal(["c.bnl"], writer.Written);
+    }
+
+    [Fact]
     public async Task Queue_WithoutThePen_DownloadsNothing_AndAFailedJobCanBeOrderedAgain()
     {
         var downloads = 0;
@@ -432,7 +488,7 @@ public sealed class TransferTests : IDisposable
         Assert.Equal((TransferError.PenGone, TransferError.PenGone, 0), (a.Error, b.Error, downloads));
 
         Directory.CreateDirectory(_pen);
-        var again = queue.EnqueueAgain(a)!;
+        var again = queue.EnqueueAgain(a, PenE)!;
         Assert.True(again.IsSameAs(a));
         Assert.False(again.IsSameAs(b));
         await WaitUntil(() => again.IsFinished);

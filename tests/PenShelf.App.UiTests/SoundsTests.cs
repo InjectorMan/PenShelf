@@ -245,12 +245,34 @@ public sealed class SoundsTests
         ui.Click(ui.ButtonWithText("Zrušit vše"));
 
         await ui.WaitUntil(() => transfers.Failure is not null && !transfers.HasActive, "canceled");
-        Assert.Equal("Zrušeno: REC305 · Děda (celkem nedokončených: 2). Nahrávka počká, dokud tuhle zprávu nezavřete.", transfers.Failure);
+        Assert.Equal("Zrušeno: REC304 · Babička (celkem nedokončených: 2). Nahrávka počká, dokud tuhle zprávu nezavřete.", transfers.Failure);
         Assert.Equal(2, WorkFiles(ui).Length);
 
         busy.SetResult();
         ui.Click(ui.ButtonWithText("Zkusit znovu"));
         await ui.WaitUntil(() => Item(ui, 304).Title == "Babička" && Item(ui, 305).Title == "Děda", "both on their stickers");
+        await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
+    }
+
+    [AvaloniaFact]
+    public async Task ASecondRecording_ForAStickerWhoseFirstOneWasCanceled_GetsToThePen()
+    {
+        await using var ui = await StartAsync(nameof(ASecondRecording_ForAStickerWhoseFirstOneWasCanceled_GetsToThePen));
+        var transfers = ui.Host.MainViewModel.Transfers;
+        var busy = new TaskCompletionSource();
+        ui.Writer.Delayed["Rec/Rec303.wav"] = busy.Task;
+        await RecordAsync(ui, 303, "Zdržuje");
+        await RecordAsync(ui, 304, "Napoprvé");
+        await ui.WaitUntil(() => transfers.QueuedCount == 1, "one waits for the other");
+
+        transfers.Queue.Single().CancelCommand.Execute(null);
+        Assert.False(Item(ui, 304).IsBusy);
+        await RecordAsync(ui, 304, "Podruhé");
+        Assert.True(Item(ui, 304).IsBusy);
+        busy.SetResult();
+
+        await ui.WaitUntil(() => Item(ui, 304) is { Title: "Podruhé", IsBusy: false }, "the second one is there");
+        Assert.False(transfers.HasFailure, "the first one is not needed any more");
         await ui.WaitUntil(() => WorkFiles(ui).Length == 0, "nothing left behind");
     }
 

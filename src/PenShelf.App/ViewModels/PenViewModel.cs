@@ -30,9 +30,6 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private readonly BackupStore _backups;
     private readonly OverlayHost _overlay;
     private readonly IPenEjector? _ejector;
-    private readonly CanceledJobs _canceled;
-    /// <summary>Books ordered again while their canceled job still waits in the queue; enqueued once it is gone.</summary>
-    private readonly HashSet<string> _orderedAgain = new(StringComparer.Ordinal);
     /// <summary>The last pen was ejected here, so its absence is not a reason to ask for a pen.</summary>
     private bool _ejected;
     private bool _ejectFailed;
@@ -43,6 +40,10 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private CancellationTokenSource? _matchCts;
     private HashSet<string> _currentBookKeys = new(StringComparer.Ordinal);
     private HashSet<string> _olderBookKeys = new(StringComparer.Ordinal);
+    /// <summary>Books by their files. A book and its bundle with the pen are the same ones, so they share their fate.</summary>
+    private ILookup<string, string> _bookKeysByContent = Enumerable.Empty<string>().ToLookup(key => key);
+    /// <summary>Books whose upload waits or runs.</summary>
+    private HashSet<string> _comingBookKeys = new(StringComparer.Ordinal);
     /// <summary>Books on the pen whose last file waits to be deleted.</summary>
     private HashSet<string> _removingBookKeys = new(StringComparer.Ordinal);
     /// <summary>Older files an update of the book replaces (see <see cref="PenCatalogMatcher.ReplaceableOlderFiles"/>).</summary>
@@ -65,10 +66,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private (Core.Catalog.CatalogSource Source, bool Loaded) _matchedCatalog;
 
     public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers,
-        BackupStore backups, OverlayHost overlay, CanceledJobs canceled, IPenEjector? ejector = null)
+        BackupStore backups, OverlayHost overlay, IPenEjector? ejector = null)
     {
-        _canceled = canceled;
-        _canceled.Changed += (_, _) => RaiseChanged();
         _ejector = ejector;
         _watcher = watcher;
         _catalog = catalog;
@@ -82,12 +81,12 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _catalog.CatalogChanged += (_, _) => HandleCatalogChanged();
         _transfers.JobChanged += (_, job) =>
         {
-            // Progress updates are frequent; only queue membership and completion matter here. A new job is announced on
-            // the UI thread that ordered it, before it can start. It has to be seen right then: a small file is done
-            // before a posted call gets its turn, and the card would not know that there was any transfer.
-            if (job.State == TransferState.Queued && Dispatcher.UIThread.CheckAccess()) HandleJobChanged(job);
-            else if (job.State == TransferState.Queued || job.IsFinished)
-                Dispatcher.UIThread.Post(() => HandleJobChanged(job));
+            // Progress updates are frequent; only queue membership and completion matter here.
+            if (job.State != TransferState.Queued && !job.IsFinished) return;
+            // A job is ordered, and canceled while it waits, on the UI thread. That has to be seen right then: a small file
+            // is done before a posted call gets its turn, and the card would not know that there was any transfer.
+            if (Dispatcher.UIThread.CheckAccess()) HandleJobChanged(job);
+            else Dispatcher.UIThread.Post(() => HandleJobChanged(job));
         };
     }
 
@@ -112,28 +111,17 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     {
         if (SelectedPen is not { } pen) return UploadAvailability.NoPen;
         if (_matchedRoot != pen.Root) return UploadAvailability.Checking;
-        if (PendingJob(book, pen) is { } job && (!_canceled.Contains(job) || _orderedAgain.Contains(book.Key)))
-            return UploadAvailability.Queued;
+        if (_comingBookKeys.Contains(book.Key)) return UploadAvailability.Queued;
         if (_removingBookKeys.Contains(book.Key)) return UploadAvailability.Removing;
         if (_currentBookKeys.Contains(book.Key)) return UploadAvailability.AlreadyOnPen;
         return _olderBookKeys.Contains(book.Key) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
     }
 
-    private TransferJob? PendingJob(Core.Catalog.Book book, PenDrive pen) =>
-        _transfers.Pending.FirstOrDefault(j => j.Book?.Key == book.Key && j.Pen.Root == pen.Root);
+    private IEnumerable<TransferJob> PendingHere() => _transfers.Pending.Where(j => j.Pen.Root == SelectedPen?.Root);
 
     public void Cancel(Core.Catalog.Book book)
     {
-        if (SelectedPen is not { } pen) return;
-        _orderedAgain.Remove(book.Key);
-        var files = FilesOf(book.Key).Select(f => f.File.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var jobs = _transfers.Pending.Where(j => j.Pen.Root == pen.Root && !_canceled.Contains(j)
-            && (j.Book?.Key == book.Key || (j.Target is { } target && files.Contains(target.FileName)))).ToList();
-        foreach (var job in jobs)
-        {
-            if (job.IsRunning) job.Cancel(); // ends by itself in a moment and reports the result
-            else _canceled.Cancel(job);
-        }
+        foreach (var job in PendingHere().Where(j => BookKeysOf(j).Contains(book.Key)).ToList()) job.Cancel();
     }
 
     private IEnumerable<PenFileViewModel> FilesOf(string bookKey) =>
@@ -163,7 +151,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     private IReadOnlyCollection<string> BookKeysOf(TransferJob job) => job switch
     {
-        { Book: { } book } => [book.Key],
+        { Book: { } book } => _bookKeysByContent[PenCatalogMatcher.ContentKey(book)].Append(book.Key).ToHashSet(StringComparer.Ordinal),
         { Target: { } target } => FileNamed(target.FileName)?.CurrentBookKeys ?? [],
         _ => [],
     };
@@ -171,10 +159,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private PenFileViewModel? FileNamed(string name) =>
         _allFiles.FirstOrDefault(f => string.Equals(f.File.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    private void FindRemovedBooks()
+    private void FindBooksInQueue()
     {
-        var removed = _transfers.Pending
-            .Where(j => j.Target is not null && j.Pen.Root == SelectedPen?.Root && !_canceled.Contains(j))
+        var pending = PendingHere().ToList();
+        _comingBookKeys = pending.Where(j => j.Book is not null).SelectMany(BookKeysOf).ToHashSet(StringComparer.Ordinal);
+        var removed = pending.Where(j => j.Target is not null)
             .Select(j => FileNamed(j.Target!.FileName)).OfType<PenFileViewModel>().ToHashSet();
         _removingBookKeys = removed.SelectMany(f => f.CurrentBookKeys)
             .Where(key => FilesOf(key).All(removed.Contains)).ToHashSet(StringComparer.Ordinal);
@@ -189,12 +178,6 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var availability = Check(book);
         if (availability is not (UploadAvailability.Ready or UploadAvailability.OlderOnPen) || SelectedPen is not { } pen)
             return;
-        if (PendingJob(book, pen) is not null)
-        {
-            _orderedAgain.Add(book.Key);
-            RaiseChanged();
-            return;
-        }
         var replaces = availability == UploadAvailability.OlderOnPen && _replaceable.TryGetValue(book.Key, out var old)
             ? old.Select(f => new PenFileRef(f.Name, book.Title)).ToList()
             : null;
@@ -202,7 +185,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     }
 
     /// <summary>No transfer waits or runs, so nothing needs the backups right now.</summary>
-    public bool IsIdle => _transfers.Pending.All(_canceled.Contains);
+    public bool IsIdle => _transfers.Pending.Count == 0;
 
     /// <summary>A pen is selected, so a backup can be written to it.</summary>
     public bool CanRestore => SelectedPen is not null;
@@ -259,8 +242,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         {
             _matchedCatalog = shown;
             ForgetMatches();
-            RaiseChanged();
         }
+        _bookKeysByContent = _catalog.LoadedCatalogs.SelectMany(c => c.Books).ToLookup(PenCatalogMatcher.ContentKey, b => b.Key);
+        RaiseChanged();
         StartMatching();
     }
 
@@ -274,7 +258,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
 
     private void RaiseChanged()
     {
-        FindRemovedBooks();
+        FindBooksInQueue();
         Changed?.Invoke(this, EventArgs.Empty);
         EjectCommand.NotifyCanExecuteChanged();
         foreach (var row in _allFiles) row.RefreshActions();
@@ -283,20 +267,19 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private void HandleJobChanged(TransferJob job)
     {
         var shownPen = SelectedPen?.Root == job.Pen.Root;
-        if (job is { IsFinished: true, Book: { } ordered } && _orderedAgain.Remove(ordered.Key) && shownPen) Upload(ordered);
         // The writer verified the file, so the book is on the pen now; no need to wait for the rematch.
-        if (shownPen && job is { State: TransferState.Done, Book: { } book } && _matchedRoot == job.Pen.Root)
+        if (shownPen && job is { State: TransferState.Done, Book: not null } && _matchedRoot == job.Pen.Root)
         {
-            _currentBookKeys.Add(book.Key);
-            _olderBookKeys.Remove(book.Key);
+            _currentBookKeys.UnionWith(BookKeysOf(job));
+            _olderBookKeys.ExceptWith(BookKeysOf(job));
         }
         if (shownPen && job is { State: TransferState.Done, Target: { } target } && FileNamed(target.FileName) is { } gone)
             foreach (var key in gone.CurrentBookKeys)
                 if (FilesOf(key).All(f => f == gone)) _currentBookKeys.Remove(key);
         RaiseChanged();
-        // Show the new content (and its match) once files were written to or removed from the displayed pen;
-        // a failed update may have removed and restored files as well.
-        var penChanged = job.State == TransferState.Done && !job.AlreadyPresent || job.Backups.Count > 0;
+        // Show the new content (and its match) once files were written to or removed from the displayed pen; that may have
+        // happened before a failure as well.
+        var penChanged = job.HasTouchedPen && (!job.AlreadyPresent || job.Backups.Count > 0);
         if (shownPen && job.IsFinished && penChanged) _ = LoadAsync(SelectedPen!);
     }
 
@@ -327,8 +310,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     }
 
     private bool CanEject() =>
-        _ejector is not null && SelectedPen is not null && State == PenPanelState.Loaded && !IsEjecting
-        && _transfers.Pending.All(_canceled.Contains);
+        _ejector is not null && SelectedPen is not null && State == PenPanelState.Loaded && !IsEjecting && IsIdle;
 
     /// <summary>Shows the updates and deletions on the rows of their files.</summary>
     public void ShowProgress(IReadOnlyList<TransferProgress> transfers)

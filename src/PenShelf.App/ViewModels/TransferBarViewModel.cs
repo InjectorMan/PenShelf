@@ -23,7 +23,6 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private static readonly TimeSpan UndoMessageTime = TimeSpan.FromSeconds(10);
 
     private readonly TransferQueue _queue;
-    private readonly CanceledJobs _canceled;
     private readonly FailedJobs _failed;
     private readonly ConcurrentQueue<TransferJob> _finished = new();
     private readonly DispatcherTimer _hideTimer;
@@ -36,11 +35,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
     private string _speed = "";
 
-    public TransferBarViewModel(TransferQueue queue, CanceledJobs canceled, FailedJobs failed)
+    public TransferBarViewModel(TransferQueue queue, FailedJobs failed)
     {
         _failed = failed;
-        _canceled = canceled;
-        _canceled.Changed += (_, _) => Refresh();
         _queue = queue;
         _hideTimer = new DispatcherTimer { Interval = SuccessMessageTime };
         _hideTimer.Tick += (_, _) =>
@@ -51,7 +48,9 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _queue.JobChanged += (_, job) =>
         {
             if (job.IsFinished) _finished.Enqueue(job);
-            ScheduleRefresh();
+            // A waiting one the user has just canceled leaves the list right under the mouse.
+            if (job.IsFinished && Dispatcher.UIThread.CheckAccess()) Refresh();
+            else ScheduleRefresh();
         };
         _queue.AheadChanged += (_, _) => ScheduleRefresh();
     }
@@ -119,7 +118,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         for (var i = Queue.Count - 1; i >= 0; i--)
             if (!waiting.Contains(Queue[i].Job)) Queue.RemoveAt(i);
         // New ones come at the end, and the order never changes.
-        foreach (var job in waiting.Skip(Queue.Count)) Queue.Add(new QueuedTransferViewModel(job, _canceled));
+        foreach (var job in waiting.Skip(Queue.Count)) Queue.Add(new QueuedTransferViewModel(job));
         QueuedCount = Queue.Count;
         if (Queue.Count == 0) IsQueueOpen = false;
     }
@@ -201,14 +200,14 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
         while (_finished.TryDequeue(out var done))
         {
-            // Said on the card the moment it was canceled; the queue only gets to it now. A sound could still be wanted.
-            if (!_canceled.Contains(done) || done.Sound is not null) ShowResult(done);
-            _canceled.Forget(done);
+            // One that was canceled before its turn is gone from its card and from the list, which says enough. A sound
+            // could still be wanted.
+            if (done.HasStarted || done.State != TransferState.Canceled || done.Sound is not null) ShowResult(done);
         }
 
         var pending = _queue.Pending;
         _active = pending.FirstOrDefault(j => j.IsRunning);
-        UpdateQueue(pending.Where(j => j.State == TransferState.Queued && !_canceled.Contains(j)).ToList());
+        UpdateQueue(pending.Where(j => j.State == TransferState.Queued).ToList());
         OnPropertyChanged(nameof(QueueText));
 
         var progress = new List<TransferProgress>();

@@ -28,7 +28,7 @@ public sealed class UiSession : IAsyncDisposable
 
     private UiSession(string testName, string language, double width, TimeProvider? time,
         string? root = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true, bool microphone = true,
-        double textScale = 1)
+        double textScale = 1, TestCatalog? catalog = null)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -36,7 +36,7 @@ public sealed class UiSession : IAsyncDisposable
         Directory.CreateDirectory(_root);
         Paths = new AppPaths(Path.Combine(_root, "appdata"));
 
-        Catalog = new TestCatalog();
+        Catalog = catalog ?? new TestCatalog();
         PolishCatalog = TestCatalog.Polish();
         Server = new FakeServer(Catalog, PolishCatalog);
         Updater = updater ?? new FakeUpdater();
@@ -84,10 +84,10 @@ public sealed class UiSession : IAsyncDisposable
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
     public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
         TimeProvider? time = null, FakeUpdater? updater = null, FakeEjector? ejector = null, bool sounds = true,
-        bool microphone = true)
+        bool microphone = true, TestCatalog? catalog = null)
     {
         var session = new UiSession(testName, language, width, time, updater: updater, ejector: ejector, sounds: sounds,
-            microphone: microphone);
+            microphone: microphone, catalog: catalog);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");

@@ -25,8 +25,12 @@ public sealed class TestCatalog
 
     private readonly Dictionary<string, byte[]> _contents = new(StringComparer.Ordinal);
 
+    /// <summary>Doprava sold together with a pen: the same file under another name.</summary>
+    public const string Bundle = "Doprava s tužkou";
+
     /// <summary>The Czech catalog, shown by default.</summary>
-    public TestCatalog() : this(Url)
+    /// <param name="withBundle">Has also the <see cref="Bundle"/>, as the real one has such twins.</param>
+    public TestCatalog(bool withBundle = false) : this(Url, withBundle)
     {
     }
 
@@ -36,7 +40,7 @@ public sealed class TestCatalog
     /// </summary>
     public static TestCatalog Polish() => new(PolishUrl);
 
-    private TestCatalog(string address)
+    private TestCatalog(string address, bool withBundle = false)
     {
         Address = address;
         Books = address == PolishUrl
@@ -53,6 +57,8 @@ public sealed class TestCatalog
             CreateBook("zverolekar", Zverolekar, "2600", "zverolekar_2600.bnl", 7_000, 0xE65100),
             CreateBook("atlas", Atlas, null, "atlas_sveta.bnl", 8_000, 0x6A1B9A),
         ];
+        if (withBundle)
+            Books = [.. Books, CreateBook("doprava-s-tuzkou", Bundle, null, "set_doprava_1001.bnl", 5_000, 0x558B2F, contentSeed: "doprava")];
         var catalog = new BookCatalog
         {
             SchemaVersion = BookCatalog.SupportedSchemaVersion,
