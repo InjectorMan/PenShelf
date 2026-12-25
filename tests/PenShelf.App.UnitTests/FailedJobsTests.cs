@@ -61,9 +61,12 @@ public sealed class FailedJobsTests : IAsyncDisposable
     private sealed class Downloader(string dir) : IBookDownloader
     {
         public bool IsOffline { get; set; }
+        /// <summary>The download takes until this completes.</summary>
+        public TaskCompletionSource? Holds { get; set; }
 
         public async Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct)
         {
+            if (Holds is { } holds) await holds.Task.WaitAsync(ct);
             if (IsOffline) throw new DownloadFailedException("offline");
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, Guid.NewGuid().ToString("N"));
@@ -79,11 +82,15 @@ public sealed class FailedJobsTests : IAsyncDisposable
         public bool LosesOld { get; set; }
         /// <summary>Nothing is written until this completes.</summary>
         public TaskCompletionSource? Holds { get; set; }
+        /// <summary>What happens when a file with this name is just going to be copied to the pen, and nothing there has changed yet.</summary>
+        public Func<string, Task>? Meanwhile { get; set; }
 
         public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
             Action? onVerifying, CancellationToken ct, Func<Task>? makeWay = null, long? reserve = PenWriter.SpaceReserve)
         {
             if (Holds is { } holds) await holds.Task.WaitAsync(ct);
+            if (Meanwhile is { } happens && reserve is not null) await happens(fileName);
+            ct.ThrowIfCancellationRequested();
             if (LosesOld && reserve is null) throw new PenUnavailableException("unplugged");
             if (LosesOld && makeWay is { } way)
                 makeWay = async () =>
@@ -247,6 +254,109 @@ public sealed class FailedJobsTests : IAsyncDisposable
         Assert.Equal([other], _asked);
         Assert.Equal([job], _failed.All);
         Assert.Equal("atlas.bnl, vlaky.bnl", string.Join(", ", FilesOn(other).Split(", ").Order()));
+    }
+
+    public enum Moment { Downloading, Copying, CopyingAndExchanged }
+
+    /// <summary>
+    /// The cable comes loose when the book is only being downloaded, or copied under another name, so nothing has changed on the pen yet.
+    /// Perhaps the other pen is in its place even before the transfer notices.
+    /// </summary>
+    [Theory]
+    [InlineData(Moment.Downloading)]
+    [InlineData(Moment.Copying)]
+    [InlineData(Moment.CopyingAndExchanged)]
+    public async Task APenUnpluggedBeforeAnythingHasChanged_HasToHaveTheBookWhenItIsBack(Moment moment)
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl", "atlas.bnl"]);
+        async Task ExchangeAsync()
+        {
+            await UnplugAsync("ALBI");
+            await PlugInAsync("ALBI", books: ["vlaky.bnl", "atlas.bnl"]);
+        }
+        if (moment == Moment.Downloading) _downloader.Holds = new TaskCompletionSource();
+        if (moment == Moment.Copying) _writer.Holds = new TaskCompletionSource();
+        if (moment == Moment.CopyingAndExchanged) _writer.Meanwhile = _ => ExchangeAsync();
+        var job = _queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)])!;
+        if (moment != Moment.CopyingAndExchanged)
+        {
+            for (var i = 0; i < 500 && job.State != (moment == Moment.Downloading ? TransferState.Downloading : TransferState.Copying); i++) await Task.Delay(10);
+            await ExchangeAsync();
+        }
+        await EndOfAsync(job);
+        Assert.Equal((TransferError.PenGone, false), (job.Error, job.HasLostOld));
+        (_downloader.Holds, _writer.Holds, _writer.Meanwhile) = (null, null, null);
+        var other = _watcher.Current.Single();
+
+        await RetryAsync();
+
+        Assert.Equal([other], _asked);
+        Assert.Equal([job], _failed.All);
+        Assert.Equal("atlas.bnl, vlaky.bnl", string.Join(", ", FilesOn(other).Split(", ").Order()));
+    }
+
+    /// <summary>The question makes the user look at the pen: it is the wrong one, so they connect the right one and say "Yes, try again".</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenThePensAreExchangedDuringTheQuestion_TheRightOneIsUsed(bool isTheWrongOneLeftThere)
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        _downloader.IsOffline = true;
+        await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        await UnplugAsync("ALBI");
+        var wrong = await PlugInAsync("ALBI", books: ["kniha.bnl", "doprava.bnl"]);
+        PenDrive? right = null;
+        await _failed.RetryAsync(async (_, pen) =>
+        {
+            _asked.Add(pen);
+            if (!isTheWrongOneLeftThere) await UnplugAsync("ALBI");
+            right = await PlugInAsync(isTheWrongOneLeftThere ? "ALBI 1" : "ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+            _failed.PensChanged();
+            await Task.Delay(200);
+            return true;
+        });
+        for (var i = 0; i < 1000 && _queue.Pending.Count > 0; i++) await Task.Delay(10);
+        foreach (var job in _queue.TakeEnded()) _failed.Finished(job); // still offline
+        Assert.Equal(right!.Connection, Assert.Single(_failed.All).Pen.Connection);
+
+        // Later the wrong one is there alone again, and it is still the wrong one.
+        await UnplugAsync(isTheWrongOneLeftThere ? "ALBI 1" : "ALBI");
+        if (!isTheWrongOneLeftThere) wrong = await PlugInAsync("ALBI", books: ["kniha.bnl", "doprava.bnl"]);
+        _failed.PensChanged();
+        _downloader.IsOffline = false;
+        await RetryAsync();
+        Assert.Equal(Old, File.ReadAllBytes(Path.Combine(wrong.Root, "kniha.bnl")));
+        Assert.Single(_failed.All);
+
+        right = await PlugInAsync("ALBI 2", books: ["kniha.bnl", "vlaky.bnl"]);
+        await RetryAsync();
+        Assert.Equal(New, File.ReadAllBytes(Path.Combine(right.Root, "kniha.bnl")));
+        Assert.Empty(_failed.All);
+    }
+
+    /// <summary>The pen does not answer at first, so the user is asked, and before they have read the question it is clear.</summary>
+    [Fact]
+    public async Task APenRecognizedDuringTheQuestion_IsUsed()
+    {
+        var mine = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        _downloader.IsOffline = true;
+        await EndOfAsync(_queue.Enqueue(Book, mine, [new PenFileRef("kniha.bnl", "Kniha", Old.Length)]));
+        _downloader.IsOffline = false;
+        await UnplugAsync("ALBI");
+        var back = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]);
+        Directory.Move(back.Root, back.Root + "-sleeps");
+
+        await _failed.RetryAsync(async (_, _) =>
+        {
+            Directory.Move(back.Root + "-sleeps", back.Root);
+            _failed.PensChanged();
+            await Task.Delay(200);
+            return true;
+        });
+
+        for (var i = 0; i < 1000 && _queue.Pending.Count > 0; i++) await Task.Delay(10);
+        Assert.Equal(New, File.ReadAllBytes(Path.Combine(back.Root, "kniha.bnl")));
     }
 
     /// <summary>Neither of them can be recognized, so the user has to say which one it is, and only once.</summary>
@@ -425,6 +535,61 @@ public sealed class FailedJobsTests : IAsyncDisposable
         await _failed.LookForLostAsync(pen, PenContentReader.Read(pen));
         Assert.False(lost.HasLostOld);
         Assert.Equal([lost], _failed.All);
+    }
+
+    private async Task<(PenDrive Pen, IReadOnlyList<BackupEntry> Backups)> FailToUndoAsync(Func<string, Task> what)
+    {
+        var pen = await PlugInAsync("ALBI", books: ["kniha.bnl", "stara.bnl", "vlaky.bnl"]);
+        var delete = await EndOfAsync(_queue.EnqueueDelete(pen, [new PenFileRef("kniha.bnl", "Kniha"), new PenFileRef("stara.bnl", "Kniha")]));
+        _writer.Meanwhile = what;
+        TransferJob? undo = null;
+        _queue.JobChanged += (_, job) => undo ??= job;
+        Assert.True(_queue.EnqueueUndo(delete));
+        await EndOfAsync(undo);
+        _writer.Meanwhile = null;
+        Assert.Equal([undo!], _failed.All);
+        return (pen, delete.Backups);
+    }
+
+    /// <summary>"Undo" of a deletion of two files has failed. The user restores them from the list of backups, one after the other.</summary>
+    [Fact]
+    public async Task AFailedUndo_IsOverWhenEverythingWasRestoredByHand()
+    {
+        var (pen, backups) = await FailToUndoAsync(_ => throw new IOException("The device is not ready."));
+
+        await EndOfAsync(_queue.EnqueueRestore(pen, backups[0]));
+        Assert.Single(_failed.All);
+        await EndOfAsync(_queue.EnqueueRestore(pen, backups[1]));
+
+        Assert.Empty(_failed.All);
+        Assert.Equal("kniha.bnl, stara.bnl, vlaky.bnl", string.Join(", ", FilesOn(pen).Split(", ").Order()));
+    }
+
+    /// <summary>
+    /// The cable comes loose when "Undo" has brought back the first of two files. The user restores that one by hand as well, and then tries
+    /// the old "Undo" again and cancels it. What they have restored themselves has to stay.
+    /// </summary>
+    [Fact]
+    public async Task WhatWasRestoredByHand_IsNotTakenAwayByTheOldUndo()
+    {
+        var (_, backups) = await FailToUndoAsync(async name =>
+        {
+            if (name == "stara.bnl") await UnplugAsync("ALBI");
+        });
+        var pen = await PlugInAsync("ALBI", books: ["kniha.bnl", "vlaky.bnl"]); // as it was when the cable came loose
+        _failed.PensChanged();
+        await Task.Delay(200);
+        var byHand = await EndOfAsync(_queue.EnqueueRestore(pen, backups.Single(b => b.FileName == "kniha.bnl")));
+        Assert.True(byHand.AlreadyPresent);
+
+        _writer.Meanwhile = name =>
+        {
+            if (name == "stara.bnl") _queue.CancelAll();
+            return Task.CompletedTask;
+        };
+        await RetryAsync();
+
+        Assert.Equal("kniha.bnl, vlaky.bnl", string.Join(", ", FilesOn(pen).Split(", ").Order()));
     }
 
     /// <summary>The user has read only about the last failure.</summary>

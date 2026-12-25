@@ -393,6 +393,37 @@ public sealed class ResultsTests
         Assert.False(transfers.HasFailure);
     }
 
+    /// <summary>The question has told the user that it is the wrong pen, so they connect the right one, and then say yes.</summary>
+    [AvaloniaFact]
+    public async Task PensExchangedDuringTheQuestion_TheTransferGoesToTheRightOne()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(PensExchangedDuringTheQuestion_TheTransferGoesToTheRightOne));
+        var (mine, other) = (FirstPen(ui), ui.NewPen("pen2").WithFile("Zverolekar.bnl", OldZverolekar));
+        await ui.ConnectAsync(mine);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new IOException("The device is not ready.");
+        ui.Click(ui.ButtonWithText("Nahrát", ui.CatalogRow(VelkaKnihaHer)));
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.Failing.Clear();
+        await ui.DisconnectAsync(mine);
+        await ui.ConnectAsync(other);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        var before = FilesOn(other);
+
+        ui.Click(ui.ButtonWithText("Zkusit znovu"));
+        await ui.WaitUntil(() => ui.Dialog is not null, "asks");
+        await ui.DisconnectAsync(other);
+        await ui.ConnectAsync(mine);
+        await ui.WaitUntil(() => ui.Host.Pen.IsSettled, "the right pen is read");
+        ui.ConfirmDialog(confirm: true);
+
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.False(transfers.HasFailure);
+        Assert.Contains("velka_kniha_her_3000.bnl", FilesOn(mine));
+        Assert.Equal(before, FilesOn(other));
+    }
+
     private static string Question(UiSession ui) => ((ConfirmDialogViewModel)ui.Dialog!.DataContext!).Text;
 
     /// <summary>
@@ -1358,8 +1389,31 @@ public sealed class ResultsTests
         ui.Click(ui.ButtonWithText("Aktualizovat", ui.CatalogRow(Zverolekar)));
         await ui.WaitUntil(() => transfers.Failure!.StartsWith("Nepodařilo se nahrát " + Zverolekar, StringComparison.Ordinal), "failed as well");
 
-        Assert.EndsWith($"(celkem nedokončených: 2). V tužce teď chybí: {Doprava}. Najdete to v okně Zálohy.", transfers.Failure);
+        Assert.EndsWith($"(celkem nedokončených: 2). V tužce teď něco chybí ({Doprava}), najdete to v okně Zálohy.", transfers.Failure);
         Assert.True(File.Exists(pen.PathOf("Zverolekar.bnl")));
+    }
+
+    /// <summary>The old recording is among the backups; the new one is only here, and whoever closes the message throws it away.</summary>
+    [AvaloniaFact]
+    public async Task TheWindowSays_WhichRecordingIsMissing()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TheWindowSays_WhichRecordingIsMissing));
+        await ui.ConnectAsync(FirstPen(ui));
+        await RecordAsync(ui, 304, "Babička");
+        await ui.WaitUntil(() => Item(ui, 304) is { HasSound: true, IsBusy: false }, "the first one is there");
+        var transfers = ui.Host.MainViewModel.Transfers;
+        ui.Writer.LosesOld = true;
+        await RecordAsync(ui, 304, "Děda", 5);
+        await ui.WaitUntil(() => transfers.HasFailure && ui.Host.Pen.IsIdle, "failed");
+        ui.Writer.LosesOld = false;
+        ui.Writer.Failing["velka_kniha_her_3000.bnl"] = new IOException("The device is not ready.");
+        ui.Show(AppPage.Library);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, NotOnPen);
+        ui.Host.Pen.Upload(ui.Catalog.Book(VelkaKnihaHer));
+        await ui.WaitUntil(() => transfers.Failure!.StartsWith("Nepodařilo se nahrát " + VelkaKnihaHer, StringComparison.Ordinal), "failed as well");
+
+        Assert.Contains("V tužce teď něco chybí (REC304 · Babička), najdete to v okně Zálohy.", transfers.Failure);
+        Assert.Equal(["REC304 · Babička"], ui.Host.Backups.List().Select(b => b.Title));
     }
 
     [AvaloniaFact]

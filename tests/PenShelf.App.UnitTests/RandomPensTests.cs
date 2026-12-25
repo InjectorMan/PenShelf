@@ -13,8 +13,10 @@ namespace PenShelf.App.UnitTests;
 
 /// <summary>
 /// Two pens, many transfers, loose cables, "Try again", "Undo", backups that are restored and the end of the app, in a random order.
-/// A model knows what the user had seen on the pen when they ordered something. After every transfer it checks that nothing else has
-/// changed, on neither of the pens, and in every quiet moment that the window tells exactly what is missing.
+/// The pens are exchanged at any time, also while the user is being asked which one it is. A model knows what the user had seen on the
+/// pen when they ordered something. After every transfer it checks that nothing else has changed, on neither of the pens, and in every
+/// quiet moment that the window tells exactly what is missing. Sometimes the pens have nearly the same books, or hardly any; a round
+/// ends when not even the best app could tell them apart.
 /// </summary>
 /// <remarks>More of it: PENS_ROUNDS=3000 PENS_FROM=1000 PENS_AT_ONCE=40 dotnet test … --filter RandomPens</remarks>
 public sealed class RandomPensTests(ITestOutputHelper output)
@@ -36,7 +38,8 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                     failures.Enqueue($"=== seed {seed}: {(ex is RoundException ? ex.Message : ex)}\n{string.Join("\n", round.Log)}");
             });
         foreach (var (what, count) in stats.OrderBy(s => s.Key)) output.WriteLine($"{what}: {count}");
-        if (!failures.IsEmpty) Assert.Fail($"{failures.Count} rounds; the shortest one:\n{failures.MinBy(f => f.Length)}");
+        string KindOf(string failure) => System.Text.RegularExpressions.Regex.Replace(failure.Split('\n')[0], @"seed \d+|#\d+|:[0-9a-f]{4}|\S+\.(bnl|wav)", "");
+        if (!failures.IsEmpty) Assert.Fail($"{failures.Count} rounds; the shortest one of every kind:\n{string.Join("\n\n", failures.GroupBy(KindOf).Select(g => $"{g.Count()}x {g.MinBy(f => f.Length)}"))}");
         if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
     }
 
@@ -52,6 +55,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         public static async Task<Exception?> RunAsync(Func<Task> round)
         {
             var end = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = Task.Delay(TimeSpan.FromSeconds(40)).ContinueWith(_ => end.TrySetResult(new RoundException("the window hangs")), TaskScheduler.Default);
             new Thread(() =>
             {
                 var window = new WindowThread();
@@ -63,8 +67,8 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                     var (work, state) = window._work.Take();
                     work(state);
                 }
-                end.SetResult(task.Exception?.InnerException);
-            }).Start();
+                end.TrySetResult(task.Exception?.InnerException);
+            }) { IsBackground = true }.Start();
             return await end.Task;
         }
     }
@@ -93,11 +97,13 @@ public sealed class RandomPensTests(ITestOutputHelper output)
 
     private sealed class Downloader(string dir, Func<string, byte[]> content) : IBookDownloader
     {
+        private int _count;
         public bool IsOffline { get; set; }
 
         public async Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct)
         {
             await Task.Yield();
+            if (Interlocked.Increment(ref _count) % 3 == 0) await Task.Delay(25, ct);
             if (IsOffline) throw new DownloadFailedException("offline");
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, file.Sha256!);
@@ -110,7 +116,8 @@ public sealed class RandomPensTests(ITestOutputHelper output)
     }
 
     /// <summary>The real writer, with something that may happen at every step.</summary>
-    private sealed class Writer(PenWriter inner, Action<string, string> point) : IPenFileWriter
+    /// <param name="changes">Until now all the files on the pen have been as before the transfer.</param>
+    private sealed class Writer(PenWriter inner, Action<string, string> point, Action changes) : IPenFileWriter
     {
         private sealed class Progress(Action<long> report) : IProgress<long>
         {
@@ -130,6 +137,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 () =>
                 {
                     onVerifying?.Invoke();
+                    changes();
                     point(penRoot, "verifying of " + fileName);
                 }, ct,
                 makeWay is null ? null : async () =>
@@ -142,6 +150,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
 
         public async Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
         {
+            changes();
             point(penRoot, "deleting of " + fileName);
             await inner.DeleteAsync(penRoot, fileName, ct);
             point(penRoot, "the end of deleting of " + fileName);
@@ -183,6 +192,8 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         private readonly ConcurrentDictionary<long, Pen> _penOf = new();
         /// <summary>What the user knew to be on the pen when they ordered the job.</summary>
         private readonly ConcurrentDictionary<TransferJob, Dictionary<string, string>> _known = new();
+        /// <summary>The file that was on the pen instead of the one the user knew about.</summary>
+        private readonly ConcurrentDictionary<TransferJob, string> _found = new();
         /// <summary>Gone from the pen although nothing was done.</summary>
         private readonly Dictionary<(Pen Pen, string Name), string> _missing = [];
         private readonly List<TransferJob> _ended = [];
@@ -195,6 +206,17 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         private long _shownConnections;
         private int _contents, _failedDeletions;
         private bool _hasLeft;
+
+        /// <summary>There may be no other books on the pens than those of the transfers, so nobody can tell whose they are.</summary>
+        private readonly bool _isBare;
+        /// <summary>What the app can know about the pen of a connection: its books, and those that a transfer was just changing.</summary>
+        private readonly Dictionary<long, (Dictionary<string, long> Books, HashSet<string> Unsure)> _memory = [];
+        /// <summary>The running job may have changed some of its files already.</summary>
+        private bool _mayHaveChanged;
+        /// <summary>One of the pens looks like the other one did, so whatever comes next is excused.</summary>
+        private bool _isAmbiguous;
+        /// <summary>The one the window is just learning about.</summary>
+        private TransferJob? _finishing;
 
         public ConcurrentQueue<string> Log { get; } = new();
 
@@ -209,12 +231,14 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             _mounts = [Path.Combine(dir, "m1"), Path.Combine(dir, "m2")];
             _pens = [new Pen("A", Path.Combine(dir, "pen-A")), new Pen("B", Path.Combine(dir, "pen-B"))];
             var shared = NamesOf.Values.SelectMany(n => n).ToDictionary(n => n, _ => Data());
+            _isBare = _random.Next(3) == 0;
+            var common = _random.Next(3) == 0 ? null : Data();
             foreach (var pen in _pens)
             {
                 Directory.CreateDirectory(Path.Combine(pen.Home, "Rec"));
                 void Put(string name, byte[] data) => File.WriteAllBytes(Path.Combine(pen.Home, name), data);
-                Put($"jen-{pen.Name}.bnl", Data()); // so that it can be recognized
-                foreach (var (name, data) in shared) if (_random.Next(2) == 0) Put(name, data);
+                if (!_isBare) Put("jen-jedna.bnl", common ?? Data()); // the same one, or each its own
+                foreach (var (name, data) in shared) if (_random.Next(_isBare ? 4 : 2) == 0) Put(name, data);
                 foreach (var name in Stickers) if (_random.Next(2) == 0) Put(name, Data());
                 pen.Files = Snapshot(pen);
             }
@@ -223,8 +247,13 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             _store = new BackupStore(new AppPaths(Path.Combine(dir, "app")), freeSpace: _ => long.MaxValue);
             _downloader = new Downloader(Path.Combine(dir, "downloads"), name => _new[name]);
             _queue = new TransferQueue(_downloader, new Writer(new PenWriter(root => Directory.Exists(root)
-                ? (isFull ? 26_000 : 1_000_000) - Directory.GetFiles(root, "*", SearchOption.AllDirectories).Sum(SizeOf) : null), Point), _store);
+                ? (isFull ? 26_000 : 1_000_000) - Directory.GetFiles(root, "*", SearchOption.AllDirectories).Sum(SizeOf) : null), Point, () => _mayHaveChanged = true), _store);
             _failed = new FailedJobs(_queue, _watcher.Find);
+            _failed.GivenUp += job =>
+            {
+                if (_finishing is { } now && _penOf[now.Pen.Connection] is var its && its != _penOf[job.Pen.Connection])
+                    Problem($"{Name(job)} of {_penOf[job.Pen.Connection].Name} is forgotten because of {Name(now)} on {its.Name}");
+            };
             _leaving = new LeavingViewModel(_queue, _failed, _overlay);
             _watcher.PensChanged += (_, pens) => _queue.EndWithoutPen(pens);
             _queue.JobChanged += (_, job) =>
@@ -287,8 +316,19 @@ public sealed class RandomPensTests(ITestOutputHelper output)
 
         private void Problem(string what)
         {
+            if (_isAmbiguous) return;
             Say("   ### " + what);
             _problems.Enqueue(what);
+        }
+
+        private static Dictionary<string, long> BooksOf(Pen pen) => Directory.GetFiles(pen.Where, "*.bnl").ToDictionary(f => Path.GetFileName(f), SizeOf);
+
+        /// <summary>The pen has the books that the app remembers from that connection.</summary>
+        private bool IsLike(long connection, Pen pen)
+        {
+            var ((then, unsure), now) = (_memory[connection], BooksOf(pen));
+            var names = now.Keys.Union(then.Keys).Except(unsure).ToList();
+            return names.Count > 0 && names.All(n => now.TryGetValue(n, out var size) && then.TryGetValue(n, out var before) && size == before);
         }
 
         // ---- what may happen, on the thread of the queue ----
@@ -340,6 +380,11 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             lock (_lock)
             {
                 var mine = _penOf[job.Pen.Connection];
+                var isUnsure = _mayHaveChanged && job.Error == TransferError.PenGone;
+                _mayHaveChanged = false;
+                // One that has not even found its pen says nothing new about it.
+                if (isUnsure || job.Error != TransferError.PenGone)
+                    _memory[job.Pen.Connection] = (BooksOf(mine), isUnsure ? TransferQueue.TouchedFiles(job).ToHashSet(StringComparer.OrdinalIgnoreCase) : []);
                 Say($"   -> {Name(job)} on {mine.Name}{job.Pen.Connection}: {job.State} {job.Error}{(job.HasLostOld ? " LOST " + string.Join(" ", job.AllLost.Select(b => b.FileName)) : "")} {job.Exception?.Message}");
                 Count($"{job.Kind} {job.State}{(job.HasLostOld ? " with a loss" : "")}");
                 foreach (var pen in _pens)
@@ -376,7 +421,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 var isWanted = isDone || job.Targets.Any(t => t.FileName == name);
                 if (!touched.Contains(name)) Problem($"{Name(job)} has changed {name}");
                 if (!_newShas.Contains(sha) && !IsInBackups(name, sha)) Problem($"{name}:{sha[..4]} is nowhere after {Name(job)}");
-                if (isWanted && _known[job].GetValueOrDefault(name) != sha)
+                if (isWanted && _known[job].GetValueOrDefault(name) != sha && !_newShas.Contains(sha)) // that one the user has just ordered
                     Problem($"{Name(job)} has taken away {name}:{sha[..4]}, which the user did not know about ({_known[job].GetValueOrDefault(name)?[..4] ?? "nothing"})");
                 if (!isWanted && !job.HasLostOld) Problem($"{name}:{sha[..4]} is gone after {Name(job)} {job.State}, and it does not say so");
                 if (!isWanted && !after.ContainsKey(name)) _missing[(pen, name)] = sha;
@@ -389,12 +434,15 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 // The user has got what they wanted, so nothing is missing any more, not even what an earlier attempt has taken away for it.
                 foreach (var name in touched.Concat(job.Book is null ? [] : NamesOf[job.Book.Id])
                     .Concat(_ended.Where(e => e.IsSameAs(job) && _penOf[e.Pen.Connection] == pen).SelectMany(TransferQueue.TouchedFiles))) _missing.Remove((pen, name));
+                // On a pen that cannot be recognized the app believes the user, who has restored what was missing.
+                if (_isBare) foreach (var key in _missing.Where(m => job.Sources.Any(b => b.Sha256 == m.Value)).Select(m => m.Key).ToList()) _missing.Remove(key);
             }
             // Without the pen nobody can take it away.
             else if (!job.HasLostOld && pen.Mount is not null && job.Error != TransferError.PenGone && _failedDeletions == 0
                 && added.Any(a => IsPart(a.Key, a.Value) && !job.Backups.Any(b => b.FileName == a.Key && b.Sha256 == a.Value)))
                 Problem($"{Name(job)} {job.State} has left {string.Join(" ", added.Select(a => a.Key))}");
             foreach (var key in _missing.Where(m => m.Key.Pen == pen && after.GetValueOrDefault(m.Key.Name) == m.Value).Select(m => m.Key).ToList()) _missing.Remove(key);
+            if (job.Exception is FileChangedException changed && after.TryGetValue(changed.FileName, out var found)) _found[job] = found;
             _ended.Add(job);
         }
 
@@ -403,13 +451,14 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         public async Task RunAsync()
         {
             await PlugInAsync(_pens[0]);
-            for (var i = _random.Next(6, 50); i > 0 && _problems.IsEmpty && !_hasLeft; i--)
+            for (var i = _random.Next(6, 50); i > 0 && _problems.IsEmpty && !_hasLeft && !_isAmbiguous; i--)
             {
                 await StepAsync();
                 await RefreshAsync();
                 if (_problems.IsEmpty && _random.Next(3) == 0) await RestAsync();
             }
             if (_problems.IsEmpty && !_hasLeft) await RestAsync();
+            if (_isAmbiguous) Count("round with pens that nobody can tell apart");
             foreach (var pen in _pens) Unplug(pen);
             await _queue.DisposeAsync();
             await _watcher.DisposeAsync();
@@ -421,7 +470,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
 
         private async Task StepAsync()
         {
-            switch (_random.Next(20))
+            switch (_random.Next(24))
             {
                 case < 4 when _content is not null:
                     Upload(_books[_random.Next(2)]);
@@ -460,8 +509,8 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                     if (_random.Next(4) == 0) RecordWithThePen(pen, Stickers[_random.Next(2)]);
                     await PlugInAsync(pen);
                     break;
-                case 18 when _failed.All.Count > 0:
-                    if (_random.Next(6) > 0) await RetryAsync();
+                case 18 or > 19 when _failed.All.Count > 0:
+                    if (_random.Next(12) > 0) await RetryAsync();
                     else Dismiss();
                     break;
                 case 19 when _random.Next(4) == 0:
@@ -483,7 +532,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         private void Delete()
         {
             var files = _content!.Files.Select(f => new PenFileRef(f.Name, f.Name, f.Size)).Concat(_content.Sounds.Select(s => new PenFileRef(s.Path, s.Path, s.Size)))
-                .Where(f => !f.FileName.StartsWith("jen-", StringComparison.Ordinal) && !IsBusy(f.FileName)).OrderBy(_ => _random.Next()).Take(_random.Next(1, 4)).ToList();
+                .Where(f => f.FileName != "jen-jedna.bnl" && !IsBusy(f.FileName)).OrderBy(_ => _random.Next()).Take(_random.Next(1, 4)).ToList();
             if (files.Count > 0) Order(() => _queue.EnqueueDelete(_shown!, files));
         }
 
@@ -570,13 +619,12 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 if (job.State != TransferState.Queued || _known.ContainsKey(job)) return;
                 // Which one it is instead of: they are ordered one after another, but the same thing may have failed on both pens.
                 var now = _penOf[job.Pen.Connection];
-                var from = waiting.Where(w => w.IsSameAs(job)).OrderByDescending(w => _penOf[w.Pen.Connection] == now).ThenBy(w => w.Number).First();
+                var from = waiting.Where(w => w.IsSameAs(job) && w.Sound?.LocalPath == job.Sound?.LocalPath).OrderByDescending(w => _penOf[w.Pen.Connection] == now).ThenBy(w => w.Number).First();
                 waiting.Remove(from);
                 if (_penOf[from.Pen.Connection] is var its && its != now) Problem($"{Name(from)} of {its.Name} was tried again on {now.Name}");
                 var known = new Dictionary<string, string>(_known[from]);
-                // The user has just read that this file is another one, so now they know about it.
-                if (from == shown && from.Exception is FileChangedException changed && now.Files.GetValueOrDefault(changed.FileName) is { } sha
-                    && SizeOf(Path.Combine(now.Where, changed.FileName)) == changed.Size) known[changed.FileName] = sha;
+                // The user has just read that this file is another one, so now they know about the one that was found there.
+                if (from == shown && _found.TryGetValue(from, out var found)) known[((FileChangedException)from.Exception!).FileName] = found;
                 Ordered(job, known);
             }
             _queue.JobChanged += OnChanged;
@@ -586,8 +634,11 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 {
                     Count("question");
                     await Task.Yield();
-                    var isRight = _penOf.GetValueOrDefault(pen.Connection) == _penOf[job.Pen.Connection];
-                    Say($"   is it {_penOf[job.Pen.Connection].Name}? {isRight}");
+                    Say($"   is {_penOf[pen.Connection].Name}{pen.Connection} the {_penOf[job.Pen.Connection].Name}{job.Pen.Connection}?");
+                    if (_random.Next(2) == 0) await ExchangeAsync();
+                    // The user looks at the pen that is now in the place the question names.
+                    var isRight = _watcher.Current.FirstOrDefault(p => p.Root == pen.Root) is { } there && _penOf[there.Connection] == _penOf[job.Pen.Connection];
+                    Say(isRight ? "   yes" : "   no");
                     return isRight;
                 });
             }
@@ -595,6 +646,21 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             {
                 _queue.JobChanged -= OnChanged;
             }
+        }
+
+        /// <summary>The question has told the user that it is the wrong pen, or the cable is loose.</summary>
+        private async Task ExchangeAsync()
+        {
+            Count("exchange during a question");
+            foreach (var pen in _pens.Where(p => p.Mount is not null && _random.Next(3) > 0).ToList())
+            {
+                Say($"   {pen.Name} unplugged");
+                Unplug(pen);
+            }
+            await _watcher.CheckNowAsync();
+            foreach (var pen in _pens.Where(p => p.Mount is null).OrderBy(_ => _random.Next()).ToList())
+                if (_random.Next(3) > 0) await PlugInAsync(pen);
+            await RefreshAsync();
         }
 
         private async Task LeaveAsync()
@@ -626,7 +692,10 @@ public sealed class RandomPensTests(ITestOutputHelper output)
         private async Task PlugInAsync(Pen pen)
         {
             var mount = _mounts.Where(m => _pens.All(p => p.Mount != m)).OrderBy(_ => _random.Next()).First();
-            await _watcher.CheckNowAsync(); // nobody changes them quicker than the app looks
+            // Nobody changes them quicker than the app looks, a transfer without its pen ends and the window learns about it.
+            await _watcher.CheckNowAsync();
+            for (var i = 0; i < 2000 && _queue.Pending.Any(j => !_watcher.Current.Any(j.Pen.IsSameAs)); i++) await Task.Delay(1);
+            await RefreshAsync();
             lock (_lock)
             {
                 File.Delete(mount);
@@ -642,6 +711,12 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             _watcher.PensChanged += OnChanged;
             await _watcher.CheckNowAsync();
             _watcher.PensChanged -= OnChanged;
+            lock (_lock)
+                if (pen.Mount is not null && _watcher.Current.FirstOrDefault(p => p.Root == mount) is { } its)
+                {
+                    _memory.TryAdd(its.Connection, (BooksOf(pen), []));
+                    _isAmbiguous |= _memory.Keys.Any(c => _penOf[c] != pen && IsLike(c, pen));
+                }
             Say($"{pen.Name} connected, now there are {string.Join(" ", _watcher.Current.Select(p => $"{_penOf[p.Connection].Name}{p.Connection}"))}");
         }
 
@@ -664,8 +739,10 @@ public sealed class RandomPensTests(ITestOutputHelper output)
             {
                 // It is among them a moment before the queue tells everybody.
                 while (done.HasStarted && !_checked.ContainsKey(done)) await Task.Delay(1);
+                _finishing = done;
                 if ((done.HasStarted || done.State != TransferState.Canceled || done.Sound is not null || done.HasLostOld) && !_failed.Finished(done))
                     _undoable = done.CanUndo ? done : null;
+                _finishing = null;
                 reads |= done.HasChangedPen && done.Pen.IsSameAs(_shown);
             }
             if (reads || _random.Next(8) == 0) await ReadAsync();
@@ -703,7 +780,7 @@ public sealed class RandomPensTests(ITestOutputHelper output)
                 foreach (var ((pen, name), sha) in _missing)
                     if (!_failed.All.Any(j => j.HasLostOld && _penOf[j.Pen.Connection] == pen && j.AllLost.Any(b => b.FileName == name)))
                         Problem($"nobody says that {name}:{sha[..4]} is missing on {pen.Name}");
-                if (_shown is null || _content is null) return;
+                if (_shown is null || _content is null || _isBare) return; // the message stays when nobody knows whose pen it is
                 var here = _penOf[_shown.Connection];
                 foreach (var job in _failed.All.Where(j => j.HasLostOld && _penOf[j.Pen.Connection] == here && j.AllLost.All(b => here.Files.GetValueOrDefault(b.FileName) == b.Sha256)))
                     Problem($"{Name(job)} says that {string.Join(" ", job.AllLost.Select(b => b.FileName))} is missing on {here.Name}, and it is there");

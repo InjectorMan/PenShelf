@@ -43,7 +43,7 @@ dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choic
 
 **Pen detection:**
 - `PenWatcher` polls `IDriveProvider` and `PenDetector` recognizes pens.
-- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that (`IsSameAs`), never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` gives the pens that may be one that was unplugged; those that were connected at the same time are not among them. `PenMemory` knows a pen by its books: they are the same as when it was connected the last time, apart from what a transfer was just changing when it was unplugged. When it cannot tell, the user is asked, about each pen by its name.
+- `PenDrive.Connection` is a number `PenWatcher` gives to every connection. Compare that (`IsSameAs`), never the root: another pen (they are all the same) or another disk may be in the same place a moment later. `PenWatcher.Find` gives the pens that may be one that was unplugged; those that were connected at the same time are not among them. `PenMemory` knows a pen by its books: they are the same as when it was connected the last time, apart from what a transfer was just changing when it was unplugged. When it cannot tell, the user is asked, about each pen by its name; the pens may be exchanged before the answer.
 - `PenDrive.Key` tells whether anything has changed; it deliberately leaves out free space.
 - `PenContentReader` lists the root `*.bnl` files and the user's sounds; it reads metadata and the headers of the recordings, never whole files.
 

@@ -39,18 +39,18 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive, IReadOnlyList
         // A canceled update that has lost the old version of the book is not over either.
         var waits = job.State == TransferState.Failed || job.State == TransferState.Canceled && (job.Sound is not null || job.HasLostOld);
         if (waits || job.State == TransferState.Done)
-            foreach (var earlier in _jobs.Where(j => j.Sound is null && j != job && j.IsSameAs(job)
-                         && MatchAsync(j.Pen, job.Pen) is { IsCompletedSuccessfully: true, Result: PenMatch.Same }).ToList())
+            foreach (var earlier in _jobs.Where(j => j != job).ToList())
             {
-                if (waits) job.TakeOver(earlier);
-                Drop(earlier);
+                var match = MatchAsync(earlier.Pen, job.Pen) is { IsCompletedSuccessfully: true, Result: var known } ? known : PenMatch.Unreadable;
+                if (match == PenMatch.Same && (waits ? earlier.IsSameAs(job) : earlier.IsDoneBy(job)) && earlier.Sound is null)
+                {
+                    if (waits) job.TakeOver(earlier);
+                    Drop(earlier);
+                }
+                // Somebody has restored what is said to be missing. When there is nothing to recognize the pen by, that is enough to go by.
+                else if (job is { State: TransferState.Done, Kind: TransferKind.Restore } && match is PenMatch.Same or PenMatch.Unknown && earlier.FindLost(job.Sources))
+                    ForgetWhenNothingIsLost(earlier);
             }
-        // Somebody has restored what is said to be missing. When there is nothing to recognize the pen by, that is enough to go by.
-        if (job is { State: TransferState.Done, Kind: TransferKind.Restore })
-            foreach (var earlier in _jobs.Where(j => j.HasLostOld
-                         && MatchAsync(j.Pen, job.Pen) is { IsCompletedSuccessfully: true, Result: PenMatch.Same or PenMatch.Unknown }
-                         && j.FindLost(job.Sources)).ToList())
-                ForgetWhenNothingIsLost(earlier);
         if (waits && !_jobs.Contains(job)) _jobs.Add(job);
         return waits;
     }
@@ -114,15 +114,25 @@ public sealed class FailedJobs(TransferQueue queue, Func<PenDrive, IReadOnlyList
     /// <returns>Null when it is not connected, as far as the user knows.</returns>
     private async Task<PenDrive?> FindPenAsync(TransferJob job, Func<TransferJob, PenDrive, Task<bool>> ask)
     {
-        var found = Find(job.Pen);
-        foreach (var pen in found)
-            if (await MatchAsync(job.Pen, pen) == PenMatch.Same) return pen;
-        foreach (var pen in found)
+        if (await RecognizeAsync(job.Pen) is { } known) return known;
+        foreach (var pen in Find(job.Pen))
         {
-            if (!await ask(job, pen)) continue;
+            bool IsThere() => Find(job.Pen).Any(pen.IsSameAs);
+            if (!IsThere() || !await ask(job, pen)) continue;
+            // The question says that it may be the wrong pen, so the user may have exchanged it before the answer.
+            if (await RecognizeAsync(job.Pen) is { } right) return right;
+            if (!IsThere()) return null;
             _later.TryAdd(Latest(job.Pen).Connection, pen);
-            return Find(job.Pen).FirstOrDefault(pen.IsSameAs); // it may have been unplugged before the answer
+            return pen;
         }
+        return null;
+    }
+
+    /// <summary>The connected pen that certainly is the one from before.</summary>
+    private async Task<PenDrive?> RecognizeAsync(PenDrive before)
+    {
+        foreach (var pen in Find(before))
+            if (await MatchAsync(before, pen) == PenMatch.Same) return pen;
         return null;
     }
 

@@ -208,9 +208,9 @@ public sealed class TransferJob
     public bool IsBetweenVersions => !IsFinished && (HasLostOld || Backups.Count > 0 && Kind is not (TransferKind.Delete or TransferKind.Name));
 
     /// <summary>What is missing on the pen.</summary>
-    public IReadOnlyList<BackupEntry> AllLost => HasLostOld ? AllRemoved.Where(b => !_found.Contains(b.Sha256)).ToList() : [];
-    /// <summary>What was missing and has been restored since then.</summary>
-    private readonly HashSet<string> _found = [];
+    public IReadOnlyList<BackupEntry> AllLost => HasLostOld ? AllRemoved.Where(b => !_restored.Contains(b.Sha256)).ToList() : [];
+    /// <summary>What somebody has restored since this job has failed.</summary>
+    private readonly HashSet<string> _restored = [];
 
     /// <summary>Everything this job and the earlier attempts have a copy of.</summary>
     internal IReadOnlyList<BackupEntry> AllRemoved => Latest(Backups.Reverse().Concat(Lost));
@@ -241,11 +241,24 @@ public sealed class TransferJob
     /// <returns>Whether nothing is missing any more.</returns>
     public bool FindLost(IReadOnlyList<BackupEntry> restored)
     {
-        if (!HasLostOld) return false;
-        _found.UnionWith(restored.Select(b => b.Sha256));
-        if (AllLost.Count > 0) return false;
+        _restored.UnionWith(restored.Select(b => b.Sha256));
+        if (!HasLostOld || AllLost.Count > 0) return false;
         (HasLostOld, Lost) = (false, []);
         return true;
+    }
+
+    /// <summary>Another job has succeeded on the same pen since this one has failed.</summary>
+    /// <returns>Whether nothing is left for this one to do.</returns>
+    public bool IsDoneBy(TransferJob done)
+    {
+        // What that one was about is the user's own wish; the next attempt of this one must not take it away.
+        bool IsTheirs(WrittenFile file) => done.NewFiles.Contains(file.Name, StringComparer.OrdinalIgnoreCase);
+        Written.RemoveAll(IsTheirs);
+        WrittenBefore = WrittenBefore.Where(f => !IsTheirs(f)).ToList();
+        if (Kind != TransferKind.Restore || done.Kind != TransferKind.Restore) return IsSameAs(done);
+        // Several files that "Undo" could not bring back may be restored one after another.
+        _restored.UnionWith(done.Sources.Select(b => b.Sha256));
+        return Sources.All(b => _restored.Contains(b.Sha256));
     }
 
     internal void AddBackup(BackupEntry entry)
@@ -677,7 +690,7 @@ public sealed class TransferQueue : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
             // Nothing can be done without the pen, and there is no need to download the rest of the queue for it.
             if (!Directory.Exists(job.Pen.Root)) throw new PenUnavailableException($"Pen '{job.Pen.Root}' is not connected.");
-            Pens.Remember(job.Pen, TouchedFiles(job));
+            Pens.RememberStart(job.Pen, TouchedFiles(job));
             _writer.RemoveLeftovers(job.Pen.Root);
             if (job.Kind != TransferKind.Upload) UsePen();
             switch (job.Kind)
@@ -888,6 +901,7 @@ public sealed class TransferQueue : IAsyncDisposable
             if (job.Interruption is not null) break; // another pen may be in its place
             try
             {
+                Pens.RememberChange(job.Pen);
                 await _writer.DeleteAsync(job.Pen.Root, file.Name, CancellationToken.None).ConfigureAwait(false);
                 job.Written.Remove(file);
             }
@@ -903,7 +917,7 @@ public sealed class TransferQueue : IAsyncDisposable
             {
                 Set(job, TransferState.PuttingBack, 0, backup.Size);
                 // It was there before, so there is room for it.
-                await _writer.WriteAsync(job.Pen.Root, _backups!.PathOf(backup), backup.FileName, Progress(job), null,
+                await _writer.WriteAsync(job.Pen.Root, _backups!.PathOf(backup), backup.FileName, Progress(job), () => Pens.RememberChange(job.Pen),
                     CancellationToken.None, reserve: null).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -1054,6 +1068,7 @@ public sealed class TransferQueue : IAsyncDisposable
     {
         job.State = state;
         if (state is TransferState.Copying or TransferState.Verifying or TransferState.Deleting) job.HasTouchedPen = true;
+        if (state is TransferState.Verifying or TransferState.Deleting) Pens.RememberChange(job.Pen); // then the file gets its name, or it goes away
         if (total is { } t) job.TotalBytes = t;
         ReportTo(job)(bytes);
     }

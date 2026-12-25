@@ -111,7 +111,7 @@
   <data name="TransferFailedMore" xml:space="preserve"><value>{0} (łącznie nieukończonych: {1})</value></data>
   <data name="TransferSoundKept" xml:space="preserve"><value>Nagranie zostanie zachowane, dopóki nie zamkniesz tego komunikatu.</value></data>
   <data name="TransferOldInBackups" xml:space="preserve"><value>W piórze brakuje pierwotnego pliku, znajdziesz go w oknie Kopie zapasowe.</value></data>
-  <data name="TransferMissing" xml:space="preserve"><value>W piórze brakuje teraz: {0}. Znajdziesz to w oknie Kopie zapasowe.</value></data>
+  <data name="TransferMissing" xml:space="preserve"><value>W piórze teraz czegoś brakuje ({0}), znajdziesz to w oknie Kopie zapasowe.</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Cofnij</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Zgłoś problem</value></data>
   <data name="ReportText" xml:space="preserve"><value>Jeśli coś nie działa tak, jak powinno, utwórz zgłoszenie na GitHubie i wklej do niego poniższy raport (przycisk Kopiuj raport). Raport zawiera wersję aplikacji, informacje o systemie i ostatnie wpisy z dziennika, bez danych osobowych. Nic nie jest wysyłane automatycznie.</value></data>
